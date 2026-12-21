@@ -47,7 +47,7 @@ def register(app: FastAPI, SM, cfg) -> None:
 
     @app.post("/api/goals")
     def goals_create(body: dict = Body(...), db: Session = Db):
-        g = G.create_goal(db, ME, **body)
+        g = S.call_with(G.create_goal, db, ME, body=body)
         out = one(db, g.id)
         resync()
         return out

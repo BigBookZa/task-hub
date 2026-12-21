@@ -41,6 +41,26 @@ class ServiceError(Exception):
         self.extra = extra
 
 
+def call_with(fn, *args, body: dict | None = None):
+    """Вызвать сервис с полями из запроса. Лишнее или пропущенное поле — понятная ошибка 400, а не TypeError и 500."""
+    import inspect
+
+    body = body if isinstance(body, dict) else {}
+    params = inspect.signature(fn).parameters
+    if not any(p.kind is p.VAR_KEYWORD for p in params.values()):
+        names = {n for n, p in params.items() if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)}
+        extra = sorted(set(body) - names)
+        if extra:
+            allowed = sorted(names - set(list(params)[:len(args)]))
+            raise ServiceError(f"Неизвестное поле: {', '.join(extra)}. Можно: {', '.join(allowed)}")
+    taken = set(list(params)[:len(args)]) | set(body)
+    missing = [n for n, p in params.items() if p.default is p.empty and n not in taken
+               and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
+    if missing:
+        raise ServiceError(f"Не хватает поля: {', '.join(missing)}")
+    return fn(*args, **body)
+
+
 class NotFound(ServiceError):
     status = 404
 

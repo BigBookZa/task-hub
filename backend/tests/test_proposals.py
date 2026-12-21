@@ -84,7 +84,7 @@ def test_bad_proposals_refused(client):
     res = call(client, "propose_changes", title="Аргументы", changes=[{"tool": "create_task", "args": {"titel": "опечатка"}}])
     pid = res["_data"]["proposal_id"]
     r = client.post(f"/api/proposals/{pid}/accept", json={})
-    assert r.status_code == 400 and "неверные аргументы" in r.json()["error"]
+    assert r.status_code == 400 and "Неизвестное поле: titel" in r.json()["error"]
 
 
 def test_skip_all_refused(client):

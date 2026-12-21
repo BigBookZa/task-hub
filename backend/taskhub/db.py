@@ -53,5 +53,67 @@ def add_missing_columns(engine: Engine) -> list[str]:
     return added
 
 
+def _autoinc_tables():
+    """Таблицы с одним целочисленным ключом id: номер удалённой строки SQLite без AUTOINCREMENT отдаёт новой."""
+    from sqlalchemy import Integer
+
+    for t in Base.metadata.sorted_tables:
+        pk = list(t.primary_key.columns)
+        if len(pk) == 1 and pk[0].name == "id" and isinstance(pk[0].type, Integer):
+            yield t
+
+
+def use_autoincrement() -> None:
+    """Новые таблицы создаются с AUTOINCREMENT: номер удалённой задачи, цели, записи не достаётся новой."""
+    for t in _autoinc_tables():
+        t.dialect_options["sqlite"]["autoincrement"] = True
+
+
+def rebuild_for_autoincrement(engine: Engine) -> list[str]:
+    """Старые таблицы без AUTOINCREMENT пересобираются с теми же данными и номерами (12 шагов из документации SQLite:
+    внешние ключи выключены на время, в одной транзакции, в конце foreign_key_check). Счётчик продолжается с max(id)."""
+    import re
+
+    from sqlalchemy.schema import CreateIndex, CreateTable
+
+    done = []
+    raw = engine.raw_connection()
+    try:
+        cur = raw.cursor()
+        sql_of = dict(cur.execute("SELECT name, sql FROM sqlite_master WHERE type='table'").fetchall())
+        todo = [t for t in _autoinc_tables() if t.name in sql_of and "AUTOINCREMENT" not in (sql_of[t.name] or "").upper()]
+        if not todo:
+            return done
+        cur.execute("PRAGMA foreign_keys=OFF")
+        cur.execute("BEGIN")
+        try:
+            for t in todo:
+                have = [r[1] for r in cur.execute(f'PRAGMA table_info("{t.name}")').fetchall()]
+                cols = ", ".join(f'"{c.name}"' for c in t.columns if c.name in have)
+                ddl = str(CreateTable(t).compile(dialect=engine.dialect))
+                tmp = f"_rebuild_{t.name}"
+                ddl, n = re.subn(r'^\s*CREATE TABLE\s+"?' + re.escape(t.name) + r'"?\s*\(', f'CREATE TABLE "{tmp}" (', ddl, count=1)
+                assert n == 1, t.name
+                cur.execute(ddl)
+                cur.execute(f'INSERT INTO "{tmp}" ({cols}) SELECT {cols} FROM "{t.name}"')
+                cur.execute(f'DROP TABLE "{t.name}"')
+                cur.execute(f'ALTER TABLE "{tmp}" RENAME TO "{t.name}"')
+                for ix in t.indexes:
+                    cur.execute(str(CreateIndex(ix).compile(dialect=engine.dialect)))
+                done.append(t.name)
+            bad = cur.execute("PRAGMA foreign_key_check").fetchall()
+            if bad:
+                raise RuntimeError(f"Пересборка таблиц нарушила внешние ключи: {bad[:5]}")
+            cur.execute("COMMIT")
+        except Exception:
+            cur.execute("ROLLBACK")
+            raise
+        finally:
+            cur.execute("PRAGMA foreign_keys=ON")
+    finally:
+        raw.close()
+    return done
+
+
 def make_sessionmaker(engine: Engine) -> sessionmaker:
     return sessionmaker(bind=engine, expire_on_commit=False)

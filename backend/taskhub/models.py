@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .db import Base
+from .db import Base, use_autoincrement
 
 
 def utcnow() -> datetime:
@@ -348,6 +348,8 @@ class GoalValue(Base):
     auto: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
+
+use_autoincrement()
 
 TRACKED = {
     m.__tablename__: m

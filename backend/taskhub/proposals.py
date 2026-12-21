@@ -148,9 +148,7 @@ def accept(db: Session, pid: int, skip: list[int] | None = None, edits: dict | N
                     if key and edits[i].strip():
                         args[key] = edits[i].strip()
                 try:
-                    results.append(OPS[c["tool"]](db, who, **args))
-                except TypeError as e:
-                    raise S.ServiceError(f"«{c['label']}»: неверные аргументы ({e})") from e
+                    results.append(S.call_with(OPS[c["tool"]], db, who, body=args))
                 except S.ServiceError as e:
                     raise S.ServiceError(f"«{c['label']}»: {e.message}") from e
             db.flush()

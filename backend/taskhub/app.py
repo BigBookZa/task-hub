@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from . import clock, services as S
 from .config import Config, load
-from .db import Base, add_missing_columns, make_engine, make_sessionmaker
+from .db import Base, add_missing_columns, make_engine, make_sessionmaker, rebuild_for_autoincrement
 from .history import UndoConflict, UndoError, undo_group
 from .models import (ARCHIVED, BACKLOG, CARRY, Change, Chain, ChainTemplate, ChecklistItem, Goal, Proposal, Record, Registry,
                      Task, TaskType)
@@ -30,6 +30,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     added = add_missing_columns(engine)
     if added:
         log.info("added columns: %s", ", ".join(added))
+    rebuilt = rebuild_for_autoincrement(engine)
+    if rebuilt:
+        log.info("rebuilt with AUTOINCREMENT: %s", ", ".join(rebuilt))
     SM = make_sessionmaker(engine)
 
     from .mcp_server import build_mcp
@@ -290,7 +293,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.post("/api/tasks")
     def task_create(body: dict = Body(...), db: Session = Db):
-        return full(db, S.create_task(db, ME, **body))
+        return full(db, S.call_with(S.create_task, db, ME, body=body))
 
     @app.post("/api/tasks/reorder")
     def task_reorder(body: dict = Body(...), db: Session = Db):
@@ -303,7 +306,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.patch("/api/tasks/{task_id}")
     def task_patch(task_id: int, body: dict = Body(...), db: Session = Db):
-        return full(db, S.update_task(db, ME, task_id, **body))
+        return full(db, S.call_with(S.update_task, db, ME, task_id, body=body))
 
     @app.post("/api/tasks/{task_id}/complete")
     def task_complete(task_id: int, body: dict = Body(default={}), db: Session = Db):
@@ -335,7 +338,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.post("/api/tasks/{task_id}/items")
     def item_add(task_id: int, body: dict = Body(...), db: Session = Db):
-        S.add_item(db, ME, task_id, **body)
+        S.call_with(S.add_item, db, ME, task_id, body=body)
         return full(db, S.get_task(db, task_id))
 
     @app.post("/api/tasks/{task_id}/comments")
@@ -347,7 +350,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     def item_patch(item_id: int, bg: BackgroundTasks, body: dict = Body(...), db: Session = Db):
         old = db.get(ChecklistItem, item_id)
         was = (old.done_note or "").strip() if old else ""
-        it = S.update_item(db, ME, item_id, **body)
+        it = S.call_with(S.update_item, db, ME, item_id, body=body)
         text = it.text
         out = full(db, S.get_task(db, it.task_id))
         note = str(body.get("done_note") or "").strip()
@@ -392,7 +395,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.post("/api/types")
     def type_create(body: dict = Body(...), db: Session = Db):
-        t = S.create_type(db, ME, **body)
+        t = S.call_with(S.create_type, db, ME, body=body)
         db.commit()
         return S.type_dict(db, t)
 
@@ -402,7 +405,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.patch("/api/types/{type_id}")
     def type_patch(type_id: int, body: dict = Body(...), db: Session = Db):
-        t = S.update_type(db, ME, type_id, **body)
+        t = S.call_with(S.update_type, db, ME, type_id, body=body)
         db.commit()
         return S.type_dict(db, t)
 
@@ -423,7 +426,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.post("/api/templates")
     def template_create(body: dict = Body(...), db: Session = Db):
-        t = S.create_template(db, ME, **body)
+        t = S.call_with(S.create_template, db, ME, body=body)
         db.commit()
         return S.template_dict(db, t)
 
@@ -433,7 +436,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.put("/api/templates/{template_id}")
     def template_put(template_id: int, body: dict = Body(...), db: Session = Db):
-        t = S.update_template(db, ME, template_id, **body)
+        t = S.call_with(S.update_template, db, ME, template_id, body=body)
         db.commit()
         db.refresh(t)
         return S.template_dict(db, t)

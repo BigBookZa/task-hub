@@ -46,6 +46,20 @@ async function say(text) {
   return listen(before.items?.length || 0);
 }
 
+// ваши цели до пробы: после неё они должны остаться такими же, а Гермес не должен их трогать даже с откатом
+const snap = async () => {
+  const list = await j("/api/goals");
+  const out = {};
+  for (const x of [...list.goals, ...list.archive]) {
+    if (x.name === NAME) continue;
+    const full = await j(`/api/goals/${x.id}`);
+    out[x.id] = JSON.stringify({ n: full.name, v: full.values, m: full.milestones?.map((m) => [m.id, m.name, m.day, m.done]), main: full.is_main, st: full.state });
+  }
+  return out;
+};
+const mine = await snap();
+const names = Object.values(mine).map((x) => JSON.parse(x).n);
+const startedAt = new Date().toISOString();
 const g = await j("/api/goals", { method: "POST", body: JSON.stringify({
   name: NAME, kind: "rate", target: 30, unit: "постов", period: "month",
   rules: "Раскачка канала до 30 постов в месяц: 2 месяца\nОдин пост готовится 2 дня\nПервый платный пост — когда темп 30 в месяц",
@@ -60,13 +74,13 @@ try {
 
   // 2. значение фразой
   let t0 = Date.now();
-  const a = await say(`По цели «${NAME}»: за декабрь 12 постов. Запиши и ответь одним коротким предложением.`);
+  const a = await say(`По цели #${g.id} «${NAME}» (только по ней, другие цели не трогай): за декабрь 12 постов. Запиши и ответь одним коротким предложением.`);
   console.log(`1) ${((Date.now() - t0) / 1000).toFixed(0)} с · действия: ${a.tools.join(" · ")}`);
   console.log("   ответ:", a.reply.trim().slice(0, 300));
   const g1 = await j(`/api/goals/${g.id}`);
   check(g1.value === 12, `значение цели после фразы: ${g1.value_text} (${g1.signal.text})`);
   const journal = await j("/api/journal");
-  const entry = journal.find((x) => x.actor === "hermes" && x.tool === "set_goal_value");
+  const entry = journal.find((x) => x.actor === "hermes" && x.tool === "set_goal_value" && x.summary.includes(NAME));
   check(!!entry, `в журнале Гермеса: ${entry ? entry.summary : "нет записи"}`);
   if (entry) {
     await j(`/api/journal/${entry.group_id}/undo`, { method: "POST", body: "{}" });
@@ -93,6 +107,11 @@ try {
   const g3 = await j(`/api/goals/${g.id}`);
   check((g3.milestones || []).length === 0, "без «Подтвердить» вехи не созданы");
 } finally {
+  const after = await snap();
+  const changed = Object.keys(mine).filter((id) => mine[id] !== after[id]);
+  check(!changed.length, `ваши цели не изменились${changed.length ? ": изменены #" + changed.join(", #") : ` (${names.length})`}`);
+  const touched = (await j("/api/journal")).filter((x) => x.at >= startedAt && x.actor === "hermes" && names.some((n) => x.summary.includes(`«${n}»`)));
+  check(!touched.length, `Гермес не трогал ваши цели${touched.length ? ": " + touched.map((x) => x.summary).join(" | ") : ""}`);
   await j(`/api/goals/${g.id}`, { method: "DELETE" }).then(() => console.log("тестовая цель удалена")).catch((e) => console.log("не удалить:", e.message));
   await sleep(1500);
   const s2 = await j("/api/digest/sync", { method: "POST", body: "{}" }).catch(() => ({}));
