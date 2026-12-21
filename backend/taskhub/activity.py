@@ -290,6 +290,12 @@ TASKHUB_WORDS = {
     "propose_changes": "Готовит предложение на подтверждение {title}",
     "list_proposals": "Смотрит, что ждёт подтверждения",
     "digest": "Собирает дайджест",
+    "list_registries": "Смотрит реестры",
+    "find_records": "Ищет записи в {registry}",
+    "get_record": "Читает запись {record}",
+    "create_record": "Добавляет запись в {registry}",
+    "update_record": "Меняет запись {record}",
+    "mark_paid": "Отмечает «Оплачено» у {record}",
 }
 
 # встроенные инструменты Hermes — по началу имени

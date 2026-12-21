@@ -8,6 +8,8 @@ import Carry from "./pages/Carry";
 import Chains from "./pages/Chains";
 import Day from "./pages/Day";
 import Journal from "./pages/Journal";
+import RegistryPage from "./pages/Registry";
+import RegistryNew from "./pages/RegistryNew";
 import Settings from "./pages/Settings";
 import Telegram from "./pages/Telegram";
 import Task from "./pages/Task";
@@ -17,9 +19,10 @@ import { HermesBar, HermesProvider } from "./components/HermesBar";
 import { getTitleMark, onTitleMark, setTz } from "./util";
 import "./styles/base.css";
 import "./styles/screens.css";
+import "./styles/registries.css";
 
 const TITLES: [RegExp, string][] = [[/^\/task/, "Задача"], [/^\/carry/, "Переносы"], [/^\/backlog/, "Беклог и идеи"], [/^\/chains/, "Цепочки"],
-  [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"]];
+  [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/registries/, "Новый реестр"], [/^\/r\//, "Реестр"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"]];
 const title = () => {
   const t = TITLES.find(([r]) => r.test(location.pathname))?.[1] || "Мой день";
   const mark = getTitleMark();
@@ -47,6 +50,10 @@ api.settings().then((s) => setTz(s.tz)).catch(() => undefined).finally(() => {
             <Route path="/types" element={<Types />} />
             <Route path="/types/:id" element={<Types />} />
             <Route path="/journal" element={<Journal />} />
+            <Route path="/registries/new" element={<RegistryNew />} />
+            <Route path="/r/:id" element={<RegistryPage mode="table" />} />
+            <Route path="/r/:id/board" element={<RegistryPage mode="board" />} />
+            <Route path="/r/:id/fields" element={<RegistryPage mode="fields" />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/settings/telegram" element={<Telegram />} />
             <Route path="*" element={<Day />} />

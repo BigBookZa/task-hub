@@ -30,6 +30,13 @@ function Nav() {
       <div className="nh">Конвейер</div>
       {it("/chains", "chains", "Цепочки", c?.chains)}
       {it("/templates", "templates", "Шаблоны", c ? c.templates + c.types : 0, ["/types"])}
+      <div className="nh">Реестры</div>
+      {(c?.registries || []).map((r) => (
+        <NavLink key={r.id} to={`/r/${r.id}`} className={() => "it" + (location.pathname.match(/^\/r\/(\d+)/)?.[1] === String(r.id) ? " on" : "")}>
+          <Icon n={r.icon} />{r.name}{r.count ? <span className="num">{r.count}</span> : null}
+        </NavLink>
+      ))}
+      <NavLink to="/registries/new" className={({ isActive }) => "it add" + (isActive ? " on" : "")}><Icon n="plus" />Реестр</NavLink>
       <div className="nh">Знания</div>
       {it("/journal", "journal", "Журнал Гермеса")}
       <div className="foot">
@@ -58,8 +65,10 @@ function Hermes({ taskId, taskTitle, loading, onFold }: { taskId?: number; taskT
   );
 }
 
-export function Shell({ children, aside = "normal", hermes }: {
+export function Shell({ children, aside = "normal", hermes, side }: {
   children: ReactNode; aside?: "normal" | "wide" | "none"; hermes?: { taskId?: number; today?: string; taskTitle?: string; loading?: boolean };
+  /** Своя правая колонка вместо Гермеса — карточка записи на страницах реестров. */
+  side?: ReactNode;
 }) {
   const [off, setOff] = useState(() => localStorage.getItem("th-herm") === "off");
   const [c] = useData(api.counts);
@@ -74,7 +83,7 @@ export function Shell({ children, aside = "normal", hermes }: {
     return !v;
   }), []);
   useEffect(() => {
-    if (aside === "none") return;
+    if (aside === "none" || side) return;
     const k = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (el.closest("input,textarea,select,[contenteditable]") || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -82,13 +91,14 @@ export function Shell({ children, aside = "normal", hermes }: {
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [aside, toggle]);
-  const cls = aside === "none" ? "app no-aside" : off ? "app herm-off" : aside === "wide" ? "app wide-aside" : "app";
+  }, [aside, toggle, side]);
+  const cls = aside === "none" ? "app no-aside" : side ? "app" : off ? "app herm-off" : aside === "wide" ? "app wide-aside" : "app";
   return (
     <div className={cls}>
       <Nav />
       <main className="main">{children}</main>
-      {aside !== "none" && (off ? (
+      {aside !== "none" && side}
+      {aside !== "none" && !side && (off ? (
         <aside className="aside"><button className="hstrip" onClick={toggle} title={c?.proposals ? `Ждут подтверждения: ${c.proposals}. Развернуть Гермеса (H)` : "Развернуть Гермеса (H)"} aria-label="Развернуть панель Гермеса"><i className="av sm">Г</i>{c?.proposals ? <b className="num" aria-label={`ждут подтверждения: ${c.proposals}`}>{c.proposals}</b> : null}<Icon n="unfold" /></button></aside>
       ) : (
         <Hermes taskId={hermes?.taskId} taskTitle={hermes?.taskTitle} loading={hermes?.loading} onFold={toggle} />

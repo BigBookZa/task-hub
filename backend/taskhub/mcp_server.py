@@ -17,7 +17,8 @@ from . import ops as O
 from . import proposals as P
 from . import services as S
 from .history import UndoConflict, UndoError, undo_group
-from .models import CARRY, Chain, ChainTemplate, TaskType
+from . import registries as R
+from .models import CARRY, Chain, ChainTemplate, Record, Registry, TaskType
 
 INSTRUCTIONS = """Task Hub — личная система задач пользователя (конвейер: прокси → аккаунты → регистрация → прогрев →
 постинг). Даты — ГГГГ-ММ-ДД, части дня: morning (утро), day (день), evening (вечер). Всё, что вы меняете, пишется
@@ -25,7 +26,14 @@ INSTRUCTIONS = """Task Hub — личная система задач польз
 Много изменений сразу (больше лимита из get_settings: hermes_bulk_limit), разбиение задачи на шаги и архив —
 не делайте сами, а соберите в одно предложение propose_changes: пользователь увидит карточку и нажмёт
 «Подтвердить» — тогда всё применится одной группой. Пункты чек-листа с assignee=hermes пользователь отдал вам:
-сделайте, что можете, отметьте и запишите «Что сделано». Отвечайте по-русски."""
+сделайте, что можете, отметьте и запишите «Что сделано». Отвечайте по-русски.
+
+Свои реестры (Аккаунты, Прокси, Оплаты и другие) — таблицы пользователя: list_registries, find_records,
+get_record. Одну запись можно изменить самому (create_record, update_record, mark_paid) — пользователь откатит
+из журнала. Больше одной записи за раз, удаление записей, новый реестр или поле — только через propose_changes
+(действия create_record, update_record, delete_record, mark_paid, create_registry, add_field). Пользователь
+сказал «оплатил VPS» — найдите запись в реестре с оплатами и вызовите mark_paid: дата сдвинется на следующий
+период. Паролей, кодов и cookie в реестрах нет и не должно быть — не записывайте их."""
 
 
 class TokenGate:
@@ -180,13 +188,71 @@ def build_mcp(SM, cfg):
     def run_template(template_id: int, start: str, name: str, n: int | None = None) -> dict:
         return run("run_template", lambda db, w: O.run_template(db, w, template_id, start, name, n))
 
+    # ---------- свои реестры ----------
+
+    @mcp.tool(description="Свои реестры пользователя: название, число записей, поля (название, тип, значения "
+                          "списка, на какой реестр ссылается).")
+    def list_registries() -> dict:
+        def f(db, w):
+            out = []
+            for r in db.scalars(select(Registry).order_by(Registry.pos, Registry.id)):
+                d = R.reg_brief(db, r)
+                d["fields"] = [{"name": x.name, "kind": x.kind, **({"values": [o["v"] for o in x.opts["values"]]}
+                                                                   if x.kind == "status" else {}),
+                                **({"registry": (db.get(Registry, x.opts.get("registry_id")) or r).name}
+                                   if x.kind == "ref" else {})} for x in R.fields_of(db, r.id)]
+                out.append(d)
+            return {"registries": out}
+
+        return run("list_registries", f)
+
+    @mcp.tool(description="Найти записи реестра (registry — название или id). q — поиск по тексту всех полей; "
+                          "where — {поле: значение} точное совпадение. Значения — по названиям полей.")
+    def find_records(registry: str, q: str | None = None, where: dict | None = None, limit: int = 50) -> dict:
+        def f(db, w):
+            reg = R.find_registry(db, registry)
+            fields = R.fields_of(db, reg.id)
+            flt = [{"field_id": R.resolve_field(fields, k).id, "op": "eq", "value": v} for k, v in (where or {}).items()]
+            res = R.list_records(db, reg.id, flt, q or "")
+            recs = {x.id: x for x in db.scalars(select(Record).where(Record.id.in_([r["id"] for r in res["rows"][:limit]])))}
+            return {"registry": reg.name, "total": res["total"], "found": res["count"],
+                    "records": [R.values_by_name(fields, recs[r["id"]], db) for r in res["rows"][:max(1, min(limit, 200))]]}
+
+        return run("find_records", f)
+
+    @mcp.tool(description="Запись реестра по id: значения по названиям полей и последние изменения.")
+    def get_record(record_id: int) -> dict:
+        def f(db, w):
+            rec = R.get_record(db, record_id)
+            return {**O._rec_out(db, rec), "history": [h["summary"] for h in R.record_history(db, record_id, 10)]}
+
+        return run("get_record", f)
+
+    @mcp.tool(description="Добавить ОДНУ запись в реестр. values — {название поля: значение}; для ссылки на запись — "
+                          "её название, для списка — одно из значений. Несколько записей — через propose_changes.")
+    def create_record(registry: str, values: dict) -> dict:
+        return run("create_record", lambda db, w: O.create_record(db, w, registry, values))
+
+    @mcp.tool(description="Изменить ОДНУ запись: values — {название поля: новое значение}, пустая строка очищает. "
+                          "Несколько записей — через propose_changes.")
+    def update_record(record_id: int, values: dict) -> dict:
+        return run("update_record", lambda db, w: O.update_record(db, w, record_id, values))
+
+    @mcp.tool(description="«Оплачено» у записи с датой оплаты: дата сдвигается на следующий период (месяц, год…), "
+                          "задача «Оплатить …» закрывается. Пользователь сможет откатить.")
+    def mark_paid(record_id: int) -> dict:
+        return run("mark_paid", lambda db, w: O.mark_paid(db, w, record_id))
+
     # ---------- «Подтвердить» и дайджест ----------
 
     @mcp.tool(description="Предложить изменения на «Подтвердить»: ничего не меняет, пока пользователь не нажмёт "
                           "кнопку. changes — список {tool, args, label}: tool — одно из изменяющих действий Task Hub "
                           "(create_task, update_task, complete_task, plan_task, move_to_backlog, archive_task, "
                           "resolve_carry, add_checklist_item, check_item, add_done_note, add_comment, link_tasks, "
-                          "run_template, reopen_task), args — его аргументы, label — короткая подпись пункта "
+                          "run_template, reopen_task; реестры: create_record {registry, values}, update_record "
+                          "{record_id, values}, delete_record {record_id}, mark_paid {record_id}, create_registry "
+                          "{name, fields: [{name, kind, values?, registry?}]}, add_field {registry, name, kind, "
+                          "values?, target?}), args — его аргументы, label — короткая подпись пункта "
                           "по-русски («Завести 8 почт»). На созданное раньше в том же списке ссылайтесь строкой "
                           "\"$N\" (N — номер пункта с нуля), например task_id=\"$0\". task_id — задача, к которой "
                           "относится предложение (карточка появится в её чате).")

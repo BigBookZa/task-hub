@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from . import activity as A
 from . import services as S
-from .models import ChainTemplate, ChecklistItem, Change, Task
+from .models import ChainTemplate, ChecklistItem, Change, Record, Task
 
 log = logging.getLogger("taskhub.hermes")
 
@@ -46,11 +46,18 @@ def register(app: FastAPI, SM, cfg) -> A.Activity:
                 tp = db.get(ChainTemplate, args["template_id"])
                 if tp:
                     tpl = f"Запускает шаблон «{A.short(tp.name, 40)}»" + (" — цепочка {name}" if args.get("name") else "")
+            record = None
+            if isinstance(args.get("record_id"), int):
+                from . import registries as R
+
+                rec = db.get(Record, args["record_id"])
+                record = R.rec_title(R.fields_of(db, rec.registry_id), rec) if rec else None
         q = lambda s: f"«{A.short(s, 50)}»" if s else ""  # noqa: E731
+        reg = args.get("registry") if isinstance(args.get("registry"), str) else None
         text = " ".join(tpl.format(task=q(task), task2=q(task2), title=q(args.get("title")),
-                                   name=q(args.get("name"))).split())
+                                   name=q(args.get("name")), registry=q(reg), record=q(record)).split())
         # имени нет — убрать висящий хвост: «Отмечает пункты чек-листа в» → «Отмечает пункты чек-листа»
-        while text.split(" ")[-1] in ("в", "к", "и", "—") and " " in text:
+        while text.split(" ")[-1] in ("в", "к", "и", "у", "—") and " " in text:
             text = text.rsplit(" ", 1)[0]
         return text, tid
 

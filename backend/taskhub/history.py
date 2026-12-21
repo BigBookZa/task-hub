@@ -10,8 +10,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, event, insert, inspect, select
-from sqlalchemy.orm import Session
+from sqlalchemy import Date, DateTime, event, insert, inspect, or_, select
+from sqlalchemy.orm import Session, aliased
 
 from .models import TRACKED, Change, ChecklistItem, Comment, Link, Task, utcnow
 
@@ -115,10 +115,26 @@ def _capture(session: Session, _ctx) -> None:
 # ---------- откат ----------
 
 RANK = {"setting": 0, "task_type": 0, "chain_template": 0, "template_step": 1, "chain": 1, "task": 2,
-        "link": 3, "comment": 3, "checklist_item": 3}
+        "link": 3, "comment": 3, "checklist_item": 3, "registry": 0, "reg_field": 1, "reg_view": 1, "record": 2}
 
 FIELD_RU = {"title": "название", "state": "состояние", "day": "дата", "part": "часть дня", "done": "отметка",
-            "text": "текст", "done_note": "«Что сделано»", "assignee": "исполнитель", "hint": "подсказка"}
+            "text": "текст", "done_note": "«Что сделано»", "assignee": "исполнитель", "hint": "подсказка",
+            "data": "значения записи", "name": "название", "kind": "тип поля", "opts": "настройки"}
+
+
+# JSON-колонки, которые откатываются по ключам, а не целиком. True — о расхождении спросить, False — служебные
+# отметки (record.meta), их возвращают молча
+MERGED = {"data": True, "meta": False}
+
+
+def _changed_keys(before: dict, after: dict) -> list[str]:
+    return [k for k in {*before, *after} if before.get(k) != after.get(k)]
+
+
+def _show(v) -> str:
+    if isinstance(v, dict):
+        return v.get("date") or "…"
+    return "пусто" if v in (None, "") else str(v)
 
 
 class UndoError(Exception):
@@ -147,6 +163,9 @@ def _pk_value(model, entity_id: str):
     return int(entity_id) if col.type.python_type is int else entity_id
 
 
+_Later = aliased(Change)
+
+
 def undo_group(db: Session, group_id: str, actor: str = "me", source: str = "web", force: bool = False,
                tool: str | None = None) -> str:
     changes = db.scalars(select(Change).where(Change.group_id == group_id).order_by(Change.id.desc())).all()
@@ -160,10 +179,13 @@ def undo_group(db: Session, group_id: str, actor: str = "me", source: str = "web
     for ch in changes:
         model = TRACKED[ch.entity]
         obj = db.get(model, _pk_value(model, ch.entity_id))
+        # откат более позднего действия и само это действие гасят друг друга — это не «меняли с тех пор»
+        cancelled = select(_Later.group_id).where(_Later.id > ch.id, _Later.undone_by.is_not(None))
         later = db.scalar(
             select(Change.id).where(
                 Change.entity == ch.entity, Change.entity_id == ch.entity_id, Change.id > ch.id,
                 Change.group_id != group_id, Change.undone_by.is_(None),
+                or_(Change.undo_of.is_(None), Change.undo_of.not_in(cancelled)),
             ).limit(1)
         )
         if ch.op == "create":
@@ -179,11 +201,21 @@ def undo_group(db: Session, group_id: str, actor: str = "me", source: str = "web
                 continue
             for k, v_after in (ch.after or {}).items():
                 cur = jsonable(getattr(obj, k))
+                if k in MERGED and isinstance(cur, dict) and isinstance(v_after, dict):
+                    # значения записи: сверяются и возвращаются только поля, которые меняло это действие
+                    b4 = (ch.before or {}).get(k) or {}
+                    for f in _changed_keys(b4, v_after):
+                        if MERGED[k] and cur.get(f) != v_after.get(f):
+                            conflicts.append({"entity": ch.entity, "id": ch.entity_id, "field": f"{k}.{f}",
+                                              "current": cur.get(f), "restore": b4.get(f),
+                                              "message": f"значение с тех пор изменили: «{_show(cur.get(f))}» будет "
+                                                         f"заменено на «{_show(b4.get(f))}»"})
+                    continue
                 if cur != v_after:
                     conflicts.append({"entity": ch.entity, "id": ch.entity_id, "field": k, "current": cur,
                                       "restore": ch.before.get(k),
                                       "message": f"{FIELD_RU.get(k, k)} с тех пор изменили: «{cur}» будет заменено на «{ch.before.get(k)}»"})
-            sets.append((obj, model, ch.before or {}))
+            sets.append((obj, model, ch.before or {}, ch.after or {}))
         elif ch.op == "delete":
             if obj is not None:
                 continue
@@ -197,8 +229,17 @@ def undo_group(db: Session, group_id: str, actor: str = "me", source: str = "web
         for model, data in sorted(inserts, key=lambda x: (RANK.get(x[0].__tablename__, 9), x[1].get("parent_id") is not None)):
             db.add(model(**{k: _from_json(model, k, v) for k, v in data.items()}))
             db.flush()
-        for obj, model, before in sets:
+        for obj, model, before, after in sets:
             for k, v in before.items():
+                if k in MERGED and isinstance(v, dict) and isinstance(after.get(k), dict):
+                    merged = dict(getattr(obj, k) or {})
+                    for f in _changed_keys(v, after[k]):
+                        if f in v:
+                            merged[f] = v[f]
+                        else:
+                            merged.pop(f, None)
+                    setattr(obj, k, merged)
+                    continue
                 setattr(obj, k, _from_json(model, k, v))
         db.flush()
         for obj in sorted(deletes, key=lambda o: -RANK.get(o.__tablename__, 9)):

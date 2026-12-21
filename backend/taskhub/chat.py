@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import json
 import secrets
 import time
@@ -23,6 +24,8 @@ from . import proposals as P
 from . import services as S
 from .hermes_client import Hermes, HermesError
 from .models import ChatThread, Notice, Task, utcnow
+
+log = logging.getLogger("taskhub.chat")
 
 HIDDEN_TOOLS = ("tool_describe", "tool_search")  # служебные инструменты Hermes — в чате не показываем
 TONE = {"short": "коротко и по делу", "detailed": "подробно"}
@@ -79,6 +82,13 @@ def system_message(db, task: Task | None) -> str:
         "После propose_changes коротко скажи, что ждёт подтверждения, и не повторяй список — карточку пользователь видит.",
     ]
     return "\n".join(lines)
+
+
+def done_note_prompt(task_id: int, item: str, note: str) -> str:
+    return (f"[Task Hub] Записано «Что сделано» к пункту «{item[:200]}»: «{note[:1500]}». Сверьте со своими "
+            f"реестрами (list_registries, find_records): если из этого следуют новые или изменённые записи — "
+            f"соберите их одним propose_changes с task_id={task_id}, не меняйте сами. Менять нечего — ответьте "
+            f"одной строкой.")
 
 
 def register(app: FastAPI, SM, cfg) -> None:
@@ -160,6 +170,11 @@ def register(app: FastAPI, SM, cfg) -> None:
                 if th:
                     th.last_at = utcnow()
                     db.commit()
+            nxt = queued.get(run.key)
+            if nxt:
+                t = asyncio.create_task(enqueue(run.task_id, nxt.pop(0)))
+                tasks.add(t)
+                t.add_done_callback(tasks.discard)
 
     async def start(task_id: int | None, text: str) -> Run:
         text = (text or "").strip()
@@ -194,6 +209,32 @@ def register(app: FastAPI, SM, cfg) -> None:
         return run
 
     app.state.chat_start = start
+
+    # ---------- очередь: сообщения от самого Task Hub ждут, пока Гермес договорит ----------
+
+    queued: dict[str, list[str]] = {}
+
+    async def enqueue(task_id: int | None, text: str) -> str:
+        """Чат свободен — отправить сразу; занят — после текущего ответа. Ошибки — в журнал сервера, не наружу."""
+        key = _key(task_id)
+        cur = runs.get(key)
+        if cur and not cur.done:
+            queued.setdefault(key, []).append(text)
+            return "queued"
+        try:
+            await start(task_id, text)
+        except (HTTPException, S.ServiceError) as e:
+            log.warning("chat enqueue %s: %s", key, getattr(e, "detail", None) or getattr(e, "message", e))
+            return "failed"
+        return "started"
+
+    app.state.chat_enqueue = enqueue
+
+    async def after_done_note(task_id: int, item: str, note: str) -> None:
+        """«Что сделано» записано, реестры есть — Гермес сверяет записи и приносит «Подтвердить»."""
+        await enqueue(task_id, done_note_prompt(task_id, item, note))
+
+    app.state.chat_after_done_note = after_done_note
 
     # ---------- история ----------
 

@@ -414,6 +414,9 @@ def complete_task(db: Session, who: Who, task_id: int, force: bool = False) -> t
             t.day = today(db)
         if t.type is not None and not t.hint:
             t.hint_version = t.type.hint_version
+        from .registries import on_task_done  # задача «Оплатить …» → «Оплачено» у записи той же группой
+
+        on_task_done(db, t)
     freed = [b for l, b in blocks_of(db, t.id) if l.hard and b.state != DONE and not waiting_for(db, b.id)]
     from .notices import on_freed  # здесь, а не наверху: notices сам зовёт services
 

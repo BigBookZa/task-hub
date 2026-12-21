@@ -142,6 +142,10 @@ def seed_demo(db: Session) -> None:
     S.complete_task(db, me, a.id)
     S.create_chain(db, me, "Переезд Гермеса на новый VPS", [a.id, b.id])
     db.flush()
+    from .seed_registries import seed_registries
+
+    seed_registries(db, today)
+    db.flush()
 
 
 def main(path: str) -> None:

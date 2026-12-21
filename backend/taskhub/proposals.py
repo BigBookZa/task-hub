@@ -31,7 +31,9 @@ def _label(tool: str, args: dict) -> str:
             return S._title(args[k])[:200]
     return {"complete_task": "Отметить задачу готовой", "plan_task": f"Запланировать на {args.get('day', '')}".strip(),
             "move_to_backlog": "Вернуть в беклог", "archive_task": "Убрать в архив", "check_item": "Отметить пункт",
-            "link_tasks": "Связать задачи", "resolve_carry": "Разобрать перенос"}.get(tool, tool)
+            "link_tasks": "Связать задачи", "resolve_carry": "Разобрать перенос", "create_record": "Добавить запись",
+            "update_record": "Изменить запись", "delete_record": "Удалить запись", "mark_paid": "Оплачено",
+            "add_field": "Добавить поле"}.get(tool, tool)
 
 
 def validate(changes) -> list[dict]:

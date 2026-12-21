@@ -37,7 +37,67 @@ export interface DayPlan {
 export interface Counts {
   today: string; day_open: number; backlog: number; ideas: number; archive: number; carry: number; chains: number; templates: number;
   types: number; hermes_today: { today: number; undone_today: number }; proposals: number;
+  registries: { id: number; name: string; icon: string; count: number }[];
 }
+
+// ---------- свои реестры ----------
+export type FieldKind = "text" | "number" | "money" | "date" | "reminder" | "status" | "flag" | "url" | "ref" | "tasklink";
+export type Color = "gray" | "teal" | "amber" | "red" | "blue" | "violet";
+export type Repeat = "none" | "week" | "month" | "quarter" | "year";
+export interface StatusValue { v: string; c: Color }
+export interface FieldOpts {
+  values?: StatusValue[]; registry_id?: number; remind?: number; repeat?: Repeat; auto?: "created" | "updated"; sub?: boolean;
+}
+export interface RegField {
+  id: number; name: string; kind: FieldKind; kind_ru: string; pos: number; required: boolean; unique: boolean;
+  in_table: boolean; opts: FieldOpts; warning: string | null;
+}
+export interface Reminder { date: string | null; repeat: Repeat; remind: number; task: boolean }
+export type Value = string | number | boolean | Reminder | { task: number } | { chain: number } | null;
+export interface FilterCond { field_id: number; op: string; value?: unknown }
+export interface RegView { id: number; name: string; filters: FilterCond[]; pos: number }
+export interface RegBrief { id: number; name: string; icon: string; count: number; pos: number }
+export interface PaySummary {
+  kind: "pay"; month: number; week: { count: number; amount: number };
+  next: { date: string; title: string; amount: number; record_id: number; days: number } | null;
+}
+export interface StatusSummary {
+  kind: "status"; field_id: number; total: number; tiles: { label: string; color: Color; count: number }[];
+  free: { label: string; count: number } | null;
+}
+export interface Registry extends RegBrief {
+  opts: {
+    note?: string; card_note?: string; tiles?: boolean; avatars?: boolean; board?: { field_id?: number };
+    /** Пустое состояние заготовки: заголовок, текст, подписи кнопок, вставка списка, заглушка карточки. */
+    empty?: { title?: string; text?: string; add?: string; import?: string; paste?: boolean; card?: string; card_hint?: string };
+  };
+  fields: RegField[]; views: RegView[]; pay: { money: number | null; reminder: number } | null;
+  incoming: { field_id: number; registry_id: number; registry: string; name: string }[]; board_field: number | null;
+  summary: PaySummary | StatusSummary | null; view_counts: Record<string, number>;
+  hermes: { summary: string; group_id: string; at: string; undone: boolean } | null;
+}
+export type Backlinks = Record<string, { id: number; title: string }[]>;
+export interface RecordRow {
+  id: number; registry_id: number; data: Record<string, Value>; title: string; created_at: string; updated_at: string;
+  pay_task_id: number | null; back: Backlinks;
+}
+export interface RecordList { total: number; count: number; titles: Record<string, string>; rows: RecordRow[] }
+export interface RecordCard extends Omit<RecordRow, "back"> {
+  registry: RegBrief; titles: Record<string, string>; back: Backlinks;
+  tasks: { id: number; title: string; state: State; day: string | null; why: string }[];
+  chains: { id: number; name: string; field: string; total: number; done: number }[];
+  payments: { at: string; actor: string; source: string; amount: string | null; for: string | null; group_id: string }[];
+  history: { at: string; actor: string; source: string; summary: string; group_id: string; undone: boolean; tool: string | null }[];
+}
+export interface RegMeta {
+  items: RegBrief[]; templates: { key: string; name: string; icon: string; fields: string[]; exists: boolean }[];
+  kinds: { kind: FieldKind; ru: string }[]; colors: Color[]; repeats: Record<Repeat, string>; ops: Record<string, string>;
+}
+export interface ImportPreview {
+  delimiter: string; header: boolean; total: number; rows: string[][];
+  columns: { index: number; name: string; field_id: number | null }[];
+}
+export interface ImportResult { created: number; updated: number; skipped: number; errors: { line: number; error: string }[]; group_id: string | null }
 
 // ---------- чат с Гермесом, «Подтвердить», уведомления, дайджесты ----------
 export interface ProposalChange { label: string; tool: string; estimate_min: number | null; editable: string | null }
@@ -207,6 +267,31 @@ export const api = {
   archiveChain: (id: number, archived: boolean) => req<ChainInfo>("POST", `/api/chains/${id}/archive`, { archived }),
   journal: (p: { actor?: string; source?: string; task_id?: number; days?: number }) => get<Group[]>("/api/journal" + qs(p)),
   undo: (group: string, force = false) => req<{ group_id: string }>("POST", `/api/journal/${group}/undo`, { force }),
+  regMeta: () => get<RegMeta>("/api/registries"),
+  registry: (id: number) => get<Registry>(`/api/registries/${id}`),
+  createRegistry: (name: string, fields: Partial<RegField>[]) => req<Registry>("POST", "/api/registries", { name, fields }),
+  fromTemplate: (key: string) => req<Registry>("POST", "/api/registries/template", { key }),
+  patchRegistry: (id: number, b: { name?: string; icon?: string; opts?: Record<string, unknown> }) => req<Registry>("PATCH", `/api/registries/${id}`, b),
+  deleteRegistry: (id: number) => req<{ ok: true }>("DELETE", `/api/registries/${id}`),
+  addField: (rid: number, b: Partial<RegField>) => req<RegField>("POST", `/api/registries/${rid}/fields`, b),
+  patchField: (id: number, b: Partial<RegField>) => req<RegField>("PATCH", `/api/fields/${id}`, b),
+  deleteField: (id: number) => req<{ ok: true }>("DELETE", `/api/fields/${id}`),
+  reorderFields: (rid: number, ids: number[]) => req<{ ok: true }>("POST", `/api/registries/${rid}/fields/reorder`, { ids }),
+  kindPreview: (id: number, kind: FieldKind) => get<{ ok: number; bad: number; examples: string[] }>(`/api/fields/${id}/kind-preview` + qs({ kind })),
+  records: (rid: number, p: { view?: number; q?: string; sort?: number; desc?: boolean; filters?: FilterCond[] }) =>
+    get<RecordList>(`/api/registries/${rid}/records` + qs({ view: p.view, q: p.q, sort: p.sort, desc: p.desc || undefined,
+      filters: p.filters?.length ? JSON.stringify(p.filters) : undefined })),
+  record: (id: number) => get<RecordCard>(`/api/records/${id}`),
+  createRecord: (rid: number, values: Record<string, unknown>) => req<RecordCard>("POST", `/api/registries/${rid}/records`, { values }),
+  patchRecord: (id: number, values: Record<string, unknown>) => req<RecordCard>("PATCH", `/api/records/${id}`, { values }),
+  bulkRecords: (rid: number, ids: number[], values: Record<string, unknown>) => req<{ updated: number }>("POST", `/api/registries/${rid}/records/bulk`, { ids, values }),
+  deleteRecords: (ids: number[]) => req<{ deleted: number }>("POST", "/api/records/delete", { ids }),
+  paid: (id: number) => req<RecordCard>("POST", `/api/records/${id}/paid`, {}),
+  createView: (rid: number, name: string, filters: FilterCond[]) => req<RegView>("POST", `/api/registries/${rid}/views`, { name, filters }),
+  deleteView: (id: number) => req<{ ok: true }>("DELETE", `/api/views/${id}`),
+  importPreview: (rid: number, text: string, header?: boolean) => req<ImportPreview>("POST", `/api/registries/${rid}/import/preview`, { text, header }),
+  importRun: (rid: number, b: { text: string; header: boolean; mapping: Record<string, number | null>; source?: string }) =>
+    req<ImportResult>("POST", `/api/registries/${rid}/import`, b),
   settings: () => get<Settings>("/api/settings"),
   patchSettings: (b: Settings) => req<Settings>("PATCH", "/api/settings", b),
 };

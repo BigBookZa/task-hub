@@ -100,7 +100,90 @@ def run_template(db, w, template_id: int, start, name: str, n=None) -> dict:
     return S.chain_dict(db, ch)
 
 
+# ---------- свои реестры ----------
+
+def _rec_out(db, rec) -> dict:
+    from . import registries as R
+
+    reg = R.get_registry(db, rec.registry_id)
+    return {"registry": reg.name, **R.values_by_name(R.fields_of(db, rec.registry_id), rec, db)}
+
+
+def _field_opts(db, kind: str, values=None, registry=None, repeat=None, remind=None) -> dict:
+    from . import registries as R
+
+    opts: dict = {}
+    if values:
+        opts["values"] = list(values)
+    if kind == "ref":
+        if registry in (None, ""):
+            raise S.ServiceError("Для ссылки на запись укажите registry — на какой реестр ссылаться")
+        opts["registry_id"] = R.find_registry(db, registry).id
+    if repeat is not None:
+        opts["repeat"] = repeat
+    if remind is not None:
+        opts["remind"] = remind
+    return opts
+
+
+def create_record(db, w, registry, values: dict | None = None) -> dict:
+    from . import registries as R
+
+    reg = R.find_registry(db, registry)
+    rec = R.create_record(db, w, reg.id, values or {})
+    db.flush()
+    return _rec_out(db, rec)
+
+
+def update_record(db, w, record_id: int, values: dict) -> dict:
+    from . import registries as R
+
+    if not values:
+        raise S.ServiceError("Нечего менять")
+    return _rec_out(db, R.update_record(db, w, record_id, values))
+
+
+def delete_record(db, w, record_id: int) -> dict:
+    from . import registries as R
+
+    R.delete_records(db, w, [record_id])
+    return {"deleted": record_id}
+
+
+def mark_paid(db, w, record_id: int, field=None) -> dict:
+    from . import registries as R
+
+    return _rec_out(db, R.mark_paid(db, w, record_id, field))
+
+
+def create_registry(db, w, name: str, fields: list | None = None) -> dict:
+    from . import registries as R
+
+    out = []
+    for f in fields or []:
+        if isinstance(f, str):
+            f = {"name": f}
+        if not isinstance(f, dict):
+            raise S.ServiceError("Поле — {name, kind, values?, registry?, required?, unique?}")
+        kind = f.get("kind", "text")
+        out.append({"name": f.get("name", ""), "kind": kind, "required": bool(f.get("required")),
+                    "unique": bool(f.get("unique")),
+                    "opts": _field_opts(db, kind, f.get("values"), f.get("registry"), f.get("repeat"), f.get("remind"))})
+    r = R.create_registry(db, w, name, out or None)
+    return {"id": r.id, "name": r.name, "fields": [x.name for x in R.fields_of(db, r.id)]}
+
+
+def add_field(db, w, registry, name: str, kind: str = "text", values: list | None = None, target=None,
+              required: bool = False, unique: bool = False) -> dict:
+    from . import registries as R
+
+    reg = R.find_registry(db, registry)
+    f = R.add_field(db, w, reg.id, name, kind, _field_opts(db, kind, values, target), required, unique)
+    return {"id": f.id, "registry": reg.name, "name": f.name, "kind": f.kind}
+
+
 OPS: dict[str, Callable[..., dict]] = {f.__name__: f for f in (
     create_task, update_task, complete_task, reopen_task, plan_task, move_to_backlog, archive_task, resolve_carry,
     add_checklist_item, check_item, add_done_note, add_comment, link_tasks, run_template,
+    create_record, update_record, delete_record, mark_paid, create_registry, add_field,
 )}

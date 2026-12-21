@@ -87,7 +87,7 @@ export const plural = (n: number, one: string, few: string, many: string) => {
 };
 export const ordinal = (n: number) => `${n}-й`;
 
-export const SOURCE_RU: Record<string, string> = { web: "веб", telegram: "Telegram", schedule: "расписание", mcp: "MCP" };
+export const SOURCE_RU: Record<string, string> = { web: "веб", telegram: "Telegram", schedule: "расписание", mcp: "MCP", api: "скрипт" };
 export const ACTOR_RU: Record<string, string> = { me: "Вы", hermes: "Гермес", system: "Расписание" };
 
 /** Статус-значок строки задачи */

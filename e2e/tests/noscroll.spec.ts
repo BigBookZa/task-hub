@@ -4,9 +4,24 @@ import { expect, test, type Page } from "@playwright/test";
 import { measure } from "./measure";
 
 const SIZES = [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }];
-const PAGES = ["/", "/carry", "/backlog", "/chains", "/templates", "/types", "/journal", "/settings", "/settings/telegram", "TASK"];
+const PAGES = ["/", "/carry", "/backlog", "/chains", "/templates", "/types", "/journal", "/settings", "/settings/telegram", "TASK",
+  "/registries/new", "REG:Аккаунты", "REG:Аккаунты/board", "REG:Аккаунты/fields", "REG:Прокси", "REG:Прокси/board", "REG:Оплаты"];
+// реестры без записей: заготовки и свой реестр с одним полем
+const EMPTY_REG = ["/registries/new", "REG:Аккаунты", "REG:Аккаунты/board", "REG:Аккаунты/fields", "REG:Прокси", "REG:Оплаты", "REG:SIM-карты", "REG:SIM-карты/board"];
+
+async function regPath(page: Page, p: string): Promise<string | null> {
+  const [name, sub] = p.slice(4).split("/");
+  const regs = await (await page.request.get("/api/registries")).json();
+  const r = regs.items.find((x: { name: string }) => x.name === name);
+  return r ? `/r/${r.id}${sub ? "/" + sub : ""}` : null;
+}
 
 async function open(page: Page, path: string) {
+  if (path.startsWith("REG:")) {
+    const p = await regPath(page, path);
+    if (!p) return null;
+    path = p;
+  }
   if (path === "TASK") {
     const day = await (await page.request.get("/api/day")).json();
     const all = await (await page.request.get("/api/tasks")).json();
@@ -32,6 +47,7 @@ for (const state of ["demo", "empty"] as const) {
           if (herm === "off" && !["/", "TASK"].includes(p)) continue;
           await page.addInitScript((h) => localStorage.setItem("th-herm", h), herm);
           const path = await open(page, p);
+          if (!path) continue;
           const m = await measure(page);
           if (m.length) bad.push(`${size.width}×${size.height} ${state} ${path} herm=${herm}: ${m.join("; ")}`);
           await page.screenshot({ path: `test-results/shots/${state}-${size.width}-${path.replace(/\W+/g, "_") || "day"}-${herm}.png` });
@@ -41,6 +57,24 @@ for (const state of ["demo", "empty"] as const) {
     expect(bad, bad.join("\n")).toEqual([]);
   });
 }
+
+test("без прокрутки: реестры без записей", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: false } });
+  for (const key of ["accounts", "proxies", "payments"]) await request.post("/api/registries/template", { data: { key } });
+  await request.post("/api/registries", { data: { name: "SIM-карты", fields: [{ name: "Номер", kind: "text" }] } });
+  const bad: string[] = [];
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    for (const p of EMPTY_REG) {
+      const path = await open(page, p);
+      expect(path, p).toBeTruthy();
+      const m = await measure(page);
+      if (m.length) bad.push(`${size.width}×${size.height} пустые ${path}: ${m.join("; ")}`);
+      await page.screenshot({ path: `test-results/shots/regempty-${size.width}-${path!.replace(/\W+/g, "_")}.png` });
+    }
+  }
+  expect(bad, bad.join("\n")).toEqual([]);
+});
 
 test("положительный контроль: 1000×500 ловит переполнение", async ({ page, request }) => {
   await request.post("/api/dev/reset", { data: { demo: true } });

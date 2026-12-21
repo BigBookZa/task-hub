@@ -223,7 +223,66 @@ class Notice(Base):
     error: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
+# ---------- свои реестры (этап 3) ----------
+
+FIELD_KINDS = ("text", "number", "money", "date", "reminder", "status", "flag", "url", "ref", "tasklink")
+
+
+class Registry(Base):
+    """Свой реестр пользователя. opts: board {field_id, card: [field_id]}, avatars, note (подпись внизу таблицы)."""
+
+    __tablename__ = "registry"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    icon: Mapped[str] = mapped_column(String(20), default="table")
+    pos: Mapped[float] = mapped_column(Float, default=0)
+    opts: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class RegField(Base):
+    """Поле реестра. kind — FIELD_KINDS. opts: status {values: [{v, c}]}, ref {registry_id}, reminder {remind,
+    repeat}, auto (created | updated) у даты, sub (показывать под названием)."""
+
+    __tablename__ = "reg_field"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    registry_id: Mapped[int] = mapped_column(ForeignKey("registry.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    kind: Mapped[str] = mapped_column(String(10))
+    pos: Mapped[float] = mapped_column(Float, default=0)
+    required: Mapped[bool] = mapped_column(Boolean, default=False)
+    unique: Mapped[bool] = mapped_column(Boolean, default=False)
+    in_table: Mapped[bool] = mapped_column(Boolean, default=True)
+    opts: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class Record(Base):
+    """Запись реестра. data — {id поля (строкой): значение}; у «даты с напоминанием» значение —
+    {date, repeat, remind, task}. meta — служебное вне смысла записи: notified, pay_task_id, pay_task_for."""
+
+    __tablename__ = "record"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    registry_id: Mapped[int] = mapped_column(ForeignKey("registry.id", ondelete="CASCADE"), index=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)
+    pos: Mapped[float] = mapped_column(Float, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class RegView(Base):
+    """Сохранённый фильтр реестра: вкладка над таблицей. filters — [{field_id, op, value}]."""
+
+    __tablename__ = "reg_view"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    registry_id: Mapped[int] = mapped_column(ForeignKey("registry.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    filters: Mapped[list] = mapped_column(JSON, default=list)
+    pos: Mapped[float] = mapped_column(Float, default=0)
+
+
 TRACKED = {
     m.__tablename__: m
-    for m in (Task, Link, Chain, TaskType, HintVersion, ChainTemplate, TemplateStep, ChecklistItem, Comment, Setting)
+    for m in (Task, Link, Chain, TaskType, HintVersion, ChainTemplate, TemplateStep, ChecklistItem, Comment, Setting,
+              Registry, RegField, Record, RegView)
 }

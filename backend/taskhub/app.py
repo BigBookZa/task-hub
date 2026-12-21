@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import contextlib
 import logging
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
-from fastapi import Body, Depends, FastAPI, Request
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
@@ -16,7 +16,8 @@ from . import clock, services as S
 from .config import Config, load
 from .db import Base, make_engine, make_sessionmaker
 from .history import UndoConflict, UndoError, undo_group
-from .models import ARCHIVED, BACKLOG, CARRY, Change, Chain, ChainTemplate, Proposal, Task, TaskType
+from .models import (ARCHIVED, BACKLOG, CARRY, Change, Chain, ChainTemplate, ChecklistItem, Proposal, Record, Registry,
+                     Task, TaskType)
 
 log = logging.getLogger("taskhub")
 
@@ -39,6 +40,16 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             db.commit()
             return n
 
+    def pay_tick() -> None:
+        from .registries import tick
+
+        try:
+            with SM() as db:
+                tick(db)
+                db.commit()
+        except Exception:  # напоминание не должно ронять планировщик
+            log.exception("payments tick")
+
     def schedule() -> None:
         sch = scheduler_box.get("s")
         if sch is None:
@@ -60,6 +71,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             schedule()
             scheduler_box["s"].add_job(lambda: send_due(SM, app.state.hermes), "interval", seconds=30, id="notices",
                                        max_instances=1, coalesce=True)
+            scheduler_box["s"].add_job(pay_tick, "interval", minutes=10, id="payments", max_instances=1,
+                                       coalesce=True, next_run_time=datetime.now())
             scheduler_box["s"].start()
             if app.state.hermes.configured:
                 app.state.digests.run_async()
@@ -133,6 +146,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             "types": db.scalar(select(func.count()).select_from(TaskType)) or 0,
             "hermes_today": S.journal_stats(db),
             "proposals": db.scalar(select(func.count()).select_from(Proposal).where(Proposal.state == "pending")) or 0,
+            "registries": [{"id": r.id, "name": r.name, "icon": r.icon, "count": n} for r, n in db.execute(
+                select(Registry, func.count(Record.id)).outerjoin(Record, Record.registry_id == Registry.id)
+                .group_by(Registry.id).order_by(Registry.pos, Registry.id))],
         }
 
     @app.get("/api/meta")
@@ -156,6 +172,10 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     from .notices import add as add_notice, send as send_notice, send_due
 
     register_chat(app, SM, cfg)
+
+    from .registry_routes import register as register_registries
+
+    register_registries(app, SM, cfg)
     app.state.digests = DigestSync(SM, app.state.hermes)
 
     @app.get("/api/hermes/info")
@@ -300,9 +320,17 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         return full(db, S.get_task(db, task_id))
 
     @app.patch("/api/items/{item_id}")
-    def item_patch(item_id: int, body: dict = Body(...), db: Session = Db):
+    def item_patch(item_id: int, bg: BackgroundTasks, body: dict = Body(...), db: Session = Db):
+        old = db.get(ChecklistItem, item_id)
+        was = (old.done_note or "").strip() if old else ""
         it = S.update_item(db, ME, item_id, **body)
-        return full(db, S.get_task(db, it.task_id))
+        text = it.text
+        out = full(db, S.get_task(db, it.task_id))
+        note = str(body.get("done_note") or "").strip()
+        if (note and note != was and app.state.hermes.configured
+                and db.scalar(select(Registry.id).limit(1)) is not None):
+            bg.add_task(app.state.chat_after_done_note, it.task_id, text, note)
+        return out
 
     @app.post("/api/items/{item_id}/check")
     def item_check(item_id: int, body: dict = Body(default={}), db: Session = Db):

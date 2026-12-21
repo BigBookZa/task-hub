@@ -67,6 +67,11 @@ def compose(db: Session, kind: str) -> dict:
                              + (f"; ещё {len(got) - 6}" if len(got) > 6 else ""))
         if plan["carry"]:
             lines.append(f"Со вчера не закрыты: {_q(plan['carry'])} — решите в «Переносах»: сегодня, завтра или в беклог.")
+        from .registries import digest_line  # здесь: registries сам зовёт services
+
+        pay = digest_line(db, d)
+        if pay:
+            lines.append(pay)
         if not items and not plan["carry"]:
             backlog = len(S.list_tasks(db, state="backlog", kind="task"))
             if backlog:
