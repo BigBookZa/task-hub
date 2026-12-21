@@ -36,7 +36,30 @@ export interface DayPlan {
 }
 export interface Counts {
   today: string; day_open: number; backlog: number; ideas: number; archive: number; carry: number; chains: number; templates: number;
-  types: number; hermes_today: { today: number; undone_today: number };
+  types: number; hermes_today: { today: number; undone_today: number }; proposals: number;
+}
+
+// ---------- чат с Гермесом, «Подтвердить», уведомления, дайджесты ----------
+export interface ProposalChange { label: string; tool: string; estimate_min: number | null; editable: string | null }
+export interface Proposal {
+  id: number; title: string; task_id: number | null; state: "pending" | "accepted" | "rejected"; source: string;
+  created_at: string; decided_at: string | null; group_id: string | null; error: string | null; changes: ProposalChange[];
+}
+export type ChatItem =
+  | { kind: "msg"; role: "me" | "hermes"; text: string; at: string | null; tools?: string[] }
+  | { kind: "act"; at: string; group: Group }
+  | { kind: "proposal"; at: string; proposal: Proposal }
+  | { kind: "notice"; at: string; text: string; sent_at: string | null; error: string | null; due_at: string | null };
+export interface ChatState { configured: boolean; error: string | null; items: ChatItem[]; busy: boolean; pending: string | null }
+/** События хода из /api/chat/stream. */
+export type RunEvent =
+  | { t: "start"; run_id: string } | { t: "delta"; text: string } | { t: "tool"; id: string; text: string }
+  | { t: "tool_done"; id: string | null; ok: boolean; text?: string }
+  | { t: "approval"; text: string; command?: string; choices: string[] } | { t: "approved"; choice: string }
+  | { t: "done"; ok: boolean; error?: string; stopped?: boolean };
+export interface HermesInfo {
+  configured: boolean; can_notify: boolean; ok: boolean; version: string | null; pinned: string; error: string | null;
+  digests: { ok: boolean | null; at: number | null; error: string | null; jobs: { name: string; id: string; next_run_at: string | null }[] };
 }
 export interface ChainInfo {
   id: number; name: string; template: { id: number; name: string } | null; params: Record<string, unknown>;
@@ -89,7 +112,8 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
 // Подписка на любые изменения: навигация и панель Гермеса обновляют счётчики после каждого запроса.
 const listeners = new Set<() => void>();
 let pending = 0;
-function notify() {
+/** Экраны перечитывают данные (после своих правок и когда Гермес закончил дело). */
+export function notify() {
   if (pending) return;
   pending = window.setTimeout(() => {
     pending = 0;
@@ -114,7 +138,34 @@ const get = <T,>(url: string) => fetch(url).then(async (r) => {
   return d as T;
 });
 
+export type HermesState = "think" | "write" | "work" | "wait" | "error" | "done";
+export interface HermesJob {
+  id: string; state: HermesState; source: "chat" | "telegram" | "schedule" | "api" | "cli"; what: string;
+  task_id: number | null; task_title: string | null; started_at: string; state_at: string; link: string | null;
+  can_stop: boolean; stop_note: string; groups: string[];
+}
+export interface HermesStatus {
+  connected: boolean; now: string; jobs: HermesJob[]; seen_at: string | null;
+  last: { summary: string; at: string; group_id: string } | null;
+}
+
 export const api = {
+  hermesStatus: () => get<HermesStatus>("/api/hermes/status"),
+  hermesStop: (id: string) => req<{ ok: boolean }>("POST", `/api/hermes/jobs/${encodeURIComponent(id)}/stop`, {}),
+  hermesDismiss: (id: string) => req<{ ok: boolean }>("POST", `/api/hermes/jobs/${encodeURIComponent(id)}/dismiss`, {}),
+  hermesInfo: () => get<HermesInfo>("/api/hermes/info"),
+  chat: (taskId?: number) => get<ChatState>("/api/chat" + qs({ task_id: taskId })),
+  chatSend: (taskId: number | undefined, text: string) => req<{ ok: true }>("POST", "/api/chat", { task_id: taskId ?? null, text }),
+  chatStop: (taskId?: number) => req<{ ok: true }>("POST", "/api/chat/stop", { task_id: taskId ?? null }),
+  chatApproval: (taskId: number | undefined, choice: string) => req<{ ok: true }>("POST", "/api/chat/approval", { task_id: taskId ?? null, choice }),
+  chatStreamUrl: (taskId?: number) => "/api/chat/stream" + qs({ task_id: taskId }),
+  proposals: (p: { state?: string; task_id?: number } = {}) => get<Proposal[]>("/api/proposals" + qs(p)),
+  accept: (id: number, skip: number[] = [], edits: Record<number, string> = {}) => req<Proposal>("POST", `/api/proposals/${id}/accept`, { skip, edits }),
+  reject: (id: number) => req<Proposal>("POST", `/api/proposals/${id}/reject`, {}),
+  toHermes: (itemId: number) => req<{ ok: true }>("POST", `/api/items/${itemId}/to-hermes`, {}),
+  digest: (kind: "morning" | "evening") => get<{ kind: string; day: string; text: string }>(`/api/digest/${kind}`),
+  digestSync: () => req<HermesInfo["digests"]>("POST", "/api/digest/sync", {}),
+  noticeTest: () => req<{ ok: true; sent_at: string }>("POST", "/api/notices/test", {}),
   counts: () => get<Counts>("/api/counts"),
   meta: () => get<Meta>("/api/meta"),
   day: (d?: string) => get<DayPlan>("/api/day" + qs({ d })),

@@ -181,7 +181,8 @@ def test_today_follows_timezone(db):
     east = S.today(db)
     S.update_settings(db, S.ME, {"tz": "Pacific/Pago_Pago"})
     west = S.today(db)
-    assert east - west == timedelta(days=1)
+    # пояса расходятся на 25 часов: обычно день разницы, с 10:00 до 11:00 UTC — два
+    assert timedelta(days=1) <= east - west <= timedelta(days=2)
 
 
 def test_settings_validation(client):

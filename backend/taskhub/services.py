@@ -106,7 +106,9 @@ DEFAULTS: dict = {
     "parts": {"morning": ["08:00", "12:00"], "day": ["12:00", "18:00"], "evening": ["18:00", "23:00"]},
     "carry_at": "00:00",
     "digest_morning": "08:30",
+    "digest_morning_on": True,
     "digest_evening": "21:00",
+    "digest_evening_on": True,
     "quiet": ["23:00", "08:00"],
     "pay_remind_days": 3,
     "notify_unblocked": True,
@@ -413,6 +415,9 @@ def complete_task(db: Session, who: Who, task_id: int, force: bool = False) -> t
         if t.type is not None and not t.hint:
             t.hint_version = t.type.hint_version
     freed = [b for l, b in blocks_of(db, t.id) if l.hard and b.state != DONE and not waiting_for(db, b.id)]
+    from .notices import on_freed  # здесь, а не наверху: notices сам зовёт services
+
+    on_freed(db, t, freed)
     return t, freed
 
 

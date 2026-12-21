@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError, type Part, type TaskBrief } from "../api";
+import { askHermes } from "../components/Chat";
 import { Shell } from "../components/Shell";
 import { NewTask } from "../components/NewTask";
 import { Empty, useData, useUi } from "../components/ui";
@@ -85,25 +86,25 @@ export default function Day() {
     return () => window.removeEventListener("keydown", k);
   });
 
-  if (!plan) return <Shell hermes={{ label: "в сети" }}><div className="top"><h1>Мой день</h1></div></Shell>;
+  if (!plan) return <Shell><div className="top"><h1>Мой день</h1></div></Shell>;
 
   const carry = plan.carry;
   const empty = plan.items.length === 0;
   const doneSegs = now?.checklist ? Math.round((now.checklist.done / Math.max(now.checklist.total, 1)) * 20) : 0;
 
   return (
-    <Shell hermes={{ label: now ? now.title : "в сети", today: plan.today }}>
+    <Shell hermes={{ today: plan.today }}>
       <div className="scr-day fill">
         <div className="top">
           <h1>Мой день</h1><span className="sub">{longDay(plan.day)}</span><span className="sp" />
           <button className="btn" onClick={() => setAdding(true)}>+ Задача</button>
-          <button className="btn pri" disabled title="Гермес соберёт день из беклога, цепочек и оплат — когда будет подключён">Собрать день</button>
+          <button className="btn pri" onClick={() => askHermes(undefined, "Собери мне день: посмотри план, переносы, беклог и цепочки и предложи план на сегодня одним списком на подтверждение").catch(ui.fail)} title="Гермес предложит план дня — применится после «Подтвердить»">Собрать день</button>
         </div>
 
         {empty && !carry.length ? (
           <div className="scroll" style={{ display: "flex" }}>
             <Empty icon="day" title="На сегодня задач нет"
-              text="Добавьте задачу или запустите шаблон цепочки на сегодня. Когда Гермес будет подключён, он соберёт день из беклога, цепочек и оплат.">
+              text="Добавьте задачу, запустите шаблон цепочки на сегодня или нажмите «Собрать день» — Гермес предложит план из беклога и цепочек.">
               <button className="btn pri" onClick={() => setAdding(true)}>+ Задача</button>
               <Link className="btn" to="/templates">Запустить шаблон</Link>
             </Empty>

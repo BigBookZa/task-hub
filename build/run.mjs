@@ -1,5 +1,5 @@
 // Проверки этапа 1 для GATES.md. Каждый режим печатает итоговое слово только при полном успехе.
-// node build/run.mjs <backend-tests|mcp-smoke|frontend-build|e2e|no-scroll|design>
+// node build/run.mjs <backend-tests|mcp-smoke|frontend-build|e2e|no-scroll|hbar|chat|plugin-doctor|design>
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -102,10 +102,11 @@ function frontendBuild() {
   console.log("FRONTEND BUILD OK");
 }
 
-function playwright(project, word) {
+function playwright(project, word, config) {
   if (!existsSync(join(ROOT, "frontend", "dist", "index.html"))) frontendBuild();
-  const r = run("npx", ["playwright", "test", "--project", project, "--reporter=line"], { cwd: join(ROOT, "e2e"), shell: true });
-  process.stdout.write(r.out.split("\n").slice(-25).join("\n") + "\n");
+  const args = ["playwright", "test", ...(config ? ["--config", config] : []), "--project", project, "--reporter=line"];
+  const r = run("npx", args, { cwd: join(ROOT, "e2e"), shell: true });
+  process.stdout.write(r.out.split("\n").filter((l) => !l.startsWith("[WebServer]")).slice(-25).join("\n") + "\n");
   const m = r.out.match(/(\d+) passed/);
   if (r.code !== 0 || !m || /\d+ (failed|flaky)/.test(r.out)) fail(project);
   console.log(`${word} (${m[1]} passed)`);
@@ -130,12 +131,24 @@ function design() {
   console.log("DESIGN OK");
 }
 
+function pluginDoctor() {
+  // проверка плагина самим Hermes: манифест, импорт, регистрация хуков; ничего не устанавливает
+  const dir = join(ROOT, "hermes-plugin", "taskhub-status");
+  const r = run("hermes", ["plugins", "doctor", "--ci", dir], { cwd: ROOT, shell: true });
+  process.stdout.write(r.out.split("\n").slice(-6).join("\n") + "\n");
+  if (r.code !== 0 || !/OK: runtime discovery/.test(r.out) || !/8 hook\(s\)/.test(r.out)) fail("plugin doctor");
+  console.log("PLUGIN OK");
+}
+
 const modes = {
   "backend-tests": backendTests,
   "mcp-smoke": mcpSmoke,
   "frontend-build": frontendBuild,
   e2e: () => playwright("e2e", "E2E OK"),
   "no-scroll": () => playwright("no-scroll", "NO-SCROLL OK"),
+  hbar: () => playwright("hbar", "HBAR OK"),
+  chat: () => playwright("chat", "CHAT OK", "playwright.chat.config.ts"),
+  "plugin-doctor": pluginDoctor,
   design,
 };
 if (!modes[mode]) fail("режим: " + Object.keys(modes).join(" | "));

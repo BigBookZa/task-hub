@@ -74,8 +74,13 @@ test("этап 1: шаблон → день → блокировка → чек-
   await page.getByLabel("Что сделано").fill("a.0713 — готова. a.0714 не прошла SMS.");
   await page.getByRole("button", { name: "Сохранить" }).click();
   await expect(mails.locator(".done-n")).toContainText("a.0714 не прошла SMS");
-  await page.locator(".cl > li", { hasText: "Профили в антидетекте" }).getByRole("button", { name: "Гермесу" }).click();
-  await expect(page.locator("div.prog")).toContainText("1 у Гермеса");
+  // «Гермесу» сначала спрашивает; без подключённого Гермеса пункт не отдаётся (весь путь — в chat.spec.ts)
+  const prof = page.locator(".cl > li", { hasText: "Профили в антидетекте" });
+  await prof.getByRole("button", { name: "Гермесу" }).click();
+  await expect(prof.getByRole("group", { name: "Отдать пункт Гермесу" })).toBeVisible();
+  await prof.getByRole("button", { name: "Подтвердить" }).click();
+  await expect(page.locator(".toast.err").last()).toContainText("Гермес не подключён");
+  await expect(page.locator("div.prog")).not.toContainText("у Гермеса");
 
   // 5. Полночь: незакрытое уходит в «Переносы»
   const tomorrow = new Date(Date.parse(today + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);

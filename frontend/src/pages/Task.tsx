@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, type Item, type Part, type TaskFull } from "../api";
+import { askHermes } from "../components/Chat";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { DateSeg, Dialog, Empty, useData, useOutside, useUi } from "../components/ui";
@@ -16,7 +17,7 @@ export default function Task() {
 
   if (err instanceof ApiError && err.status === 404) {
     return (
-      <Shell aside="wide" hermes={{ label: "по этой задаче" }}>
+      <Shell aside="wide" hermes={{}}>
         <div className="scroll" style={{ display: "flex" }}>
           <Empty icon="list" title="Задачи нет" text="Её удалили или откатили создание. Удаление можно вернуть из журнала.">
             <Link className="btn" to="/">К плану дня</Link><Link className="btn ghost" to="/journal?actor=me">Журнал</Link>
@@ -25,9 +26,9 @@ export default function Task() {
       </Shell>
     );
   }
-  if (!t || !today) return <Shell aside="wide" hermes={{ label: "по этой задаче" }}><div className="top" /></Shell>;
+  if (!t || !today) return <Shell aside="wide" hermes={{ taskId: id, loading: true }}><div className="top" /></Shell>;
   return (
-    <Shell aside="wide" hermes={{ label: "по этой задаче", taskId: t.id, today }}>
+    <Shell aside="wide" hermes={{ taskId: t.id, today, taskTitle: t.title }}>
       <Card t={t} today={today} />
     </Shell>
   );
@@ -124,7 +125,7 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
                 )}
               </div>
             )}
-            <button className="btn" disabled title="Гермес разобьёт задачу на шаги — когда будет подключён">Разбить на шаги</button>
+            <button className="btn" onClick={() => askHermes(t.id, "Разбей эту задачу на шаги чек-листа").catch(ui.fail)} title="Гермес предложит пункты чек-листа — применятся после «Подтвердить»">Разбить на шаги</button>
             <div style={{ position: "relative" }} ref={moreRef}>
               <button className="btn ghost" onClick={() => setMore((v) => !v)} aria-expanded={more}>Ещё…</button>
               {more && (
@@ -303,6 +304,7 @@ function ItemRow({ t, it }: { t: TaskFull; it: Item }) {
   const [note, setNote] = useState<string | null>(null);
   const [sub, setSub] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  const [give, setGive] = useState(false);
   const kids = it.children || [];
   const shown = all || kids.length <= 4 ? kids : kids.slice(0, 3);
   const call = (f: () => Promise<unknown>) => f().catch(ui.fail);
@@ -320,7 +322,11 @@ function ItemRow({ t, it }: { t: TaskFull; it: Item }) {
         {it.progress && <span className="cnt num">{it.progress[0]} из {it.progress[1]}</span>}
         {it.assignee === "hermes"
           ? <button className="chip acc" onClick={() => call(() => api.patchItem(it.id, { assignee: "me" }))} title="Забрать себе"><i className="av xs">Г</i>у Гермеса</button>
-          : !it.done && <button className="btn sm ghost hb" onClick={() => call(async () => { await api.patchItem(it.id, { assignee: "hermes" }); ui.toast("Отдано Гермесу: начнёт после вашего «Подтвердить» в чате", { undoLast: true }); })}>Гермесу</button>}
+          : !it.done && (give
+            ? <span className="give" role="group" aria-label="Отдать пункт Гермесу">Отдать Гермесу?
+                <button className="btn sm acc" onClick={() => { setGive(false); call(async () => { await api.toHermes(it.id); window.dispatchEvent(new CustomEvent("th-chat", { detail: { taskId: t.id } })); ui.toast("Пункт у Гермеса — ответ в чате справа"); }); }}>Подтвердить</button>
+                <button className="btn sm ghost" onClick={() => setGive(false)}>Отмена</button></span>
+            : <button className="btn sm ghost hb" onClick={() => setGive(true)} title="Гермес возьмёт пункт после «Подтвердить»">Гермесу</button>)}
         <button className="btn sm ghost x" onClick={() => setNote(it.done_note || "")} title="Что сделано">Что сделано</button>
         <button className="btn sm ghost x" onClick={() => setSub("")} title="Подпункт">+ подпункт</button>
         {it.estimate_min ? <em className="num">{dur(it.estimate_min)}</em> : null}

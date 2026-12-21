@@ -32,6 +32,12 @@ export default function Settings() {
   const ui = useUi();
   const [s] = useData(api.settings);
   const [meta] = useData(api.meta);
+  const [info, reloadInfo] = useData(api.hermesInfo);
+  const [testing, setTesting] = useState(false);
+  const testNotice = () => {
+    setTesting(true);
+    api.noticeTest().then(() => ui.toast("Пробное сообщение ушло в Telegram")).catch(ui.fail).finally(() => setTesting(false));
+  };
   const [v, setV] = useState<S | null>(null);
   const [parts, setParts] = useState(false);
   useEffect(() => { if (s) setV(s); }, [s]);
@@ -81,10 +87,11 @@ export default function Settings() {
                 <Row title="Перенос незакрытых задач" sub={`в ${v.carry_at} всё невыполненное уходит в «Переносы» на разбор утром`}>{tm("carry_at")}</Row>
               </div>
             </section>
-            <section className="sec" id="digests"><h2>Дайджесты</h2><p>Гермес присылает их в Telegram, когда будет подключён</p>
+            <section className="sec" id="digests"><h2>Дайджесты</h2>
+              <p>Гермес присылает их в Telegram · <Link to="/settings/telegram">как выглядят сообщения</Link></p>
               <div className="panel">
-                <Row title="Утренний дайджест" sub="задачи на день, переносы со вчера, платежи на неделе">{tm("digest_morning")}</Row>
-                <Row title="Вечерний дайджест" sub="что сделано, что уйдёт в переносы, что запланировано на завтра">{tm("digest_evening")}</Row>
+                <Row title="Утренний дайджест" sub="задачи на день по частям, переносы со вчера"><div className="tt">{tm("digest_morning")}{tog("digest_morning_on")}</div></Row>
+                <Row title="Вечерний дайджест" sub="что сделано, что уйдёт в переносы, что запланировано на завтра"><div className="tt">{tm("digest_evening")}{tog("digest_evening_on")}</div></Row>
                 <Row title="Тихие часы" sub="Гермес не пишет первым; срочное ждёт утра">
                   <div className="pair">
                     <Time value={v.quiet[0]} label="Тихие часы с" onSave={(x) => save({ quiet: [x, v.quiet[1]] })} />
@@ -115,10 +122,21 @@ export default function Settings() {
                 <div className="set"><div className="conn"><i className="dot" style={{ background: meta?.mcp.last_call ? "var(--teal)" : "var(--line-2)" }} /><div><b>Гермес по MCP</b>
                   <small>{meta ? `${meta.mcp.tools} инструментов · ${meta.mcp.token_set ? "токен задан" : "токен не задан"} · ${meta.mcp.last_call ? "последний вызов " + hm(meta.mcp.last_call) : "ещё не подключался"}` : "…"}</small></div></div>
                   <div className="c"><Link className="btn sm" to="/journal">Журнал</Link></div></div>
-                <div className="set"><div className="conn"><i className="dot" style={{ background: "var(--line-2)" }} /><div><b>Telegram-бот</b><small>подключается вместе с Гермесом на VPS</small></div></div><div className="c"><span className="chip">не связан</span></div></div>
-                <div className="set"><div className="conn"><i className="dot" style={{ background: "var(--line-2)" }} /><div><b>Доступ через Tailscale</b><small>после переноса на VPS открывается только с ваших устройств</small></div></div><div className="c"><span className="chip">на ПК</span></div></div>
+                <div className="set"><div className="conn"><i className="dot" style={{ background: info?.ok ? "var(--teal)" : info?.configured ? "var(--red)" : "var(--line-2)" }} /><div><b>Чат и расписание Гермеса</b>
+                  <small>{!info ? "…" : !info.configured ? "API-сервер Гермеса не подключён — запустите build/hermes-connect.mjs"
+                    : info.ok ? `Hermes ${info.version}${info.version !== info.pinned ? ` — ждали ${info.pinned}, проверьте совместимость` : ""} · чат, «Остановить», задания дайджестов`
+                    : `не отвечает: ${info.error}`}</small></div></div>
+                  <div className="c"><button className="btn sm" onClick={reloadInfo}>Проверить</button></div></div>
+                <div className="set"><div className="conn"><i className="dot" style={{ background: info?.digests.ok ? "var(--teal)" : info?.digests.ok === false ? "var(--amb)" : "var(--line-2)" }} /><div><b>Задания дайджестов</b>
+                  <small>{!info?.digests.at ? "ещё не сверялись" : info.digests.ok ? (info.digests.jobs.length ? info.digests.jobs.map((j) => j.name.replace("Task Hub · ", "")).join(", ") + " — в расписании Гермеса" : "оба выключены — заданий нет")
+                    : `не сверились: ${info.digests.error}`}</small></div></div>
+                  <div className="c"><button className="btn sm" onClick={() => api.digestSync().then(reloadInfo).catch(ui.fail)}>Сверить</button></div></div>
+                <div className="set"><div className="conn"><i className="dot" style={{ background: info?.can_notify ? "var(--teal)" : "var(--line-2)" }} /><div><b>Telegram</b>
+                  <small>{info?.can_notify ? "бот Гермеса: дайджесты и «можно начинать» приходят от него" : "уведомления не настроены — запустите build/hermes-connect.mjs"}</small></div></div>
+                  <div className="c"><Link className="btn sm ghost" to="/settings/telegram">Что приходит</Link><button className="btn sm" disabled={!info?.can_notify || testing} onClick={testNotice}>Отправить пробное</button></div></div>
+                <div className="set"><div className="conn"><i className="dot" style={{ background: "var(--line-2)" }} /><div><b>Доступ</b><small>сейчас Task Hub на этом ПК и открывается только с него; после переноса на VPS — через Tailscale с ваших устройств</small></div></div><div className="c"><span className="chip">на ПК</span></div></div>
               </div>
-              <div className="conn muted" style={{ fontSize: 12.5 }}><Icon n="lock" />Токен MCP, ключи моделей и токен бота лежат в .env на сервере, в интерфейсе их нет.</div>
+              <div className="conn muted" style={{ fontSize: 12.5 }}><Icon n="lock" />Токен MCP, ключ API Гермеса, секрет уведомлений и токен бота лежат в .env, в интерфейсе их нет.</div>
             </section>
           </div>
         </div></div>

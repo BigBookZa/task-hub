@@ -46,3 +46,57 @@ def db(app):
 @pytest.fixture
 def today(client) -> date:
     return date.fromisoformat(client.get("/api/counts").json()["today"])
+
+
+# ---------- поддельный Hermes (tests/fake_hermes.py) на настоящем порту ----------
+
+@pytest.fixture(scope="session")
+def fake_hermes_url():
+    import socket
+    import threading
+    import time
+
+    import uvicorn
+
+    import fake_hermes
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(fake_hermes.app, host="127.0.0.1", port=port, log_level="warning"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(100):
+        if server.started:
+            break
+        time.sleep(0.05)
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+
+
+@pytest.fixture
+def fake_hermes(fake_hermes_url):
+    import fake_hermes
+
+    fake_hermes.reset()
+    return fake_hermes
+
+
+@pytest.fixture
+def happ(tmp_path, fake_hermes_url, fake_hermes):
+    """Task Hub, подключённый к поддельному Hermes."""
+    from dataclasses import replace
+
+    from taskhub.app import create_app
+
+    cfg = replace(make_cfg(tmp_path), hermes_url=fake_hermes_url, hermes_key="fake-key",
+                  hermes_webhook_url=fake_hermes_url + "/webhooks/taskhub", hermes_webhook_secret="fake-hook-secret")
+    return create_app(cfg)
+
+
+@pytest.fixture
+def hclient(happ):
+    from fastapi.testclient import TestClient
+
+    with TestClient(happ) as c:
+        yield c

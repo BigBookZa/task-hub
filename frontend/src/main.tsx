@@ -9,25 +9,32 @@ import Chains from "./pages/Chains";
 import Day from "./pages/Day";
 import Journal from "./pages/Journal";
 import Settings from "./pages/Settings";
+import Telegram from "./pages/Telegram";
 import Task from "./pages/Task";
 import Templates from "./pages/Templates";
 import Types from "./pages/Types";
-import { setTz } from "./util";
+import { HermesBar, HermesProvider } from "./components/HermesBar";
+import { getTitleMark, onTitleMark, setTz } from "./util";
 import "./styles/base.css";
 import "./styles/screens.css";
 
 const TITLES: [RegExp, string][] = [[/^\/task/, "Задача"], [/^\/carry/, "Переносы"], [/^\/backlog/, "Беклог и идеи"], [/^\/chains/, "Цепочки"],
-  [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/settings/, "Настройки"]];
+  [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"]];
 const title = () => {
   const t = TITLES.find(([r]) => r.test(location.pathname))?.[1] || "Мой день";
-  document.title = `${t} — Task Hub`;
+  const mark = getTitleMark();
+  const next = mark ? `${mark} — Task Hub` : `${t} — Task Hub`;
+  if (document.title !== next) document.title = next;
 };
+onTitleMark(title);
 
 api.settings().then((s) => setTz(s.tz)).catch(() => undefined).finally(() => {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <BrowserRouter>
         <UiProvider>
+          <HermesProvider>
+          <HermesBar />
           <Routes>
             <Route path="/" element={<Day />} />
             <Route path="/task/:id" element={<Task />} />
@@ -41,8 +48,10 @@ api.settings().then((s) => setTz(s.tz)).catch(() => undefined).finally(() => {
             <Route path="/types/:id" element={<Types />} />
             <Route path="/journal" element={<Journal />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/settings/telegram" element={<Telegram />} />
             <Route path="*" element={<Day />} />
           </Routes>
+          </HermesProvider>
         </UiProvider>
       </BrowserRouter>
     </StrictMode>,

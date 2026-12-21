@@ -179,6 +179,50 @@ class Setting(Base):
     value: Mapped[dict | list | str | int | None] = mapped_column(JSON)
 
 
+class Proposal(Base):
+    """Предложение Гермеса (propose_changes): список действий, которые применятся одной группой после «Подтвердить».
+    changes — [{tool, args, label}], в args можно сослаться на результат раньшего действия: "$0" — его id."""
+
+    __tablename__ = "proposal"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    task_id: Mapped[int | None] = mapped_column(ForeignKey("task.id", ondelete="SET NULL"), nullable=True, index=True)
+    changes: Mapped[list] = mapped_column(JSON)
+    state: Mapped[str] = mapped_column(String(10), default="pending")  # pending | accepted | rejected
+    source: Mapped[str] = mapped_column(String(12), default="mcp")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    group_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
+class ChatThread(Base):
+    """Чат с Гермесом в Task Hub = сессия Hermes. task_id пустой — общий чат панели."""
+
+    __tablename__ = "chat_thread"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int | None] = mapped_column(ForeignKey("task.id", ondelete="CASCADE"), nullable=True, unique=True)
+    session_id: Mapped[str] = mapped_column(String(120), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Notice(Base):
+    """Гермес пишет первым: уходит в Telegram через webhook Hermes (без модели) и остаётся в чате задачи.
+    В тихие часы due_at сдвигается на их конец."""
+
+    __tablename__ = "notice"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))  # unblocked | test
+    task_id: Mapped[int | None] = mapped_column(ForeignKey("task.id", ondelete="CASCADE"), nullable=True, index=True)
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    due_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
 TRACKED = {
     m.__tablename__: m
     for m in (Task, Link, Chain, TaskType, HintVersion, ChainTemplate, TemplateStep, ChecklistItem, Comment, Setting)

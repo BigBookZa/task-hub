@@ -1,10 +1,11 @@
 // Оболочка: навигация слева, рабочая область, панель Гермеса справа (сворачивается: кнопка, клавиша H).
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { api, type Group } from "../api";
-import { hm, localDay, relDay } from "../util";
+import { api } from "../api";
+import { Chat } from "./Chat";
+import { useHermes } from "./HermesBar";
 import { Icon } from "./Icon";
-import { Empty, useData, useUi } from "./ui";
+import { useData } from "./ui";
 
 function Nav() {
   const [c] = useData(api.counts);
@@ -39,63 +40,35 @@ function Nav() {
   );
 }
 
-/** Действия Гермеса по контексту — из журнала, у каждого «Откатить». */
-function Hermes({ label, taskId, today, onFold }: { label: string; taskId?: number; today?: string; onFold: () => void }) {
-  const ui = useUi();
-  const [acts] = useData(() => api.journal({ actor: "hermes", task_id: taskId, days: 2 }), [taskId]);
-  const [meta] = useData(api.meta);
-  const connected = !!meta?.mcp.last_call;
-  const shown = (acts || []).slice(0, 12);
-  const byDay = new Map<string, Group[]>();
-  for (const g of shown) {
-    const d = localDay(g.at);
-    byDay.set(d, [...(byDay.get(d) || []), g]);
-  }
+/** Панель Гермеса: чат (общий или этой задачи) с его действиями, «Откатить» и «Подтвердить». В шапке — только связь:
+ * что он делает прямо сейчас, видно в строке сверху. */
+function Hermes({ taskId, taskTitle, loading, onFold }: { taskId?: number; taskTitle?: string; loading?: boolean; onFold: () => void }) {
+  const connected = !!useHermes()?.connected;
   return (
     <aside className="aside" aria-label="Гермес">
       <div className="ah">
         <i className="av">Г</i>
-        <div><b>Гермес</b><span>{connected ? label : "не подключён"}</span></div>
-        <Link className="r btn sm ghost" to="/journal">Журнал</Link>
+        <div><b>Гермес</b><span>{taskId ? (connected ? "по этой задаче" : "по этой задаче · не подключён") : connected ? "в сети" : "не подключён"}</span></div>
+        {!taskId && <Link className="r btn sm ghost" to="/journal">Журнал</Link>}
         <button className="btn sm ghost hcol" onClick={onFold} title="Свернуть панель (H)" aria-label="Свернуть панель Гермеса"><Icon n="fold" /></button>
       </div>
-      {shown.length ? (
-        <div className="st">
-          {[...byDay.entries()].map(([d, gs]) => (
-            <div key={d} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span className="st-day">{today ? relDay(d, today).replace(/^./, (x) => x.toUpperCase()) : d}</span>
-              <div className="acts2">
-                {gs.map((g) => (
-                  <div key={g.group_id}>
-                    <i className="ok" />
-                    <span className="tx"><span className={g.undone_by ? "gone" : ""}>{g.summary}</span><small>{hm(g.at)} · {g.source === "telegram" ? "Telegram" : g.source === "schedule" ? "по расписанию" : "MCP"}</small></span>
-                    {g.undone_by ? <span className="muted" style={{ fontSize: 12.5 }}>откачено</span>
-                      : <button className="undo" onClick={() => ui.undo(g.group_id)}>Откатить</button>}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="st" style={{ justifyContent: "center" }}>
-          {connected
-            ? <Empty sm avatar title={taskId ? "Гермес эту задачу не трогал" : "Гермес на связи"} text="Здесь появятся его действия — с кнопкой «Откатить»." />
-            : <Empty sm avatar title="Гермес ещё не подключён" text="Он подключится по MCP после установки на VPS. Его действия появятся здесь — с кнопкой «Откатить» у каждого." />}
-        </div>
-      )}
-      <div className="comp" aria-disabled="true">
-        <div className="ph2">Написать Гермесу…</div>
-        <div className="rw"><span className="chip">@ задача</span><span className="chip">/ команда</span><span className="send" title="Чат заработает, когда Гермес будет подключён"><Icon n="up" size={14} /></span></div>
-      </div>
+      {/* пока задача грузится, чата нет: иначе сообщение ушло бы в общий чат */}
+      {loading ? <div className="st" /> : <Chat taskId={taskId} taskTitle={taskTitle} connected={connected} />}
     </aside>
   );
 }
 
 export function Shell({ children, aside = "normal", hermes }: {
-  children: ReactNode; aside?: "normal" | "wide" | "none"; hermes?: { label: string; taskId?: number; today?: string };
+  children: ReactNode; aside?: "normal" | "wide" | "none"; hermes?: { taskId?: number; today?: string; taskTitle?: string; loading?: boolean };
 }) {
   const [off, setOff] = useState(() => localStorage.getItem("th-herm") === "off");
+  const [c] = useData(api.counts);
+  // сообщение Гермесу с кнопки на экране — панель разворачивается, чтобы был виден ответ
+  useEffect(() => {
+    const open = () => setOff((v) => { if (v) localStorage.setItem("th-herm", "on"); return false; });
+    window.addEventListener("th-chat", open);
+    return () => window.removeEventListener("th-chat", open);
+  }, []);
   const toggle = useCallback(() => setOff((v) => {
     localStorage.setItem("th-herm", v ? "on" : "off");
     return !v;
@@ -116,9 +89,9 @@ export function Shell({ children, aside = "normal", hermes }: {
       <Nav />
       <main className="main">{children}</main>
       {aside !== "none" && (off ? (
-        <aside className="aside"><button className="hstrip" onClick={toggle} title="Развернуть Гермеса (H)" aria-label="Развернуть панель Гермеса"><i className="av sm">Г</i><Icon n="unfold" /></button></aside>
+        <aside className="aside"><button className="hstrip" onClick={toggle} title={c?.proposals ? `Ждут подтверждения: ${c.proposals}. Развернуть Гермеса (H)` : "Развернуть Гермеса (H)"} aria-label="Развернуть панель Гермеса"><i className="av sm">Г</i>{c?.proposals ? <b className="num" aria-label={`ждут подтверждения: ${c.proposals}`}>{c.proposals}</b> : null}<Icon n="unfold" /></button></aside>
       ) : (
-        <Hermes label={hermes?.label || "в сети"} taskId={hermes?.taskId} today={hermes?.today} onFold={toggle} />
+        <Hermes taskId={hermes?.taskId} taskTitle={hermes?.taskTitle} loading={hermes?.loading} onFold={toggle} />
       ))}
     </div>
   );

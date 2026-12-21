@@ -1,6 +1,17 @@
 // Форматирование дат, времени и длительностей по-русски, в часовом поясе пользователя.
 import type { Part, TaskBrief } from "./api";
 
+// Метка во вкладке браузера («● Ждёт вас») — ставит строка состояния Гермеса, заголовок собирает main.tsx.
+let titleMark = "";
+const titleListeners = new Set<() => void>();
+export const getTitleMark = () => titleMark;
+export const setTitleMark = (m: string) => {
+  if (m === titleMark) return;
+  titleMark = m;
+  titleListeners.forEach((f) => f());
+};
+export const onTitleMark = (f: () => void) => void titleListeners.add(f);
+
 let TZ = "Asia/Yekaterinburg";
 export const setTz = (tz: string) => void (TZ = tz);
 export const tz = () => TZ;

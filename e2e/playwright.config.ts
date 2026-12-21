@@ -17,6 +17,7 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${PORT}`, locale: "ru-RU", timezoneId: "Asia/Yekaterinburg", trace: "retain-on-failure" },
   projects: [
     { name: "e2e", testMatch: /scenario\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: "hbar", testMatch: /hbar\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "no-scroll", testMatch: /noscroll\.spec\.ts/ },
   ],
   outputDir: "test-results",

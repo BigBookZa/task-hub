@@ -16,7 +16,7 @@ from . import clock, services as S
 from .config import Config, load
 from .db import Base, make_engine, make_sessionmaker
 from .history import UndoConflict, UndoError, undo_group
-from .models import ARCHIVED, BACKLOG, CARRY, Change, Chain, ChainTemplate, Task, TaskType
+from .models import ARCHIVED, BACKLOG, CARRY, Change, Chain, ChainTemplate, Proposal, Task, TaskType
 
 log = logging.getLogger("taskhub")
 
@@ -58,7 +58,11 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
             scheduler_box["s"] = BackgroundScheduler()
             schedule()
+            scheduler_box["s"].add_job(lambda: send_due(SM, app.state.hermes), "interval", seconds=30, id="notices",
+                                       max_instances=1, coalesce=True)
             scheduler_box["s"].start()
+            if app.state.hermes.configured:
+                app.state.digests.run_async()
         async with mcp_server.session_manager.run():
             yield
         if scheduler_box.get("s"):
@@ -72,6 +76,12 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     @app.exception_handler(S.ServiceError)
     async def _service_error(_r: Request, e: S.ServiceError):
         return JSONResponse({"error": e.message, **e.extra}, status_code=e.status)
+
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_error(_r: Request, e: StarletteHTTPException):
+        return JSONResponse({"error": e.detail}, status_code=e.status_code)
 
     @app.exception_handler(UndoConflict)
     async def _conflict(_r: Request, e: UndoConflict):
@@ -122,6 +132,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             "templates": db.scalar(select(func.count()).select_from(ChainTemplate)) or 0,
             "types": db.scalar(select(func.count()).select_from(TaskType)) or 0,
             "hermes_today": S.journal_stats(db),
+            "proposals": db.scalar(select(func.count()).select_from(Proposal).where(Proposal.state == "pending")) or 0,
         }
 
     @app.get("/api/meta")
@@ -129,6 +140,91 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         last = db.scalar(select(func.max(Change.at)).where(Change.source == "mcp"))
         return {"mcp": {"token_set": bool(cfg.mcp_token), "tools": len(mcp_server._tool_manager.list_tools()),
                         "last_call": S._dt(last)}, "dev": cfg.dev}
+
+    # ---------- строка состояния Гермеса ----------
+
+    from .hermes_routes import register as register_hermes
+
+    register_hermes(app, SM, cfg)
+
+    # ---------- чат с Гермесом, «Подтвердить», уведомления, дайджесты ----------
+
+    from . import proposals as P
+    from .chat import register as register_chat
+    from .digest import DigestSync, compose
+    from .hermes_client import HermesError, PINNED_VERSION
+    from .notices import add as add_notice, send as send_notice, send_due
+
+    register_chat(app, SM, cfg)
+    app.state.digests = DigestSync(SM, app.state.hermes)
+
+    @app.get("/api/hermes/info")
+    def hermes_info():
+        h = app.state.hermes
+        out = {"configured": h.configured, "can_notify": h.can_notify, "ok": False, "version": None,
+               "pinned": PINNED_VERSION, "error": None, "digests": app.state.digests.state}
+        if h.configured:
+            try:
+                out["version"] = h.health().get("version")
+                out["ok"] = True
+            except HermesError as e:
+                out["error"] = e.message
+        return out
+
+    @app.get("/api/proposals")
+    def proposals(state: str | None = "pending", task_id: int | None = None, db: Session = Db):
+        return [P.as_dict(p) for p in P.listing(db, state or None, task_id)]
+
+    @app.post("/api/proposals/{pid}/accept")
+    def proposal_accept(pid: int, body: dict = Body(default={}), db: Session = Db):
+        p = P.accept(db, pid, body.get("skip"), body.get("edits"))
+        return ok(db, P.as_dict(p))
+
+    @app.post("/api/proposals/{pid}/reject")
+    def proposal_reject(pid: int, db: Session = Db):
+        return ok(db, P.as_dict(P.reject(db, pid)))
+
+    @app.get("/api/digest/{kind}")
+    def digest_preview(kind: str, db: Session = Db):
+        return compose(db, kind)
+
+    @app.post("/api/digest/sync")
+    def digest_sync():
+        return app.state.digests.run()
+
+    @app.post("/api/notices/test")
+    def notice_test(db: Session = Db):
+        n = add_notice(db, "test", "Task Hub на связи. Так Гермес пишет первым: когда шаг выполнен и можно начинать "
+                                   "следующий. Отвечать сюда можно как обычно.", now=True)
+        send_notice(app.state.hermes, n)
+        db.commit()
+        if n.sent_at is None:
+            return JSONResponse({"error": n.error or "Не отправилось"}, status_code=502)
+        return {"ok": True, "sent_at": S._dt(n.sent_at)}
+
+    @app.post("/api/items/{item_id}/to-hermes")
+    async def item_to_hermes(item_id: int):
+        """«Гермесу» после «Подтвердить»: пункт отдаётся Гермесу, и он получает его в чате задачи."""
+        from fastapi import HTTPException
+
+        from .models import ChecklistItem
+
+        with SM() as db:
+            it = db.get(ChecklistItem, item_id)
+            if it is None:
+                raise HTTPException(404, "Пункт не найден")
+            if it.done:
+                raise HTTPException(400, "Пункт уже выполнен")
+            task_id, text = it.task_id, it.text
+        if not app.state.hermes.configured:
+            raise HTTPException(409, "Гермес не подключён к Task Hub")
+        run = await app.state.chat_start(task_id, f"Возьми пункт чек-листа «{text}» (item_id={item_id}): сделай, что "
+                                                  "можешь сам, отметь его и запиши «Что сделано». Если нужно моё "
+                                                  "решение — спроси.")
+        with SM() as db:
+            S.update_item(db, ME, item_id, assignee="hermes")
+            db.commit()
+        return {"ok": True, "session_id": run.session_id}
 
     # ---------- день ----------
 
@@ -361,6 +457,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         db.commit()
         if {"tz", "carry_at"} & set(body):
             schedule()
+        if {"tz", "digest_morning", "digest_evening", "digest_morning_on", "digest_evening_on"} & set(body):
+            app.state.digests.run_async()
         return st
 
     # ---------- режим разработки: часы и перенос для e2e ----------

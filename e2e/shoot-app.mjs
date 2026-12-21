@@ -15,8 +15,9 @@ const p7 = chains.find((c) => c.name === "П-07")?.id || chains[0]?.id;
 const pages = { day: "/", task: `/task/${nowId}`, carry: "/carry", backlog: "/backlog", chains: `/chains/${p7 || ""}`, templates: "/templates", types: "/types/" + "", journal: "/journal", settings: "/settings" };
 for (const [name, path] of Object.entries(pages)) {
   await page.goto(base + path);
-  await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(250);
+  await page.locator(".main").first().waitFor();
+  await page.locator(".hsb").first().waitFor();
+  await page.waitForTimeout(600);
   await page.screenshot({ path: `${out}/${name}-${theme}.png` });
   console.log("shot", name);
 }

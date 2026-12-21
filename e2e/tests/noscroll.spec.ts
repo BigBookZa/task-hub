@@ -1,32 +1,10 @@
 // Ни один экран не прокручивается целиком и ничего не обрезается по ширине: 1366×768 и 1920×1080,
 // с демо-данными и на пустой базе. Положительный контроль: в окне 1000×500 замер обязан найти переполнение.
 import { expect, test, type Page } from "@playwright/test";
+import { measure } from "./measure";
 
 const SIZES = [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }];
-const PAGES = ["/", "/carry", "/backlog", "/chains", "/templates", "/types", "/journal", "/settings", "TASK"];
-
-async function measure(page: Page) {
-  return page.evaluate(() => {
-    const out: string[] = [];
-    const root = document.scrollingElement!;
-    if (root.scrollHeight > innerHeight + 4) out.push(`страница по высоте: ${root.scrollHeight} > ${innerHeight}`);
-    if (root.scrollWidth > innerWidth + 4) out.push(`страница по ширине: ${root.scrollWidth} > ${innerWidth}`);
-    // столбцы оболочки и неподвижные части не должны обрезать содержимое
-    const fixed = [".main", ".nav", ".aside", ".top", ".tabs", ".now", ".carry", ".keys", ".toolbar", ".comp", ".ah"];
-    for (const sel of fixed) {
-      document.querySelectorAll<HTMLElement>(sel).forEach((el) => {
-        if (!el.offsetParent && sel !== ".main") return;
-        if (el.scrollWidth > el.clientWidth + 4) out.push(`${sel} по ширине: ${el.scrollWidth} > ${el.clientWidth}`);
-        if (sel === ".main" && el.scrollHeight > el.clientHeight + 4) out.push(`.main по высоте: ${el.scrollHeight} > ${el.clientHeight}`);
-      });
-    }
-    // прокручиваемые области листают только по вертикали
-    document.querySelectorAll<HTMLElement>(".scroll,.st,.lw,.sw,.blist,.det,.tlist,.ed,.side,.bl,.ideas").forEach((el) => {
-      if (el.offsetParent && el.scrollWidth > el.clientWidth + 4) out.push(`${el.className} по ширине: ${el.scrollWidth} > ${el.clientWidth}`);
-    });
-    return out;
-  });
-}
+const PAGES = ["/", "/carry", "/backlog", "/chains", "/templates", "/types", "/journal", "/settings", "/settings/telegram", "TASK"];
 
 async function open(page: Page, path: string) {
   if (path === "TASK") {
@@ -36,8 +14,10 @@ async function open(page: Page, path: string) {
     path = id ? `/task/${id}` : "/task/999999";
   }
   await page.goto(path);
-  await page.waitForLoadState("networkidle");
+  // не networkidle: поток строки состояния Гермеса держит соединение открытым
   await page.locator(".main").first().waitFor();
+  await page.locator(".hsb").first().waitFor();
+  await page.waitForTimeout(300);
   return path;
 }
 

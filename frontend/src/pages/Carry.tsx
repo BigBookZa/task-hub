@@ -16,7 +16,7 @@ export default function Carry() {
     } catch (e) { ui.fail(e); }
   };
   return (
-    <Shell hermes={{ label: "помогает разобрать", today: plan?.today }}>
+    <Shell hermes={{ today: plan?.today }}>
       <div className="scr-carry fill">
         <div className="top">
           <h1>Разобрать переносы</h1>

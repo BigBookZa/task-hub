@@ -1,0 +1,157 @@
+"""«Подтвердить»: предложения Гермеса (propose_changes).
+
+Гермес присылает заголовок и список действий {tool, args, label}. Task Hub хранит их и ничего не меняет, пока
+пользователь не нажмёт «Подтвердить». Тогда все действия применяются одной группой журнала — одно «Откатить» вернёт
+всё. Ошибка в любом действии откатывает всё предложение, оно остаётся ждать с текстом ошибки.
+Ссылка на результат раньшего действия того же предложения: строка "$N" в args (N — номер действия с нуля) — id
+созданного (например, задача, потом пункты в неё).
+"""
+from __future__ import annotations
+
+import re
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import services as S
+from .history import action
+from .models import Proposal, utcnow
+from .ops import OPS
+
+MAX_CHANGES = 50
+REF = re.compile(r"^\$(\d+)$")
+# что можно поправить в «Изменить» — текстовые поля действия
+EDITABLE_ARGS = ("text", "title", "name")
+
+
+def _label(tool: str, args: dict) -> str:
+    """Подпись действия, если Гермес её не дал."""
+    for k in ("text", "title", "name"):
+        if isinstance(args.get(k), str) and args[k].strip():
+            return S._title(args[k])[:200]
+    return {"complete_task": "Отметить задачу готовой", "plan_task": f"Запланировать на {args.get('day', '')}".strip(),
+            "move_to_backlog": "Вернуть в беклог", "archive_task": "Убрать в архив", "check_item": "Отметить пункт",
+            "link_tasks": "Связать задачи", "resolve_carry": "Разобрать перенос"}.get(tool, tool)
+
+
+def validate(changes) -> list[dict]:
+    if not isinstance(changes, list) or not changes:
+        raise S.ServiceError("Предложению нужен хотя бы один пункт")
+    if len(changes) > MAX_CHANGES:
+        raise S.ServiceError(f"Не больше {MAX_CHANGES} пунктов в одном предложении")
+    out = []
+    for i, c in enumerate(changes):
+        if not isinstance(c, dict):
+            raise S.ServiceError(f"Пункт {i}: ждали объект {{tool, args, label}}")
+        tool = str(c.get("tool") or "")
+        tool = tool.split("__")[-1].removeprefix("mcp_taskhub_")
+        if tool not in OPS:
+            raise S.ServiceError(f"Пункт {i}: нет такого действия {tool!r}. Можно: {', '.join(sorted(OPS))}")
+        args = c.get("args") or {}
+        if not isinstance(args, dict):
+            raise S.ServiceError(f"Пункт {i}: args — объект")
+        for k, v in args.items():
+            m = REF.match(v) if isinstance(v, str) else None
+            if m and int(m.group(1)) >= i:
+                raise S.ServiceError(f"Пункт {i}: {k}={v} ссылается не на раньший пункт")
+        label = str(c.get("label") or "").strip()[:200] or _label(tool, args)
+        out.append({"tool": tool, "args": args, "label": label})
+    return out
+
+
+def create(db: Session, title: str, changes, task_id: int | None = None, source: str = "mcp") -> Proposal:
+    items = validate(changes)
+    if task_id is not None:
+        S.get_task(db, task_id)
+    p = Proposal(title=S._title(title)[:200] or "Предложение Гермеса", task_id=task_id, changes=items, source=source)
+    db.add(p)
+    db.flush()
+    return p
+
+
+def as_dict(p: Proposal) -> dict:
+    return {"id": p.id, "title": p.title, "task_id": p.task_id, "state": p.state, "source": p.source,
+            "created_at": S._dt(p.created_at), "decided_at": S._dt(p.decided_at), "group_id": p.group_id,
+            "error": p.error, "changes": [{"label": c["label"], "tool": c["tool"],
+                                           "estimate_min": c["args"].get("estimate_min"),
+                                           "editable": next((k for k in EDITABLE_ARGS if isinstance(c["args"].get(k), str)), None)}
+                                          for c in p.changes]}
+
+
+def listing(db: Session, state: str | None = "pending", task_id: int | None = None, limit: int = 50) -> list[Proposal]:
+    q = select(Proposal).order_by(Proposal.id.desc()).limit(limit)
+    if state:
+        q = q.where(Proposal.state == state)
+    if task_id is not None:
+        q = q.where(Proposal.task_id == task_id)
+    return list(db.scalars(q))
+
+
+def _resolve(v, results: list[dict]):
+    m = REF.match(v) if isinstance(v, str) else None
+    if not m:
+        return v
+    r = results[int(m.group(1))]
+    if r is None:
+        raise S.ServiceError(f"Пункт {m.group(1)} пропущен, а на него ссылается другой")
+    rid = r.get("id") if isinstance(r, dict) else None
+    if rid is None and isinstance(r, dict) and isinstance(r.get("task"), dict):
+        rid = r["task"].get("id")
+    if rid is None:
+        raise S.ServiceError(f"У пункта {m.group(1)} нет id для ссылки")
+    return rid
+
+
+def accept(db: Session, pid: int, skip: list[int] | None = None, edits: dict | None = None) -> Proposal:
+    """Применить предложение. skip — номера пунктов, которые убрали в «Изменить»; edits — {номер: новый текст}."""
+    p = db.get(Proposal, pid)
+    if p is None:
+        raise S.NotFound("Предложение не найдено")
+    if p.state != "pending":
+        raise S.ServiceError("Предложение уже разобрано")
+    skip = {int(i) for i in (skip or [])}
+    edits = {int(k): str(v) for k, v in (edits or {}).items()}
+    if len(skip) >= len(p.changes):
+        raise S.ServiceError("Не осталось ни одного пункта — нажмите «Не надо»")
+    who = S.Who("hermes", "web", "propose_changes")
+    results: list[dict | None] = []
+    try:
+        with action(db, "hermes", "web", p.title, tool="propose_changes", detail="подтверждено вами") as act:
+            for i, c in enumerate(p.changes):
+                if i in skip:
+                    results.append(None)
+                    continue
+                args = {k: _resolve(v, results) for k, v in c["args"].items()}
+                if i in edits:
+                    key = next((k for k in EDITABLE_ARGS if isinstance(c["args"].get(k), str)), None)
+                    if key and edits[i].strip():
+                        args[key] = edits[i].strip()
+                try:
+                    results.append(OPS[c["tool"]](db, who, **args))
+                except TypeError as e:
+                    raise S.ServiceError(f"«{c['label']}»: неверные аргументы ({e})") from e
+                except S.ServiceError as e:
+                    raise S.ServiceError(f"«{c['label']}»: {e.message}") from e
+            db.flush()
+            gid = act.group_id
+    except S.ServiceError as e:
+        # всё или ничего: сбросить сделанное, а ошибку записать в само предложение (отдельной фиксацией)
+        db.rollback()
+        p = db.get(Proposal, pid)
+        p.error = e.message[:300]
+        db.commit()
+        raise
+    p.state, p.decided_at, p.group_id, p.error = "accepted", utcnow(), gid, None
+    db.flush()
+    return p
+
+
+def reject(db: Session, pid: int) -> Proposal:
+    p = db.get(Proposal, pid)
+    if p is None:
+        raise S.NotFound("Предложение не найдено")
+    if p.state != "pending":
+        raise S.ServiceError("Предложение уже разобрано")
+    p.state, p.decided_at = "rejected", utcnow()
+    db.flush()
+    return p

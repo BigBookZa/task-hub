@@ -1,0 +1,8 @@
+name: taskhub-status
+version: 0.1.0
+description: Сообщает Task Hub, что делает Гермес (думает, пишет ответ, выполняет, ждёт вас, ошибка, готово) — для строки состояния
+provides_hooks: [pre_llm_call, on_stream_delta, on_tool_start, post_tool_call, on_human_input_request,
+                 on_human_input_resolved, on_session_end, agent_loop_stopped]
+config_schema:
+  url: {type: str, default: "", description: "Адрес Task Hub, например http://taskhub:8790 (или переменная TASKHUB_URL)"}
+  token: {type: str, default: "", description: "Токен MCP Task Hub (или переменная TASKHUB_MCP_TOKEN)"}
