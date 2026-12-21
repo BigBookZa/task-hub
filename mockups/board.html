@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Аккаунты · доска — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .seg a{font:500 12.5px Onest,sans-serif;border-radius:7px;padding:4px 10px;color:var(--muted);text-decoration:none}
+  .seg a.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+  .vtabs{margin-bottom:12px}
+  .vtabs .addf{color:var(--acc-text)}
+  .bw{flex:1;overflow:auto;min-height:0;padding:4px 24px 20px}
+  .cols{display:grid;grid-template-columns:repeat(6,minmax(170px,1fr));gap:12px;align-items:start;min-width:1080px}
+  .col{background:var(--sunk);border-radius:var(--r-l);padding:8px;display:flex;flex-direction:column;gap:6px}
+  .col-h{display:flex;align-items:center;gap:8px;padding:4px 6px 6px;font-size:13px;font-weight:600}
+  .col-h span{color:var(--muted);font-weight:500}
+  .col-h .dot{margin-right:-2px}
+  .kc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:9px 10px;font-size:13px;display:flex;flex-direction:column;gap:5px;cursor:grab}
+  .kc b{font-weight:600}
+  .kc .m{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px;flex-wrap:wrap}
+  .kc.drag{transform:rotate(-1.5deg);box-shadow:var(--shadow);border-color:var(--acc)}
+  .more{font-size:12.5px;color:var(--muted);padding:4px 6px}
+  .drop{border:1.5px dashed var(--acc);border-radius:var(--r);height:44px;background:var(--acc-soft)}
+</style>
+</head>
+<body data-page="board" data-nav="accounts">
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Аккаунты</h1><span class="sub" data-show="data">164 записи · колонки по полю «Статус»</span><span class="sp"></span>
+      <span class="seg"><a href="accounts.html">Таблица</a><a class="on" href="board.html">Доска</a></span>
+      <a class="btn" href="fields.html">Поля</a><button class="btn pri">+ Запись</button></div>
+
+    <div data-show="data" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="tabs vtabs"><a class="on" href="#">Все<span>164</span></a><a href="#">На прогреве<span>18</span></a><a href="#">Готовы к регистрации<span>12</span></a><a href="#">Бан за неделю<span>5</span></a><a href="#" class="addf">+ Фильтр</a></div>
+      <div class="toolbar"><span class="filter">Колонки по: <b>Статус</b></span><span class="filter">Партия: <b>все</b></span><span class="filter">На карточке: <b>партия, прокси</b></span></div>
+      <div class="bw"><div class="cols">
+        <div class="col"><div class="col-h"><i class="dot" style="background:var(--muted)"></i>подготовка<span>8</span></div>
+          <div class="kc"><b>acc-0703</b><div class="m"><span class="chip">П-07</span>mp-ru-116</div></div>
+          <div class="kc"><b>acc-0716</b><div class="m"><span class="chip">П-07</span>без прокси</div></div>
+          <div class="kc"><b>acc-0717</b><div class="m"><span class="chip">П-07</span>без прокси</div></div>
+          <div class="more">ещё 5</div></div>
+        <div class="col"><div class="col-h"><i class="dot" style="background:var(--teal)"></i>готов<span>12</span></div>
+          <div class="kc"><b>acc-0701</b><div class="m"><span class="chip">П-07</span>mp-ru-114</div></div>
+          <div class="drop"></div>
+          <div class="kc"><b>acc-0702</b><div class="m"><span class="chip">П-07</span>mp-ru-115</div></div>
+          <div class="more">ещё 9</div></div>
+        <div class="col"><div class="col-h"><i class="dot" style="background:var(--amb)"></i>прогрев<span>18</span></div>
+          <div class="kc"><b>acc-0611</b><div class="m"><span class="chip">П-06</span>день 3 из 5</div></div>
+          <div class="kc"><b>acc-0612</b><div class="m"><span class="chip">П-06</span>день 3 из 5</div></div>
+          <div class="more">ещё 16</div></div>
+        <div class="col"><div class="col-h"><i class="dot" style="background:var(--grn)"></i>постинг<span>118</span></div>
+          <div class="kc"><b>acc-0503</b><div class="m"><span class="chip">П-05</span>rs-de-021</div></div>
+          <div class="kc"><b>acc-0504</b><div class="m"><span class="chip">П-05</span>rs-de-022</div></div>
+          <div class="more">ещё 116</div></div>
+        <div class="col"><div class="col-h"><i class="dot" style="background:var(--red)"></i>пересоздать<span>3</span></div>
+          <div class="kc drag"><b>acc-0707</b><div class="m"><span class="chip">П-07</span>прокси не отвечает</div></div>
+          <div class="kc"><b>acc-0711</b><div class="m"><span class="chip">П-07</span>почта</div></div>
+          <div class="more">ещё 1</div></div>
+        <div class="col"><div class="col-h"><i class="dot" style="background:var(--red)"></i>бан<span>5</span></div>
+          <div class="kc"><b>acc-0614</b><div class="m"><span class="chip">П-06</span>19.12</div></div>
+          <div class="kc"><b>acc-0515</b><div class="m"><span class="chip">П-05</span>18.12</div></div>
+          <div class="more">ещё 3</div></div>
+      </div></div>
+      <div class="note-safe">Перетащите карточку в другую колонку — поменяется «Статус». Колонки строятся по любому полю-списку.</div>
+    </div>
+
+    <div data-show="empty" class="scroll" style="display:flex"><div class="empty">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg></div>
+      <h2>Доске нужно поле-список</h2><p>Колонки строятся по полю типа «список-статус». Добавьте такое поле — например, «Статус» со значениями «подготовка, готов, прогрев, постинг» — и записи разложатся по колонкам.</p>
+      <div class="a"><a class="btn pri" href="fields.html">Добавить поле-список</a><a class="btn" href="accounts.html">Таблица</a></div></div></div>
+  </main>
+</div>
+</body>
+</html>

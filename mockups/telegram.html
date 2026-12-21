@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Гермес в Telegram — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .tw{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line);display:grid;grid-template-columns:420px minmax(0,1fr);gap:32px;padding:24px 24px 32px;align-items:start}
+  .phone{border:1px solid var(--line);border-radius:22px;background:var(--bg);overflow:hidden;box-shadow:var(--shadow)}
+  .ph-h{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .ph-h b{display:block;font-size:14px}.ph-h span{font-size:12px;color:var(--muted)}
+  .msgs{padding:12px;display:flex;flex-direction:column;gap:8px}
+  .day-l{align-self:center;font-size:12px;color:var(--muted);background:var(--sunk);border-radius:999px;padding:1px 10px}
+  .b{align-self:flex-start;max-width:88%;background:var(--surface);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:8px 11px;font-size:13.5px;line-height:1.5}
+  .b.me{align-self:flex-end;background:var(--acc-soft);border-color:transparent;border-radius:14px 14px 4px 14px}
+  .b time{display:block;text-align:right;font-size:12px;color:var(--muted);margin-top:2px}
+  .b ul{list-style:none;padding:0;margin:4px 0;display:flex;flex-direction:column;gap:2px}
+  .b ul li:before{content:"·";color:var(--muted);margin-right:6px}
+  .kb{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:88%;align-self:flex-start;margin-top:-4px;width:88%}
+  .kb span{text-align:center;font-size:12.5px;font-weight:500;padding:6px 8px;border-radius:9px;background:var(--surface);border:1px solid var(--line);color:var(--acc-text);white-space:nowrap}
+  .kb span.w{grid-column:1/-1}
+  .ex h2{font-size:15px;font-weight:600;margin-bottom:10px}
+  .kind{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .kind b{font-weight:600}
+  .kind p{color:var(--ink-2)}
+  .kind small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+  .say-ex{margin-top:18px}
+  .say-ex div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+</style>
+</head>
+<body data-page="telegram" data-nav="none">
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><div class="crumbs"><a href="settings.html">Настройки</a>/</div><h1>Гермес в Telegram</h1><span class="sub">какие сообщения приходят и какие кнопки в них есть</span></div>
+
+    <div class="tw" data-show="data">
+      <div class="phone">
+        <div class="ph-h"><i class="av sm">Г</i><div><b>Гермес · Task Hub</b><span>бот</span></div></div>
+        <div class="msgs">
+          <span class="day-l">21 декабря</span>
+          <div class="b"><b>Доброе утро. План на понедельник — 7 задач</b>
+            <ul><li>утро: подготовить 20 аккаунтов П-07 (12 уже готово)</li><li>день: регистрация П-07, прогрев П-06</li><li>вечер: постинг П-05, оплата VPS</li></ul>
+            Со вчера не закрыта одна: «Обновить антидетект до 3.4».<br><br><b>Цель «Машина за 5 млн»:</b> до вехи «100 аккаунтов» 42 дня, отстаём на 9 дней. Первый пост — 01.03.<time>08:30</time></div>
+          <div class="kb"><span>Открыть день</span><span>Разобрать переносы</span><span class="w">Запустить П-08 в четверг</span></div>
+          <div class="b me">прокси готовы<time>09:41</time></div>
+          <div class="b">Отметил «Проверить пачку прокси» готовой и снял блокировку со шага 2 П-07. Два прокси не отвечают — acc-0707 перевёл в «пересоздать».<time>09:42</time></div>
+          <div class="kb"><span>Откатить</span><span>Заменить прокси</span></div>
+          <div class="b">Шаг 2 П-07 закрыт: 20 из 20 аккаунтов готовы — можно регистрировать. Инструкция «Регистрация через SIM», v3.<time>13:05</time></div>
+          <div class="kb"><span class="w">Открыть задачу</span></div>
+          <div class="b">Через 2 дня оплата VPS: 1 290 ₽, 23.12.<time>18:00</time></div>
+          <div class="kb"><span>Оплачено</span><span>Напомнить завтра</span></div>
+        </div>
+      </div>
+
+      <div class="ex">
+        <h2>Что Гермес пишет сам</h2>
+        <div class="kind"><b>Утро, 08:30</b><p>Дайджест: задачи по частям дня, переносы со вчера, платежи на неделе.<small>Кнопки: «Открыть день», «Разобрать переносы»</small></p></div>
+        <div class="kind"><b>После действия</b><p>Что сделал по вашему сообщению и что это разблокировало.<small>Кнопка «Откатить», та же, что в журнале</small></p></div>
+        <div class="kind"><b>Шаг партии</b><p>Блокирующий шаг выполнен: «можно регистрировать», «можно отправлять на прогрев».<small>Кнопка «Открыть задачу»</small></p></div>
+        <div class="kind"><b>Оплата</b><p>За «Напомнить за» дней до платежа. «Оплачено» сдвигает дату на период.<small>Кнопки: «Оплачено», «Напомнить завтра»</small></p></div>
+        <div class="kind"><b>Вечер, 21:00</b><p>Итог дня: что сделано, что уйдёт в переносы в 00:00.<small>Кнопка «Перенести на завтра»</small></p></div>
+        <div class="say-ex"><h2>Что можно писать ему</h2>
+          <div><span class="chip">прокси готовы</span><span class="chip">acc-0701 зарегистрирован</span><span class="chip">идея: проверить новый SMS-сервис</span><span class="chip">что у меня сегодня?</span><span class="chip">запусти партию на четверг</span><span class="chip">оплатил MobileProxy</span></div></div>
+      </div>
+    </div>
+
+    <div data-show="empty" class="scroll" style="display:flex"><div class="empty">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/></svg></div>
+      <h2>Telegram ещё не связан</h2><p>Откройте бота и отправьте код <b class="num">4821</b>. После этого Гермес будет присылать утренний и вечерний дайджест, напоминания об оплате и сообщать, когда шаг партии свободен.</p>
+      <div class="a"><button class="btn pri">Открыть бота</button><a class="btn" href="settings.html">Настройки дайджестов</a></div></div></div>
+  </main>
+</div>
+</body>
+</html>

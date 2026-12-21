@@ -1,0 +1,185 @@
+"""Модель данных этапа 1: задачи, связи, цепочки, типы и шаблоны, чек-лист, комментарии, история, настройки."""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+# Состояния задачи. Идея — kind="idea" в состоянии backlog/archived.
+BACKLOG, PLANNED, DONE, CARRY, ARCHIVED = "backlog", "planned", "done", "carry", "archived"
+STATES = (BACKLOG, PLANNED, DONE, CARRY, ARCHIVED)
+PARTS = ("morning", "day", "evening")
+
+
+class Task(Base):
+    __tablename__ = "task"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(300))
+    kind: Mapped[str] = mapped_column(String(10), default="task")
+    state: Mapped[str] = mapped_column(String(10), default=BACKLOG)
+    day: Mapped[date | None] = mapped_column(Date, nullable=True)
+    until_day: Mapped[date | None] = mapped_column(Date, nullable=True)
+    part: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    estimate_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    type_id: Mapped[int | None] = mapped_column(ForeignKey("task_type.id", ondelete="SET NULL"), nullable=True)
+    chain_id: Mapped[int | None] = mapped_column(ForeignKey("chain.id", ondelete="SET NULL"), nullable=True)
+    chain_pos: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    step_label: Mapped[str | None] = mapped_column(String(40), nullable=True)  # «Прокси», «Аккаунты» в полосе цепочки
+    hint: Mapped[str | None] = mapped_column(Text, nullable=True)  # своя подсказка задачи, иначе — из типа
+    hint_version: Mapped[int | None] = mapped_column(Integer, nullable=True)  # версия подсказки типа на момент «Готово»
+    carried_from: Mapped[date | None] = mapped_column(Date, nullable=True)
+    carry_count: Mapped[int] = mapped_column(Integer, default=0)
+    tag: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    sort: Mapped[float] = mapped_column(Float, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    checklist: Mapped[list[ChecklistItem]] = relationship(
+        back_populates="task", cascade="all, delete-orphan", order_by="ChecklistItem.pos", passive_deletes=True
+    )
+    comments: Mapped[list[Comment]] = relationship(
+        back_populates="task", cascade="all, delete-orphan", order_by="Comment.id", passive_deletes=True
+    )
+    type: Mapped[TaskType | None] = relationship()
+    chain: Mapped[Chain | None] = relationship(back_populates="tasks")
+
+
+class Link(Base):
+    """blocker блокирует blocked. hard=False — мягкая связь: можно начать раньше, с предупреждением."""
+
+    __tablename__ = "link"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    blocker_id: Mapped[int] = mapped_column(ForeignKey("task.id", ondelete="CASCADE"))
+    blocked_id: Mapped[int] = mapped_column(ForeignKey("task.id", ondelete="CASCADE"))
+    hard: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Chain(Base):
+    __tablename__ = "chain"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    template_id: Mapped[int | None] = mapped_column(ForeignKey("chain_template.id", ondelete="SET NULL"), nullable=True)
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    tasks: Mapped[list[Task]] = relationship(back_populates="chain", order_by="Task.chain_pos")
+
+
+class TaskType(Base):
+    """Тип задачи: название по умолчанию, подсказка с версией, чек-лист по умолчанию, оценка, часть дня."""
+
+    __tablename__ = "task_type"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    default_title: Mapped[str] = mapped_column(String(300), default="")
+    hint: Mapped[str] = mapped_column(Text, default="")
+    hint_version: Mapped[int] = mapped_column(Integer, default=1)
+    checklist: Mapped[list] = mapped_column(JSON, default=list)  # [{text, estimate_min, hermes_can}]
+    estimate_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    part: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class HintVersion(Base):
+    """Прошлые версии подсказки типа. Закрытая задача показывает ту версию, с которой делалась."""
+
+    __tablename__ = "hint_version"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    type_id: Mapped[int] = mapped_column(ForeignKey("task_type.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ChainTemplate(Base):
+    __tablename__ = "chain_template"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    steps: Mapped[list[TemplateStep]] = relationship(
+        back_populates="template", cascade="all, delete-orphan", order_by="TemplateStep.pos", passive_deletes=True
+    )
+
+
+class TemplateStep(Base):
+    __tablename__ = "template_step"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    template_id: Mapped[int] = mapped_column(ForeignKey("chain_template.id", ondelete="CASCADE"))
+    pos: Mapped[int] = mapped_column(Integer, default=0)
+    type_id: Mapped[int | None] = mapped_column(ForeignKey("task_type.id", ondelete="SET NULL"), nullable=True)
+    title: Mapped[str] = mapped_column(String(300), default="")
+    short: Mapped[str] = mapped_column(String(40), default="")
+    day_offset: Mapped[int] = mapped_column(Integer, default=0)
+    duration_days: Mapped[int] = mapped_column(Integer, default=1)
+    part: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    link_hard: Mapped[bool] = mapped_column(Boolean, default=True)  # связь со следующим шагом
+    template: Mapped[ChainTemplate] = relationship(back_populates="steps")
+    type: Mapped[TaskType | None] = relationship()
+
+
+class ChecklistItem(Base):
+    __tablename__ = "checklist_item"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id", ondelete="CASCADE"))
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("checklist_item.id", ondelete="CASCADE"), nullable=True)
+    pos: Mapped[float] = mapped_column(Float, default=0)
+    text: Mapped[str] = mapped_column(String(500))
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    estimate_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    done_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assignee: Mapped[str] = mapped_column(String(10), default="me")  # me | hermes
+    hermes_can: Mapped[bool] = mapped_column(Boolean, default=False)
+    task: Mapped[Task] = relationship(back_populates="checklist")
+
+
+class Comment(Base):
+    __tablename__ = "comment"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id", ondelete="CASCADE"))
+    author: Mapped[str] = mapped_column(String(10), default="me")
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    task: Mapped[Task] = relationship(back_populates="comments")
+
+
+class Change(Base):
+    """Одна строка истории. Изменения одного действия объединены group_id."""
+
+    __tablename__ = "change"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[str] = mapped_column(String(32), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    actor: Mapped[str] = mapped_column(String(10))  # me | hermes | system
+    source: Mapped[str] = mapped_column(String(12))  # web | telegram | schedule | mcp
+    summary: Mapped[str] = mapped_column(String(300))
+    detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    tool: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    entity: Mapped[str] = mapped_column(String(30))
+    entity_id: Mapped[str] = mapped_column(String(60))
+    task_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    op: Mapped[str] = mapped_column(String(8))  # create | update | delete
+    before: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    after: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    undone_by: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    undo_of: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+
+class Setting(Base):
+    __tablename__ = "setting"
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[dict | list | str | int | None] = mapped_column(JSON)
+
+
+TRACKED = {
+    m.__tablename__: m
+    for m in (Task, Link, Chain, TaskType, HintVersion, ChainTemplate, TemplateStep, ChecklistItem, Comment, Setting)
+}

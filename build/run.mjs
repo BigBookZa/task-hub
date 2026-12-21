@@ -1,0 +1,142 @@
+// Проверки этапа 1 для GATES.md. Каждый режим печатает итоговое слово только при полном успехе.
+// node build/run.mjs <backend-tests|mcp-smoke|frontend-build|e2e|no-scroll|design>
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomBytes } from "node:crypto";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const PY = join(ROOT, "backend", ".venv", "Scripts", "python.exe");
+const mode = process.argv[2];
+
+function fail(msg) {
+  console.error("FAIL: " + msg);
+  process.exit(1);
+}
+
+function run(cmd, args, opts = {}) {
+  const r = spawnSync(cmd, args, { encoding: "utf8", env: { ...process.env, PYTHONIOENCODING: "utf-8", ...(opts.env || {}) },
+    cwd: opts.cwd || ROOT, shell: !!opts.shell, maxBuffer: 64 * 1024 * 1024, timeout: opts.timeout || 900000 });
+  const out = (r.stdout || "") + (r.stderr || "");
+  return { code: r.status, out };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function startServer(port, env) {
+  const dir = mkdtempSync(join(tmpdir(), "taskhub-"));
+  const child = spawn(PY, ["-m", "uvicorn", "taskhub.app:create_app", "--factory", "--port", String(port), "--log-level", "warning"], {
+    cwd: join(ROOT, "backend"),
+    env: { ...process.env, PYTHONIOENCODING: "utf-8", TASKHUB_DB: join(dir, "t.sqlite3"), TASKHUB_SCHEDULER: "0", ...env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let log = "";
+  child.stdout.on("data", (d) => (log += d));
+  child.stderr.on("data", (d) => (log += d));
+  for (let i = 0; i < 100; i++) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${port}/api/health`);
+      if (r.ok) return { child, dir, log: () => log };
+    } catch {}
+    await sleep(200);
+  }
+  child.kill();
+  fail("сервер не поднялся:\n" + log);
+}
+
+function stop(srv) {
+  try { srv.child.kill(); } catch {}
+  try { rmSync(srv.dir, { recursive: true, force: true }); } catch {}
+}
+
+async function backendTests() {
+  const r = run(PY, ["-m", "pytest", "-q"], { cwd: join(ROOT, "backend") });
+  process.stdout.write(r.out.split("\n").slice(-6).join("\n") + "\n");
+  const m = r.out.match(/(\d+) passed/);
+  if (r.code !== 0 || !m || /\d+ (failed|error)/.test(r.out)) fail("pytest");
+  if (Number(m[1]) < 15) fail(`мало тестов: ${m[1]}`);
+  console.log(`BACKEND TESTS OK (${m[1]} passed)`);
+}
+
+async function mcpSmoke() {
+  const token = randomBytes(16).toString("hex");
+  const port = 8791;
+  const srv = await startServer(port, { TASKHUB_MCP_TOKEN: token });
+  const url = `http://127.0.0.1:${port}/mcp`;
+  const hdr = { Accept: "application/json, text/event-stream", "Content-Type": "application/json", "MCP-Protocol-Version": "2025-06-18" };
+  let id = 0;
+  const rpc = (method, params, auth) => fetch(url, { method: "POST", headers: { ...hdr, ...(auth ? { Authorization: auth } : {}) },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params: params || {} }) });
+  try {
+    const none = await rpc("tools/list");
+    const wrong = await rpc("tools/list", {}, "Bearer nope");
+    if (none.status !== 401 || wrong.status !== 401) fail(`без токена ответ ${none.status}/${wrong.status}, ждали 401`);
+    const auth = `Bearer ${token}`;
+    const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "smoke", version: "1" } }, auth);
+    if (init.status !== 200) fail("initialize " + init.status);
+    const list = await (await rpc("tools/list", {}, auth)).json();
+    const names = list.result.tools.map((t) => t.name);
+    if (names.length < 20) fail("инструментов " + names.length);
+    const today = (await (await fetch(`http://127.0.0.1:${port}/api/counts`)).json()).today;
+    const made = await (await rpc("tools/call", { name: "create_task", arguments: { title: "Проверка MCP", day: today, part: "morning" } }, auth)).json();
+    if (made.result.isError) fail("create_task: " + JSON.stringify(made.result));
+    const task = JSON.parse(made.result.content[0].text);
+    const j = await (await fetch(`http://127.0.0.1:${port}/api/journal`)).json();
+    if (j[0].actor !== "hermes" || j[0].source !== "mcp") fail("в журнале не Гермес: " + JSON.stringify(j[0]));
+    const day = await (await fetch(`http://127.0.0.1:${port}/api/day`)).json();
+    if (!day.items.some((t) => t.id === task.id)) fail("задачи нет в «Моём дне»");
+    console.log(`tools=${names.length} 401 без токена, 200 с токеном, журнал: ${j[0].actor}/${j[0].source} «${j[0].summary}»`);
+    console.log("MCP OK");
+  } finally {
+    stop(srv);
+  }
+}
+
+function frontendBuild() {
+  const r = run("npm", ["run", "build"], { cwd: join(ROOT, "frontend"), shell: true });
+  process.stdout.write(r.out.split("\n").slice(-8).join("\n") + "\n");
+  if (r.code !== 0 || /error TS\d+/.test(r.out)) fail("сборка фронтенда");
+  if (!existsSync(join(ROOT, "frontend", "dist", "index.html"))) fail("нет dist/index.html");
+  console.log("FRONTEND BUILD OK");
+}
+
+function playwright(project, word) {
+  if (!existsSync(join(ROOT, "frontend", "dist", "index.html"))) frontendBuild();
+  const r = run("npx", ["playwright", "test", "--project", project, "--reporter=line"], { cwd: join(ROOT, "e2e"), shell: true });
+  process.stdout.write(r.out.split("\n").slice(-25).join("\n") + "\n");
+  const m = r.out.match(/(\d+) passed/);
+  if (r.code !== 0 || !m || /\d+ (failed|flaky)/.test(r.out)) fail(project);
+  console.log(`${word} (${m[1]} passed)`);
+}
+
+function design() {
+  const imp = "C:/Users/Петров/.claude/skills/impeccable/scripts/impeccable";
+  const r = run("sh", [imp, "detect", "--json", "frontend/src"], { cwd: ROOT });
+  let found;
+  try {
+    found = JSON.parse(r.out.slice(r.out.indexOf("[")));
+  } catch {
+    fail("детектор не вернул JSON:\n" + r.out.slice(0, 2000));
+  }
+  // положительный контроль: детектор видит нарушение в заведомо плохом файле
+  const ctl = run("sh", [imp, "detect", "--json", "build/design-control"], { cwd: ROOT });
+  if (!/"\w/.test(ctl.out) || ctl.out.trim() === "[]") fail("положительный контроль не сработал:\n" + ctl.out.slice(0, 500));
+  if (found.length) {
+    for (const f of found.slice(0, 40)) console.log(JSON.stringify(f));
+    fail(`замечаний детектора: ${found.length}`);
+  }
+  console.log("DESIGN OK");
+}
+
+const modes = {
+  "backend-tests": backendTests,
+  "mcp-smoke": mcpSmoke,
+  "frontend-build": frontendBuild,
+  e2e: () => playwright("e2e", "E2E OK"),
+  "no-scroll": () => playwright("no-scroll", "NO-SCROLL OK"),
+  design,
+};
+if (!modes[mode]) fail("режим: " + Object.keys(modes).join(" | "));
+await modes[mode]();

@@ -1,0 +1,406 @@
+"""FastAPI-приложение: REST для веба, MCP для Гермеса, перенос в 00:00, раздача собранного фронтенда."""
+from __future__ import annotations
+
+import contextlib
+import logging
+from datetime import date
+from pathlib import Path
+
+from fastapi import Body, Depends, FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from . import clock, services as S
+from .config import Config, load
+from .db import Base, make_engine, make_sessionmaker
+from .history import UndoConflict, UndoError, undo_group
+from .models import ARCHIVED, BACKLOG, CARRY, Change, Chain, ChainTemplate, Task, TaskType
+
+log = logging.getLogger("taskhub")
+
+
+def create_app(cfg: Config | None = None) -> FastAPI:
+    cfg = cfg or load()
+    S.DEFAULTS["tz"] = cfg.default_tz
+    engine = make_engine(cfg.db_path)
+    Base.metadata.create_all(engine)
+    SM = make_sessionmaker(engine)
+
+    from .mcp_server import build_mcp
+
+    mcp_route, mcp_server = build_mcp(SM, cfg)
+    scheduler_box: dict = {}
+
+    def carry_now() -> int:
+        with SM() as db:
+            n = S.run_carry(db)
+            db.commit()
+            return n
+
+    def schedule() -> None:
+        sch = scheduler_box.get("s")
+        if sch is None:
+            return
+        with SM() as db:
+            st = S.get_settings(db)
+        hh, mm = (int(x) for x in st["carry_at"].split(":"))
+        sch.add_job(carry_now, "cron", hour=hh, minute=mm, timezone=st["tz"], id="carry", replace_existing=True)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        n = carry_now()  # догоняющий перенос, если сервис был выключен в полночь
+        if n:
+            log.info("catch-up carry: %s", n)
+        if cfg.scheduler:
+            from apscheduler.schedulers.background import BackgroundScheduler
+
+            scheduler_box["s"] = BackgroundScheduler()
+            schedule()
+            scheduler_box["s"].start()
+        async with mcp_server.session_manager.run():
+            yield
+        if scheduler_box.get("s"):
+            scheduler_box["s"].shutdown(wait=False)
+
+    app = FastAPI(title="Task Hub", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app.state.sessionmaker = SM
+    app.state.cfg = cfg
+    app.router.routes.append(mcp_route)
+
+    @app.exception_handler(S.ServiceError)
+    async def _service_error(_r: Request, e: S.ServiceError):
+        return JSONResponse({"error": e.message, **e.extra}, status_code=e.status)
+
+    @app.exception_handler(UndoConflict)
+    async def _conflict(_r: Request, e: UndoConflict):
+        return JSONResponse({"error": "conflict", "conflicts": e.conflicts}, status_code=409)
+
+    @app.exception_handler(UndoError)
+    async def _undo_error(_r: Request, e: UndoError):
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+    def get_db():
+        db = SM()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    Db = Depends(get_db)
+    ME = S.ME
+
+    def ok(db: Session, result=None):
+        db.commit()
+        return result if result is not None else {"ok": True}
+
+    def full(db: Session, t: Task) -> dict:
+        db.commit()
+        db.refresh(t)
+        return S.task_full(db, t)
+
+    # ---------- общее ----------
+
+    @app.get("/api/health")
+    def health():
+        return {"ok": True}
+
+    @app.get("/api/counts")
+    def counts(db: Session = Db):
+        def c(*w):
+            return db.scalar(select(func.count()).select_from(Task).where(*w)) or 0
+
+        return {
+            "today": S.today(db).isoformat(),
+            "day_open": sum(1 for t in S.day_plan(db)["items"] if t["state"] != "done"),
+            "backlog": c(Task.state == BACKLOG, Task.kind == "task"),
+            "ideas": c(Task.state == BACKLOG, Task.kind == "idea"),
+            "archive": c(Task.state == ARCHIVED),
+            "carry": c(Task.state == CARRY),
+            "chains": db.scalar(select(func.count()).select_from(Chain).where(Chain.archived.is_(False))) or 0,
+            "templates": db.scalar(select(func.count()).select_from(ChainTemplate)) or 0,
+            "types": db.scalar(select(func.count()).select_from(TaskType)) or 0,
+            "hermes_today": S.journal_stats(db),
+        }
+
+    @app.get("/api/meta")
+    def meta(db: Session = Db):
+        last = db.scalar(select(func.max(Change.at)).where(Change.source == "mcp"))
+        return {"mcp": {"token_set": bool(cfg.mcp_token), "tools": len(mcp_server._tool_manager.list_tools()),
+                        "last_call": S._dt(last)}, "dev": cfg.dev}
+
+    # ---------- день ----------
+
+    @app.get("/api/day")
+    def day(d: date | None = None, db: Session = Db):
+        return S.day_plan(db, d)
+
+    @app.post("/api/carry/resolve-all")
+    def carry_all(body: dict = Body(...), db: Session = Db):
+        n = S.resolve_all_carry(db, ME, body.get("to", ""))
+        return ok(db, {"moved": n})
+
+    # ---------- задачи ----------
+
+    @app.get("/api/tasks")
+    def tasks(state: str | None = None, kind: str | None = None, q: str | None = None, chain_id: int | None = None,
+              db: Session = Db):
+        return S.briefs(db, S.list_tasks(db, state, kind, q, chain_id))
+
+    @app.post("/api/tasks")
+    def task_create(body: dict = Body(...), db: Session = Db):
+        return full(db, S.create_task(db, ME, **body))
+
+    @app.post("/api/tasks/reorder")
+    def task_reorder(body: dict = Body(...), db: Session = Db):
+        S.reorder(db, ME, body.get("ids", []))
+        return ok(db)
+
+    @app.get("/api/tasks/{task_id}")
+    def task_get(task_id: int, db: Session = Db):
+        return S.task_full(db, S.get_task(db, task_id))
+
+    @app.patch("/api/tasks/{task_id}")
+    def task_patch(task_id: int, body: dict = Body(...), db: Session = Db):
+        return full(db, S.update_task(db, ME, task_id, **body))
+
+    @app.post("/api/tasks/{task_id}/complete")
+    def task_complete(task_id: int, body: dict = Body(default={}), db: Session = Db):
+        t, freed = S.complete_task(db, ME, task_id, bool(body.get("force")))
+        d = full(db, t)
+        d["freed"] = [{"id": f.id, "title": f.title} for f in freed]
+        return d
+
+    @app.post("/api/tasks/{task_id}/reopen")
+    def task_reopen(task_id: int, db: Session = Db):
+        return full(db, S.reopen_task(db, ME, task_id))
+
+    @app.post("/api/tasks/{task_id}/plan")
+    def task_plan(task_id: int, body: dict = Body(...), db: Session = Db):
+        return full(db, S.plan_task(db, ME, task_id, body.get("day"), body.get("part"), body.get("time")))
+
+    @app.post("/api/tasks/{task_id}/backlog")
+    def task_backlog(task_id: int, db: Session = Db):
+        return full(db, S.move_to_backlog(db, ME, task_id))
+
+    @app.post("/api/tasks/{task_id}/archive")
+    def task_archive(task_id: int, db: Session = Db):
+        return full(db, S.archive_task(db, ME, task_id))
+
+    @app.delete("/api/tasks/{task_id}")
+    def task_delete(task_id: int, db: Session = Db):
+        S.delete_task(db, ME, task_id)
+        return ok(db)
+
+    @app.post("/api/tasks/{task_id}/items")
+    def item_add(task_id: int, body: dict = Body(...), db: Session = Db):
+        S.add_item(db, ME, task_id, **body)
+        return full(db, S.get_task(db, task_id))
+
+    @app.post("/api/tasks/{task_id}/comments")
+    def comment_add(task_id: int, body: dict = Body(...), db: Session = Db):
+        S.add_comment(db, ME, task_id, body.get("text", ""))
+        return full(db, S.get_task(db, task_id))
+
+    @app.patch("/api/items/{item_id}")
+    def item_patch(item_id: int, body: dict = Body(...), db: Session = Db):
+        it = S.update_item(db, ME, item_id, **body)
+        return full(db, S.get_task(db, it.task_id))
+
+    @app.post("/api/items/{item_id}/check")
+    def item_check(item_id: int, body: dict = Body(default={}), db: Session = Db):
+        it = S.check_item(db, ME, item_id, bool(body.get("done", True)))
+        return full(db, S.get_task(db, it.task_id))
+
+    @app.delete("/api/items/{item_id}")
+    def item_delete(item_id: int, db: Session = Db):
+        task_id = S._get(db, S.ChecklistItem, item_id, "Пункт").task_id
+        S.delete_item(db, ME, item_id)
+        return full(db, S.get_task(db, task_id))
+
+    @app.delete("/api/comments/{comment_id}")
+    def comment_delete(comment_id: int, db: Session = Db):
+        S.delete_comment(db, ME, comment_id)
+        return ok(db)
+
+    # ---------- связи ----------
+
+    @app.post("/api/links")
+    def link_add(body: dict = Body(...), db: Session = Db):
+        l = S.link_tasks(db, ME, int(body["blocker_id"]), int(body["blocked_id"]), bool(body.get("hard", True)))
+        return ok(db, {"id": l.id})
+
+    @app.delete("/api/links/{link_id}")
+    def link_delete(link_id: int, db: Session = Db):
+        S.unlink(db, ME, link_id)
+        return ok(db)
+
+    # ---------- типы ----------
+
+    @app.get("/api/types")
+    def types(db: Session = Db):
+        return [S.type_dict(db, t) for t in db.scalars(select(TaskType).order_by(TaskType.name))]
+
+    @app.post("/api/types")
+    def type_create(body: dict = Body(...), db: Session = Db):
+        t = S.create_type(db, ME, **body)
+        db.commit()
+        return S.type_dict(db, t)
+
+    @app.get("/api/types/{type_id}")
+    def type_get(type_id: int, db: Session = Db):
+        return S.type_dict(db, S._get(db, TaskType, type_id, "Тип задачи"))
+
+    @app.patch("/api/types/{type_id}")
+    def type_patch(type_id: int, body: dict = Body(...), db: Session = Db):
+        t = S.update_type(db, ME, type_id, **body)
+        db.commit()
+        return S.type_dict(db, t)
+
+    @app.get("/api/types/{type_id}/hints")
+    def type_hints(type_id: int, db: Session = Db):
+        return S.hint_versions(db, type_id)
+
+    @app.delete("/api/types/{type_id}")
+    def type_delete(type_id: int, db: Session = Db):
+        S.delete_type(db, ME, type_id)
+        return ok(db)
+
+    # ---------- шаблоны ----------
+
+    @app.get("/api/templates")
+    def templates(db: Session = Db):
+        return sorted((S.template_dict(db, t) for t in db.scalars(select(ChainTemplate))), key=lambda x: (-x["runs"], x["name"]))
+
+    @app.post("/api/templates")
+    def template_create(body: dict = Body(...), db: Session = Db):
+        t = S.create_template(db, ME, **body)
+        db.commit()
+        return S.template_dict(db, t)
+
+    @app.get("/api/templates/{template_id}")
+    def template_get(template_id: int, db: Session = Db):
+        return S.template_dict(db, S._get(db, ChainTemplate, template_id, "Шаблон"))
+
+    @app.put("/api/templates/{template_id}")
+    def template_put(template_id: int, body: dict = Body(...), db: Session = Db):
+        t = S.update_template(db, ME, template_id, **body)
+        db.commit()
+        db.refresh(t)
+        return S.template_dict(db, t)
+
+    @app.delete("/api/templates/{template_id}")
+    def template_delete(template_id: int, db: Session = Db):
+        S.delete_template(db, ME, template_id)
+        return ok(db)
+
+    @app.get("/api/templates/{template_id}/preview")
+    def template_preview(template_id: int, start: date, n: str | None = None, db: Session = Db):
+        return S.preview_template(db, template_id, start, n)
+
+    @app.post("/api/templates/{template_id}/run")
+    def template_run(template_id: int, body: dict = Body(...), db: Session = Db):
+        ch = S.run_template(db, ME, template_id, body.get("start"), body.get("name", ""), body.get("n"))
+        db.commit()
+        db.refresh(ch)
+        return S.chain_dict(db, ch)
+
+    # ---------- цепочки ----------
+
+    @app.get("/api/chains")
+    def chains(archived: bool = False, db: Session = Db):
+        return [S.chain_dict(db, c, with_steps=False) for c in S.list_chains(db, archived)]
+
+    @app.post("/api/chains")
+    def chain_create(body: dict = Body(...), db: Session = Db):
+        ch = S.create_chain(db, ME, body.get("name", ""), [int(i) for i in body.get("task_ids", [])],
+                            bool(body.get("hard", True)))
+        db.commit()
+        db.refresh(ch)
+        return S.chain_dict(db, ch)
+
+    @app.get("/api/chains/{chain_id}")
+    def chain_get(chain_id: int, db: Session = Db):
+        return S.chain_dict(db, S._get(db, Chain, chain_id, "Цепочка"))
+
+    @app.post("/api/chains/{chain_id}/add")
+    def chain_add(chain_id: int, body: dict = Body(...), db: Session = Db):
+        ch = S.add_to_chain(db, ME, chain_id, int(body["task_id"]), bool(body.get("hard", True)))
+        db.commit()
+        db.refresh(ch)
+        return S.chain_dict(db, ch)
+
+    @app.post("/api/chains/{chain_id}/archive")
+    def chain_archive(chain_id: int, body: dict = Body(default={}), db: Session = Db):
+        ch = S.archive_chain(db, ME, chain_id, bool(body.get("archived", True)))
+        db.commit()
+        return S.chain_dict(db, ch)
+
+    # ---------- журнал ----------
+
+    @app.get("/api/journal")
+    def journal(actor: str | None = None, source: str | None = None, task_id: int | None = None,
+                days: int | None = None, db: Session = Db):
+        return S.journal(db, actor, source, task_id, days)
+
+    @app.post("/api/journal/{group_id}/undo")
+    def journal_undo(group_id: str, body: dict = Body(default={}), db: Session = Db):
+        g = undo_group(db, group_id, "me", "web", bool(body.get("force")), tool="journal.undo")
+        return ok(db, {"group_id": g})
+
+    # ---------- настройки ----------
+
+    @app.get("/api/settings")
+    def settings(db: Session = Db):
+        return S.get_settings(db)
+
+    @app.patch("/api/settings")
+    def settings_patch(body: dict = Body(...), db: Session = Db):
+        st = S.update_settings(db, ME, body)
+        db.commit()
+        if {"tz", "carry_at"} & set(body):
+            schedule()
+        return st
+
+    # ---------- режим разработки: часы и перенос для e2e ----------
+
+    if cfg.dev:
+        @app.post("/api/dev/today")
+        def dev_today(body: dict = Body(...), db: Session = Db):
+            d = body.get("day")
+            clock.set_today(S.tzinfo(db), date.fromisoformat(d) if d else None)
+            n = S.run_carry(db)
+            db.commit()
+            return {"today": S.today(db).isoformat(), "carried": n}
+
+        @app.post("/api/dev/reset")
+        def dev_reset(body: dict = Body(default={}), db: Session = Db):
+            from .seed import seed_demo, wipe
+
+            clock.set_today(S.tzinfo(db), None)
+            wipe(db)
+            if body.get("demo"):
+                seed_demo(db)
+            db.commit()
+            return {"ok": True}
+
+    # ---------- фронтенд ----------
+
+    static: Path = cfg.static_dir
+    if (static / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            return JSONResponse({"error": "Нет такого адреса"}, status_code=404)
+        f = static / path
+        if path and f.is_file() and static in f.resolve().parents:
+            return FileResponse(f)
+        index = static / "index.html"
+        if index.is_file():
+            return FileResponse(index)
+        return JSONResponse({"error": "Фронтенд не собран"}, status_code=404)
+
+    return app

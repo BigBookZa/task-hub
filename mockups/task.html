@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Задача — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .card{max-width:760px;padding:6px 28px 40px}
+  .card h1{font-size:26px;font-weight:700;letter-spacing:-.015em;line-height:1.25}
+  .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .blk{margin-top:26px}
+  .blk-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .blk-h b{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+  .blk-h .r{margin-left:auto;display:flex;gap:4px}
+
+  /* цепочка */
+  .chain{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .chain a{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:var(--r);background:var(--sunk);color:var(--muted);text-decoration:none;font-size:12.5px;border:1px solid transparent;min-width:0}
+  .chain a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chain a small{font-size:12px}
+  .chain a.d{color:var(--teal-text);background:var(--teal-soft)}
+  .chain a.c{background:var(--surface);border-color:var(--teal);color:var(--ink);font-weight:600;box-shadow:0 0 0 3px var(--teal-soft)}
+  .chain a.c small{font-weight:500;color:var(--teal-text)}
+  .chain a.b{border-style:dashed;border-color:var(--line-2);background:none}
+  .deps{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:12.5px;color:var(--muted)}
+  .deps a{color:var(--ink-2);text-decoration:none}
+  .deps a:hover{color:var(--ink)}
+
+  /* подсказка */
+  .hint-c{border-radius:var(--r-l);background:var(--acc-soft);padding:14px 16px 12px}
+  .hint-c ol{padding-left:20px;display:flex;flex-direction:column;gap:5px;color:var(--ink)}
+  .hint-c ol li::marker{color:var(--acc-text);font-variant-numeric:tabular-nums;font-weight:600}
+  .hint-c .warn{margin-top:10px;font-size:13px;color:var(--ink-2)}
+  .hint-c .warn b{color:var(--red-text);font-weight:600}
+  .hint-c .ft{display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(48,73,184,.14);font-size:12.5px;color:var(--muted)}
+  [data-theme="dark"] .hint-c .ft{border-top-color:rgba(157,176,255,.16)}
+  .hint-c .ft a{text-decoration:none;font-weight:500}
+  .hint-c .ft .sp{flex:1}
+
+  /* чек-лист */
+  .prog{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .prog .bar{flex:1;height:6px;border-radius:3px;background:var(--sunk);overflow:hidden}
+  .prog .bar i{display:block;height:100%;background:var(--teal)}
+  .prog span{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .cl{list-style:none;padding:0}
+  .cl li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .cl li:last-child{border:0}
+  .cl li.d span{color:var(--muted);text-decoration:line-through}
+  .cl li.d .cb.on{background:var(--teal);border-color:var(--teal)}
+  .cl li em{margin-left:auto;font-style:normal;color:var(--muted);font-size:12.5px;white-space:nowrap}
+  .cl li .cnt{font-size:12.5px;color:var(--teal-text);background:var(--teal-soft);border-radius:6px;padding:0 6px;white-space:nowrap}
+  .cl li .hb{padding:2px 8px;color:var(--acc-text);opacity:.9}
+  .cl li .hb+em,.cl li .chip+em{margin-left:0}
+  .cl li span:first-of-type{flex:1;min-width:0}
+  .cb.part{border-color:var(--teal);background:linear-gradient(var(--teal),var(--teal)) left/40% 100% no-repeat}
+  .cl li.open{border-bottom:0}
+  .cl li.subs{display:block;padding:0 0 12px 26px}
+  .cl li.subs ul{list-style:none;padding:0;border-left:2px solid var(--line);padding-left:12px}
+  .cl li.subs ul li{padding:5px 0;border:0;font-size:13px}
+  .done-n{margin-top:8px;padding:8px 10px;border-radius:var(--r);background:var(--sunk);font-size:13px;display:flex;gap:8px}
+  .done-n b{font-weight:600;white-space:nowrap}
+  .herm-n{margin-top:6px;display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--ink-2)}
+  .herm-n .undo{font-size:12.5px}
+  .cl li.hm span:first-of-type{color:var(--ink-2)}
+  .offer{display:flex;align-items:center;gap:8px;margin-top:10px;padding:9px 12px;border-radius:var(--r);background:var(--acc-soft);font-size:13px}
+  .offer span{flex:1}
+  .add{color:var(--muted);font-size:13.5px;padding:9px 0;display:flex;gap:10px;align-items:center}
+
+  /* вкладки */
+  .tabs2{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:4px}
+  .tabs2 button{font:500 13.5px Onest,sans-serif;color:var(--muted);background:none;border:0;padding:8px 10px;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+  .tabs2 .on{color:var(--ink);border-color:var(--ink)}
+  .tabs2 span{margin-left:3px}
+  .cm{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .cm .ava{width:26px;height:26px;border-radius:8px;background:var(--sunk);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:600;flex:0 0 auto}
+  .cm small{color:var(--muted);font-size:12px}
+  .muted-note{font-size:13px;color:var(--muted);padding:10px 0}
+
+  .tool-run{border:1px solid var(--line);border-radius:10px;background:var(--raise);font-size:12.5px}
+  .tool-run summary{list-style:none;display:flex;gap:8px;align-items:center;padding:7px 10px;color:var(--muted);cursor:pointer}
+  .tool-run summary::-webkit-details-marker{display:none}
+</style>
+</head>
+<body data-page="task" data-nav="day">
+<div class="app wide-aside">
+  <nav class="nav" id="nav"></nav>
+
+  <main class="main">
+    <div class="top" style="min-height:52px;padding-bottom:0"><div class="crumbs"><a href="day.html">Мой день</a>›<a href="chains.html" data-show="data">Партия П-07</a><span data-show="data">›</span><span data-show="data">шаг 2 из 5</span><span data-show="empty">Беклог</span></div><span class="sp"></span><button class="btn sm ghost">Открыть в Telegram</button></div>
+
+    <div class="scroll">
+      <!-- С ДАННЫМИ -->
+      <div class="card" data-show="data">
+        <h1>Подготовить 20 аккаунтов</h1>
+        <div class="meta"><span class="chip teal"><i class="ic prog" style="width:10px;height:10px"></i>В работе</span><span class="chip">сегодня · утро</span><span class="chip">≈ 1 ч 10 мин</span><a class="chip" href="types.html">Тип: Подготовка аккаунтов</a></div>
+        <div class="acts"><button class="btn teal">Готово</button><button class="btn">Перенести</button><button class="btn">Разбить на шаги</button><button class="btn ghost" title="В беклог, в архив, удалить">Ещё…</button></div>
+
+        <section class="blk">
+          <div class="blk-h"><b>ЦЕПОЧКА · ПАРТИЯ П-07</b><span class="r"><a class="btn sm ghost" href="chains.html">Открыть цепочку</a></span></div>
+          <div class="chain">
+            <a class="d" href="task.html"><span>Прокси</span><small>готово</small></a>
+            <a class="c" href="task.html"><span>Аккаунты</span><small>эта задача</small></a>
+            <a class="b" href="task.html"><span>Регистрация</span><small>ждёт</small></a>
+            <a href="task.html"><span>Прогрев</span><small>22–26.12</small></a>
+            <a href="task.html"><span>Постинг</span><small>27.12</small></a>
+          </div>
+          <div class="deps"><span>Зависит от: <a href="task.html">Проверить пачку прокси ✓</a></span><span>Блокирует: <a href="task.html">Зарегистрировать 20 аккаунтов</a></span></div>
+        </section>
+
+        <section class="blk">
+          <div class="blk-h"><b>ПОДСКАЗКА</b><span class="r"><button class="btn sm ghost">Изменить</button><button class="btn sm ghost">Свернуть</button></span></div>
+          <div class="hint-c">
+            <ol>
+              <li>Почта — на отдельном прокси аккаунта, не с домашнего IP.</li>
+              <li>Профиль в антидетекте: имя = логин из реестра, город = гео прокси.</li>
+              <li>Отпечаток проверить на сайте проверки, WebRTC должен быть скрыт.</li>
+              <li>Внести аккаунт в реестр со статусом «готов» и привязать прокси.</li>
+            </ol>
+            <div class="warn"><b>Не делать:</b> больше 5 профилей подряд с одного прокси.</div>
+            <div class="ft"><span>из типа «Подготовка аккаунтов» · версия 4</span><span class="sp"></span><a href="kb.html">Подробнее в Справочнике →</a></div>
+          </div>
+        </section>
+
+        <section class="blk">
+          <div class="blk-h"><b>ЧЕК-ЛИСТ</b></div>
+          <div class="prog"><div class="bar"><i style="width:25%"></i></div><span class="num">1 из 4 · 1 у Гермеса · осталось ≈ 1 ч 10 мин</span></div>
+          <ul class="cl">
+            <li class="d"><i class="cb on"></i><span>12 аккаунтов подготовлены</span><em>вчера</em></li>
+            <li class="open"><i class="cb part"></i><span>Завести 8 почт</span><span class="cnt num">2 из 8</span><button class="btn sm ghost hb">Гермесу</button><em>20 мин</em></li>
+            <li class="subs">
+              <ul>
+                <li class="d"><i class="cb on"></i><span>a.0713@mail.example</span></li>
+                <li class="d"><i class="cb on"></i><span>a.0714@mail.example</span></li>
+                <li><i class="cb"></i><span class="muted">ещё 6 подпунктов</span></li>
+              </ul>
+              <div class="done-n"><b>Что сделано</b><span>a.0713, a.0714 — готовы. a.0715 не прошла SMS, отложил.</span></div>
+              <div class="herm-n"><i class="av sm">Г</i><span>Отметил 2 из 8, занёс a.0713 и a.0714 в реестр «Аккаунты», a.0715 — статус «пересоздать».</span><a class="undo" href="#">Откатить</a></div>
+            </li>
+            <li><i class="cb"></i><span>Профили в антидетекте</span><button class="btn sm ghost hb">Гермесу</button><em>30 мин</em></li>
+            <li class="hm"><i class="cb"></i><span>Внести готовые в реестр и привязать прокси</span><span class="chip acc"><i class="av sm" style="width:14px;height:14px;font-size:9px;border-radius:4px">Г</i>у Гермеса · 3 из 8</span><em>20 мин</em></li>
+          </ul>
+          <div class="offer"><i class="av sm">Г</i><span>Могу взять «Профили в антидетекте»: создам 6 профилей по шаблону, вам останется проверить отпечатки.</span><button class="btn sm acc">Подтвердить</button><button class="btn sm">Не надо</button></div>
+          <div class="add">+ Пункт</div>
+        </section>
+
+        <section class="blk">
+          <div class="tabs2"><button class="on">Комментарии<span class="muted">2</span></button><button>История<span class="muted">3</span></button></div>
+          <div class="cm"><span class="ava">Я</span><div><small>вчера, 21:10</small><div>На двух аккаунтах из 12 почта не подтвердилась — пересоздать.</div></div></div>
+          <div class="cm"><span class="ava">Я</span><div><small>сегодня, 09:50</small><div>Беру почты сейчас.</div></div></div>
+          <input class="inp" style="width:100%;margin-top:10px" placeholder="Комментарий…">
+          <div class="muted-note">Во вкладке «История» — кто и что менял в задаче, с кнопкой «Откатить» у каждого изменения Гермеса.</div>
+        </section>
+      </div>
+
+      <!-- ПУСТО: новая задача -->
+      <div class="card" data-show="empty">
+        <h1>Новая задача</h1>
+        <div class="meta"><span class="chip">без даты</span><span class="chip">без оценки</span></div>
+        <div class="acts"><button class="btn pri">Запланировать</button><button class="btn">Разбить на шаги</button></div>
+        <section class="blk">
+          <div class="blk-h"><b>ЦЕПОЧКА</b></div>
+          <div class="muted-note" style="padding-top:0">Задача сама по себе: ни от чего не зависит и ничего не блокирует. <a href="#">Связать с задачей</a> · <a href="#">Сделать цепочку</a></div>
+        </section>
+        <section class="blk">
+          <div class="blk-h"><b>ПОДСКАЗКА</b></div>
+          <div class="muted-note" style="padding-top:0">Подсказки нет. <a href="types.html">Выберите тип задачи</a> — подставятся подсказка и чек-лист, или <a href="#">напишите подсказку</a> только для этой задачи.</div>
+        </section>
+        <section class="blk">
+          <div class="blk-h"><b>ЧЕК-ЛИСТ</b></div>
+          <div class="add">+ Пункт</div>
+        </section>
+        <section class="blk">
+          <div class="tabs2"><button class="on">Комментарии</button><button>История</button></div>
+          <input class="inp" style="width:100%;margin-top:10px" placeholder="Комментарий…">
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <aside class="aside" data-pending="1">
+    <div class="ah"><i class="av">Г</i><div><b>Гермес</b><span>по этой задаче</span></div></div>
+    <div class="st" data-show="data">
+      <div class="u"><small>09:41 · Telegram</small>прокси готовы</div>
+      <details class="tool-run"><summary><i class="ok"></i>Снял блокировку с этой задачи<a class="undo" href="#">Откатить</a></summary></details>
+      <div class="u"><small>09:50</small>на двух старых почта не подтвердилась, что делать?</div>
+      <div class="say"><small>09:51</small>Проще пересоздать: почтовый сервис не даёт подтвердить повторно через сутки. Пометить их в реестре?</div>
+      <div class="conf"><div class="h">Изменить статус 2 аккаунтов <span>нужно подтверждение</span></div>
+        <ol><li>acc-0707 → «пересоздать»</li><li>acc-0711 → «пересоздать»</li></ol>
+        <div class="a"><button class="btn acc">Подтвердить</button><button class="btn">Не надо</button></div></div>
+    </div>
+    <div class="st" data-show="empty" style="justify-content:center">
+      <div class="empty sm"><div class="ico"><span class="av sm">Г</span></div><h2>Спросите про задачу</h2><p>Гермес видит задачу, цепочку и подсказку.</p>
+        <div class="a"><span class="chip">Разбей на шаги</span><span class="chip">С чего начать?</span></div></div>
+    </div>
+    <div class="comp"><div class="ph2">Написать Гермесу…</div><div class="rw"><span class="chip">/ разбить</span><span class="chip">/ перенести</span><span class="send"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;stroke-width:2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div>
+  </aside>
+</div>
+</body>
+</html>

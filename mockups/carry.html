@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Разобрать переносы — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .lead{padding:0 24px 14px;color:var(--muted);max-width:70ch}
+  .cards{display:flex;flex-direction:column;gap:12px;padding:0 24px 24px}
+  .cr{border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise);padding:14px 16px}
+  .cr.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+  .cr .h{display:flex;align-items:center;gap:10px}
+  .cr .h b{font-size:15px;font-weight:600}
+  .cr .h .r{margin-left:auto;display:flex;gap:6px}
+  .cr .m{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .cr .why{margin-top:10px;font-size:13px;color:var(--ink-2);background:var(--sunk);border-radius:9px;padding:8px 10px}
+  .cr .why b{font-weight:600;color:var(--acc-text)}
+  .cr .a{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap;align-items:center}
+  .dates{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--sunk);border:1px solid var(--line)}
+  .dates button{font:500 12.5px Onest,sans-serif;border:0;border-radius:7px;padding:4px 10px;background:none;color:var(--ink-2);cursor:pointer}
+  .dates .on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+  .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+</style>
+</head>
+<body data-page="carry">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Разобрать переносы</h1><span class="sub" data-show="data">3 задачи</span><span class="sp"></span><button class="btn" data-show="data">Все на сегодня</button><button class="btn" data-show="data">Все в беклог</button></div>
+    <p class="lead">Сюда в 00:00 попадают задачи, которые были в плане дня и не закрылись. Решите по каждой: перенести на дату, вернуть в беклог, разбить, убрать в архив или удалить.</p>
+
+    <div class="scroll" data-show="data"><div class="cards">
+      <div class="cr on">
+        <div class="h"><i class="ic"></i><b>Обновить антидетект до 3.4</b><div class="r"><span class="chip amb">переносится 2-й раз</span></div></div>
+        <div class="m"><span class="chip">был в плане: вс, 20.12 · вечер</span><span class="chip">без партии</span><span class="chip">справка: «Антидетект: обновление»</span></div>
+        <div class="why"><b>Гермес:</b> вчера вы писали, что ждёте, пока выйдет исправление 3.4.1. Оно вышло сегодня утром — можно ставить. Предлагаю на сегодня, вечер.</div>
+        <div class="a"><span class="muted" style="font-size:12.5px">Перенести на</span><div class="dates"><button class="on">Сегодня</button><button>Завтра</button><button>Пт, 25.12</button><button>Дата…</button></div><span class="sep"></span><button class="btn sm">В беклог</button><button class="btn sm">Разбить</button><button class="btn sm">В архив</button><button class="btn sm ghost danger">Удалить</button></div>
+      </div>
+      <div class="cr">
+        <div class="h"><i class="ic"></i><b>Написать инструкцию «Прогрев: дни 1–5»</b></div>
+        <div class="m"><span class="chip">был в плане: вс, 20.12 · день</span><span class="chip">Справочник</span></div>
+        <div class="why"><b>Гермес:</b> черновик на 60% готов, осталось расписать дни 4 и 5. Могу дописать сам по вашим заметкам из П-05 — вам останется проверить.</div>
+        <div class="a"><span class="muted" style="font-size:12.5px">Перенести на</span><div class="dates"><button>Сегодня</button><button class="on">Завтра</button><button>Пт, 25.12</button><button>Дата…</button></div><span class="sep"></span><button class="btn sm">В беклог</button><button class="btn sm">Разбить</button><button class="btn sm">В архив</button><button class="btn sm ghost danger">Удалить</button></div>
+      </div>
+      <div class="cr">
+        <div class="h"><i class="ic"></i><b>Сверить расходы на прокси за ноябрь</b></div>
+        <div class="m"><span class="chip">был в плане: сб, 19.12 · утро</span><span class="chip amb">переносится 3-й раз</span></div>
+        <div class="why"><b>Гермес:</b> третий перенос подряд. Если задача не срочная — верните в беклог, чтобы не висела в каждом дне.</div>
+        <div class="a"><span class="muted" style="font-size:12.5px">Перенести на</span><div class="dates"><button>Сегодня</button><button>Завтра</button><button>Пт, 25.12</button><button>Дата…</button></div><span class="sep"></span><button class="btn sm pri">В беклог</button><button class="btn sm">Разбить</button><button class="btn sm">В архив</button><button class="btn sm ghost danger">Удалить</button></div>
+      </div>
+    </div></div>
+
+    <div class="scroll" data-show="empty" style="display:flex"><div class="empty">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h13M12 6l6 6-6 6M21 5v14"/></svg></div>
+      <h2>Переносов нет</h2><p>Всё, что было в плане, закрыто вовремя. Незакрытые задачи появятся здесь в 00:00.</p>
+      <div class="a"><a class="btn" href="day.html">К плану дня</a></div></div></div>
+  </main>
+
+  <aside class="aside">
+    <div class="ah"><i class="av">Г</i><div><b>Гермес</b><span>помогает разобрать</span></div></div>
+    <div class="st" data-show="data">
+      <div class="say"><small>08:00 · отправил и в Telegram</small>Доброе утро. Со вчера остались 3 задачи. Мой вариант:</div>
+      <div class="conf"><div class="h">Разобрать переносы <span>нужно подтверждение</span></div>
+        <ol><li>Антидетект 3.4 → сегодня, вечер</li><li>Инструкция «Прогрев» → завтра, допишу черновик</li><li>Расходы на прокси → в беклог</li></ol>
+        <div class="a"><button class="btn acc">Подтвердить все</button><button class="btn">По одной</button></div></div>
+      <div class="acts2"><div><i class="ok"></i>Вчера: 5 из 7 задач закрыто</div><div><i class="ok"></i>2 перенесены, 1 висит с 19.12</div></div>
+    </div>
+    <div class="st" data-show="empty" style="justify-content:center"><div class="empty sm"><div class="ico"><span class="av sm">Г</span></div><h2>Разбирать нечего</h2><p>Если что-то не закроется, утром Гермес предложит, куда это деть.</p></div></div>
+    <div class="comp"><div class="ph2">Написать Гермесу…</div><div class="rw"><span class="chip">/ перенести</span><span class="send"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;stroke-width:2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div>
+  </aside>
+</div>
+</body>
+</html>

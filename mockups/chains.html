@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Цепочки — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .split{display:grid;grid-template-columns:340px minmax(0,1fr);flex:1;min-height:0;border-top:1px solid var(--line)}
+  .blist{border-right:1px solid var(--line);overflow:auto;padding:10px}
+  .bc{display:block;padding:12px;border-radius:var(--r-l);color:var(--ink);text-decoration:none;margin-bottom:6px;border:1px solid transparent}
+  .bc:hover{background:var(--sunk)}
+  .bc.on{background:var(--acc-soft);border-color:transparent}
+  .bc .h{display:flex;align-items:center;gap:8px}
+  .bc .h b{font-weight:700}
+  .bc .h .r{margin-left:auto}
+  .bc p{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+  .lg{font-size:12px;font-weight:600;color:var(--muted);padding:10px 12px 6px}
+  .st3{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}.st3 i{height:6px;border-radius:2px;background:var(--line-2)}.st3 i.f{background:var(--teal)}.st3 i.c{background:var(--amb)}
+  .st2{display:grid;grid-template-columns:repeat(2,1fr);gap:3px}.st2 i{height:6px;border-radius:2px;background:var(--line-2)}.st2 i.f{background:var(--teal)}.st2 i.c{background:var(--amb)}
+  .st5{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+  .st5 i{height:6px;border-radius:2px;background:var(--line-2)}.st5 i.f{background:var(--teal)}.st5 i.c{background:var(--amb)}.st5 i.b{background:var(--red)}
+  .det{overflow:auto;padding:18px 24px 24px}
+  .det h2{font-size:22px;font-weight:700;letter-spacing:-.01em}
+  .det .meta{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 16px}
+  .pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .stp{border:1px solid var(--line);border-radius:var(--r-l);padding:12px;background:var(--raise);position:relative;color:var(--ink);text-decoration:none}
+  .stp small{display:block;font-size:11.5px;color:var(--muted)}
+  .stp b{display:block;font-weight:600;margin:2px 0 8px;font-size:13.5px}
+  .stp.d{background:var(--teal-soft);border-color:transparent}
+  .stp.c{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft)}
+  .stp.b{border-style:dashed}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+  .sx{border:1px solid var(--line);border-radius:var(--r-l);padding:12px 14px;background:var(--raise)}
+  .sx small{color:var(--muted);font-size:12px}
+  .sx b{display:block;font-size:22px;font-weight:700;margin-top:2px}
+  .sx b span{font-size:13px;font-weight:500;color:var(--muted)}
+</style>
+</head>
+<body data-page="chains">
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Цепочки</h1><span class="sub" data-show="data">связанные задачи, показанные шагами</span><span class="sp"></span><span class="seg" data-show="data"><button class="on">Все</button><button>Партия</button><button>Без шаблона</button><button>Архив</button></span><button class="btn">+ Цепочка</button><a class="btn pri" href="templates.html">Запустить шаблон</a></div>
+
+    <div class="split" data-show="data">
+      <div class="blist">
+        <div class="lg">ПО ШАБЛОНУ «ПАРТИЯ»</div>
+        <a class="bc on" href="#"><div class="h"><b>П-07</b><span class="chip teal">аккаунты</span><span class="r muted num" style="font-size:12px">2/5</span></div><p>Запущена 20.12 · 20 аккаунтов</p><div class="st5"><i class="f"></i><i class="c"></i><i></i><i></i><i></i></div></a>
+        <a class="bc" href="#"><div class="h"><b>П-06</b><span class="chip amb">прогрев</span><span class="r muted num" style="font-size:12px">4/5</span></div><p>Запущена 14.12 · 18 аккаунтов</p><div class="st5"><i class="f"></i><i class="f"></i><i class="f"></i><i class="c"></i><i></i></div></a>
+        <a class="bc" href="#"><div class="h"><b>П-05</b><span class="chip grn">постинг</span><span class="r muted num" style="font-size:12px">5/5</span></div><p>Запущена 07.12 · 16 из 20 выжили</p><div class="st5"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="c"></i></div></a>
+        <div class="lg">БЕЗ ШАБЛОНА</div>
+        <a class="bc" href="#"><div class="h"><b>Контент-план на март</b><span class="r muted num" style="font-size:12px">0/3</span></div><p>собрал Гермес из задачи · веха «Первый пост»</p><div class="st3"><i class="c"></i><i></i><i></i></div></a>
+        <a class="bc" href="#"><div class="h"><b>Переезд Гермеса на новый VPS</b><span class="r muted num" style="font-size:12px">1/2</span></div><p>две задачи, связаны вручную</p><div class="st2"><i class="f"></i><i class="c"></i></div></a>
+      </div>
+      <div class="det">
+        <h2>Партия П-07</h2>
+        <div class="meta"><a class="chip acc" href="goals.html">Веха «100 аккаунтов» · Машина за 5 млн</a><span class="chip">шаблон «Партия»</span><span class="chip">запущена 20.12</span><span class="chip">прокси: MobileProxy</span><span class="chip">антидетект 3.3</span></div>
+        <div class="pipe">
+          <a class="stp d" href="task.html"><small>шаг 1 · 21.12</small><b>Проверить прокси</b><span class="chip teal">готово</span></a>
+          <a class="stp c" href="task.html"><small>шаг 2 · 21.12</small><b>Подготовить 20 аккаунтов</b><span class="chip teal">12 / 20</span></a>
+          <a class="stp b" href="task.html"><small>шаг 3 · 21.12</small><b>Зарегистрировать</b><span class="chip red">ждёт шаг 2</span></a>
+          <a class="stp" href="task.html"><small>шаг 4 · 22–26.12</small><b>Прогрев 5 дней</b><span class="chip">по плану</span></a>
+          <a class="stp" href="task.html"><small>шаг 5 · 27.12</small><b>Запустить постинг</b><span class="chip">по плану</span></a>
+        </div>
+        <div class="stats">
+          <div class="sx"><small>Аккаунты</small><b class="num">12 <span>из 20</span></b></div>
+          <div class="sx"><small>Прокси</small><b class="num">20 <span>из 50 в пачке</span></b></div>
+          <div class="sx"><small>Расходы партии</small><b class="num">1 840 <span>₽</span></b></div>
+          <div class="sx"><small>Переносов</small><b class="num">0</b></div>
+        </div>
+        <section class="panel"><div class="ph"><b>Записи реестра «Аккаунты» в цепочке</b><span class="muted">12</span><a class="btn sm ghost" href="accounts.html" style="margin-left:auto">Весь реестр</a></div>
+          <table class="tbl"><tr><th>Логин</th><th>Почта</th><th>Прокси</th><th>Статус</th></tr>
+            <tr><td>acc-0701</td><td class="mono">a.0701@mail.example</td><td class="mono">mp-ru-114</td><td><span class="chip teal">готов</span></td></tr>
+            <tr><td>acc-0702</td><td class="mono">a.0702@mail.example</td><td class="mono">mp-ru-115</td><td><span class="chip teal">готов</span></td></tr>
+            <tr><td>acc-0707</td><td class="mono">a.0707@mail.example</td><td class="mono">mp-ru-120</td><td><span class="chip red">пересоздать</span></td></tr>
+          </table></section>
+      </div>
+    </div>
+
+    <div class="scroll" data-show="empty" style="display:flex"><div class="empty">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h6"/></svg></div>
+      <h2>Цепочек пока нет</h2><p>Цепочка — задачи, связанные «блокирует»: следующая не начнётся, пока не готова предыдущая. Её можно запустить из шаблона, собрать из двух задач или попросить Гермеса разбить большую задачу на шаги.</p>
+      <div class="a"><button class="btn pri">+ Цепочка</button><a class="btn" href="templates.html">Запустить шаблон</a></div></div></div>
+  </main>
+</div>
+</body>
+</html>

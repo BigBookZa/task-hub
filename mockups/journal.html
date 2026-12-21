@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Журнал Гермеса — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .lw{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line);padding:0 24px 20px}
+  .day{position:sticky;top:0;background:var(--surface);display:flex;align-items:center;gap:8px;padding:14px 0 6px;font-size:12px;font-weight:600;color:var(--muted);z-index:1}
+  .day .ln{flex:1;height:1px;background:var(--line)}
+  .ev{display:grid;grid-template-columns:50px 96px minmax(0,1fr) 190px 96px;gap:14px;align-items:start;padding:11px 0;border-bottom:1px solid var(--line)}
+  .ev time{color:var(--muted);font-size:12.5px;padding-top:1px}
+  .ev .w1 b{font-weight:500}
+  .ev .w1 small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .ev .tool{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:2px}
+  .ev .tool code{font:500 12px Onest,sans-serif;color:var(--ink-2);background:var(--sunk);border-radius:5px;padding:1px 5px}
+  .ev .r{text-align:right}
+  .ev .r a{color:var(--acc-text);text-decoration:none;font-weight:500;font-size:13px}
+  .ev.undone .w1 b{color:var(--muted);text-decoration:line-through}
+  .ev.wait{background:var(--amb-soft);margin:0 -12px;padding-left:12px;padding-right:12px;border-radius:var(--r);border-bottom-color:transparent}
+  .stat{display:flex;gap:6px;padding:0 24px 12px;flex-wrap:wrap}
+</style>
+</head>
+<body data-page="journal">
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Журнал Гермеса</h1><span class="sub">всё, что Гермес сделал сам, и как это отменить</span><span class="sp"></span>
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Задача, аккаунт, слово<kbd>/</kbd></div></div>
+
+    <div data-show="data" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="stat"><span class="chip">сегодня <b class="num" style="color:var(--ink);font-weight:600">&nbsp;14</b>&nbsp;действий</span><span class="chip amb">1 ждёт подтверждения</span><span class="chip">2 откачено</span></div>
+      <div class="toolbar"><span class="filter">Откуда: <b>все</b></span><span class="filter">Что: <b>все действия</b></span><span class="filter">Объект: <b>любой</b></span><span class="filter">Период: <b>7 дней</b></span></div>
+      <div class="lw">
+        <div class="day">Сегодня, 21 декабря<span class="ln"></span></div>
+        <div class="ev wait"><time class="num">10:20</time><span><span class="chip">веб · чат</span></span><span class="w1"><b>Предложил разбить «Подготовить 20 аккаунтов» на 4 подзадачи по 5</b><small>ждёт вашего «Подтвердить» в карточке задачи</small></span><span class="tool"><code>tasks.split</code></span><span class="r"><a href="task.html">Открыть</a></span></div>
+        <div class="ev"><time class="num">10:12</time><span><span class="chip">расписание</span></span><span class="w1"><b>Перевёл acc-0707 в статус «пересоздать»</b><small>прокси mp-ru-120 не ответил при двух проверках подряд</small></span><span class="tool"><code>accounts.update</code></span><span class="r"><a href="#">Откатить</a></span></div>
+        <div class="ev"><time class="num">09:42</time><span><span class="chip acc">Telegram</span></span><span class="w1"><b>Отметил «Проверить пачку прокси» готовой</b><small>по сообщению «прокси готовы»</small></span><span class="tool"><code>tasks.complete</code></span><span class="r"><a href="#">Откатить</a></span></div>
+        <div class="ev"><time class="num">09:42</time><span><span class="chip acc">Telegram</span></span><span class="w1"><b>Снял блокировку с «Подготовить 20 аккаунтов»</b><small>шаг 1 партии П-07 выполнен</small></span><span class="tool"><code>tasks.unblock</code></span><span class="r"><a href="#">Откатить</a></span></div>
+        <div class="ev"><time class="num">09:40</time><span><span class="chip">расписание</span></span><span class="w1"><b>Проверил 50 прокси: 44 живые, 4 медленные, 2 не отвечают</b><small>результат записан в реестр прокси</small></span><span class="tool"><code>proxies.check</code></span><span class="r"><a href="proxies.html">Реестр</a></span></div>
+        <div class="ev"><time class="num">08:30</time><span><span class="chip">расписание</span></span><span class="w1"><b>Отправил утренний дайджест в Telegram</b><small>7 задач на день, 1 перенос, платёж VPS через 2 дня</small></span><span class="tool"><code>digest.morning</code></span><span class="r"><a href="telegram.html">Показать</a></span></div>
+        <div class="ev undone"><time class="num">00:00</time><span><span class="chip">расписание</span></span><span class="w1"><b>Перенёс «Обновить антидетект до 3.4» на сегодня</b><small>вы откатили в 08:41 — задача ушла в «Переносы»</small></span><span class="tool"><code>tasks.carry</code></span><span class="r muted" style="font-size:12.5px">откачено</span></div>
+        <div class="day">Вчера, 20 декабря<span class="ln"></span></div>
+        <div class="ev"><time class="num">21:00</time><span><span class="chip">расписание</span></span><span class="w1"><b>Отправил вечерний дайджест: 5 из 6 задач выполнено</b><small>одна не закрыта — уйдёт в «Переносы» в 00:00</small></span><span class="tool"><code>digest.evening</code></span><span class="r"><a href="telegram.html">Показать</a></span></div>
+        <div class="ev"><time class="num">14:05</time><span><span class="chip acc">Telegram</span></span><span class="w1"><b>Запустил шаблон «Партия» как П-07 на 21.12</b><small>создал 5 задач со связями «блокирует»</small></span><span class="tool"><code>templates.run</code></span><span class="r"><a href="#">Откатить</a></span></div>
+        <div class="ev"><time class="num">13:58</time><span><span class="chip acc">Telegram</span></span><span class="w1"><b>Загрузил 20 аккаунтов из CSV в реестр</b><small>acc-0701 … acc-0720, партия П-07</small></span><span class="tool"><code>accounts.import</code></span><span class="r"><a href="#">Откатить</a></span></div>
+      </div>
+    </div>
+
+    <div data-show="empty" class="scroll" style="display:flex"><div class="empty">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg></div>
+      <h2>Гермес ещё ничего не делал</h2><p>Здесь появится каждое действие Гермеса — из чата, из Telegram и по расписанию — с кнопкой «Откатить». Удаление и массовые изменения он сначала показывает на подтверждение.</p>
+      <div class="a"><a class="btn" href="settings.html">Что ему можно — в настройках</a></div></div></div>
+  </main>
+</div>
+</body>
+</html>

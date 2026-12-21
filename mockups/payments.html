@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Оплаты — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 24px 16px}
+  .tile{border:1px solid var(--line);border-radius:var(--r-l);padding:12px 14px;background:var(--raise)}
+  .tile small{color:var(--muted);font-size:12px}
+  .tile b{display:block;font-size:22px;font-weight:700;margin-top:2px}
+  .tile b span{font-size:13px;font-weight:500;color:var(--muted)}
+  .tile.due{background:var(--amb-soft);border-color:transparent}
+  .tile.due small{color:var(--amb-text)}
+  .svc{display:grid;grid-template-columns:34px minmax(0,1fr) 112px 150px 92px 96px;gap:12px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line)}
+  .svc.hd{padding-top:9px;padding-bottom:9px;font-size:12px;color:var(--muted)}
+  .svc.sel{background:var(--acc-soft)}
+  .lg{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--sunk);border:1px solid var(--line);color:var(--ink-2)}
+  .svc .n b{display:block;font-weight:600}
+  .svc .n small{color:var(--muted);font-size:12px}
+  .svc .r{text-align:right}
+  .due-t{color:var(--amb-text);font-weight:600}
+  .list-w{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line)}
+  .side{padding:0 18px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+  .fg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .hist{width:100%;font-size:13px;border-collapse:collapse}
+  .hist td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line)}
+  .hist td:last-child{padding-right:0}
+  .hist tr:last-child td{border-bottom:0}
+  .hist td.r{text-align:right}
+  .rowtg{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px}
+</style>
+</head>
+<body data-page="payments">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+
+  <main class="main">
+    <div class="top"><h1>Оплаты</h1><span class="sub" data-show="data">6 записей · «Следующий платёж» — поле «дата с напоминанием»</span><span class="sp"></span><a class="btn" href="fields.html">Поля</a><button class="btn pri">+ Запись</button></div>
+
+    <div data-show="data" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="tiles">
+        <div class="tile"><small>В месяц на всё</small><b class="num">14 680 <span>₽</span></b></div>
+        <div class="tile due"><small>Следующий платёж · через 2 дня</small><b class="num">1 290 <span>₽ · VPS, 23.12</span></b></div>
+        <div class="tile"><small>Оплатить за 7 дней</small><b class="num">2 расхода <span>· 4 780 ₽</span></b></div>
+      </div>
+      <div class="svc hd"><span></span><span>Сервис</span><span class="r">Сумма · период</span><span>Следующий платёж</span><span>Напомнить за</span><span></span></div>
+      <div class="list-w">
+        <div class="svc sel"><span class="lg">VP</span><span class="n"><b>VPS · Ubuntu 24.04</b><small>Task Hub, Гермес, антидетект</small></span><span class="r num">1 290 ₽<small class="muted" style="display:block;font-size:12px">месяц</small></span><span class="num due-t">23.12 · через 2 дня</span><span>3 дня</span><span class="r"><button class="btn sm teal">Оплачено</button></span></div>
+        <div class="svc"><span class="lg">MP</span><span class="n"><b>MobileProxy</b><small>30 мобильных прокси</small></span><span class="r num">3 490 ₽<small class="muted" style="display:block;font-size:12px">месяц</small></span><span class="num">27.12 · через 6 дней</span><span>3 дня</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+        <div class="svc"><span class="lg">PS</span><span class="n"><b>Proxy-Seller</b><small>20 резидентных DE</small></span><span class="r num">4 100 ₽<small class="muted" style="display:block;font-size:12px">месяц</small></span><span class="num">05.01</span><span>5 дней</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+        <div class="svc"><span class="lg">AD</span><span class="n"><b>Антидетект</b><small>тариф на 100 профилей</small></span><span class="r num">2 900 ₽<small class="muted" style="display:block;font-size:12px">месяц</small></span><span class="num">11.01</span><span>3 дня</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+        <div class="svc"><span class="lg">SM</span><span class="n"><b>SMS-активации</b><small>пополнение баланса</small></span><span class="r num">1 500 ₽<small class="muted" style="display:block;font-size:12px">по остатку</small></span><span class="num">когда ниже 300 ₽</span><span>сразу</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+        <div class="svc"><span class="lg">EL</span><span class="n"><b>Elysium · модели Гермеса</b><small>основная модель; DeepSeek и OpenAI — запасные</small></span><span class="r num">1 400 ₽<small class="muted" style="display:block;font-size:12px">месяц</small></span><span class="num">15.01</span><span>3 дня</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+      </div>
+      <div class="note-safe"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Карты, логины и ключи API здесь не хранятся. Кнопка «Оплачено» только сдвигает дату следующего платежа и пишет строку в историю.</div>
+    </div>
+
+    <div data-show="empty" class="scroll" style="display:flex"><div class="empty">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></div>
+      <h2>Сервисов пока нет</h2><p>Добавьте VPS, прокси, антидетект и подписки на модели. Гермес напомнит в Telegram за несколько дней до каждого платежа.</p>
+      <div class="a"><button class="btn pri">+ Сервис</button></div></div></div>
+  </main>
+
+  <aside class="aside">
+    <div class="ah"><div><b data-show="data">VPS · Ubuntu 24.04</b><b data-show="empty">Карточка сервиса</b><span data-show="data">следующий платёж 23.12</span></div></div>
+    <div class="side" data-show="data">
+      <section class="panel"><div class="pb" style="display:flex;flex-direction:column;gap:12px">
+        <div class="fg">
+          <div class="field"><label>Сумма</label><div class="inp num">1 290 ₽</div></div>
+          <div class="field"><label>Период</label><div class="inp select">месяц</div></div>
+          <div class="field"><label>Следующий платёж</label><div class="inp num">23.12.2026</div></div>
+          <div class="field"><label>Напомнить за</label><div class="inp select">3 дня</div></div>
+        </div>
+        <div class="rowtg"><span>Повтор: после «Оплачено» сдвинуть на период</span><i class="tog on"></i></div>
+        <div class="rowtg"><span>Поставить задачу в «Мой день» на день платежа</span><i class="tog on"></i></div>
+        <div style="display:flex;gap:8px"><button class="btn teal">Оплачено сегодня</button><button class="btn">Сохранить</button></div>
+      </div></section>
+      <section class="panel"><div class="ph"><b>История оплат</b></div><div class="pb" style="padding-top:4px;padding-bottom:4px">
+        <table class="hist">
+          <tr><td class="num">23.11</td><td>отметил Гермес из Telegram</td><td class="r num">1 290 ₽</td></tr>
+          <tr><td class="num">23.10</td><td>отмечено вручную</td><td class="r num">1 290 ₽</td></tr>
+          <tr><td class="num">23.09</td><td>отмечено вручную</td><td class="r num">990 ₽</td></tr>
+        </table></div></section>
+    </div>
+    <div data-show="empty" style="display:flex;flex:1"><div class="empty sm">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg></div>
+      <p>Здесь будут сумма, период, дата следующего платежа и история оплат выбранного сервиса.</p></div></div>
+  </aside>
+</div>
+</body>
+</html>

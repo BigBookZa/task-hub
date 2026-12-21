@@ -1,0 +1,34 @@
+import { defineConfig } from "@playwright/test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const PORT = 8792;
+const DB = join(mkdtempSync(join(tmpdir(), "taskhub-e2e-")), "e2e.sqlite3");
+
+export default defineConfig({
+  testDir: "./tests",
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  timeout: 60_000,
+  use: { baseURL: `http://127.0.0.1:${PORT}`, locale: "ru-RU", timezoneId: "Asia/Yekaterinburg", trace: "retain-on-failure" },
+  projects: [
+    { name: "e2e", testMatch: /scenario\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: "no-scroll", testMatch: /noscroll\.spec\.ts/ },
+  ],
+  outputDir: "test-results",
+  webServer: {
+    command: `"${join(ROOT, "backend", ".venv", "Scripts", "python.exe")}" -m uvicorn taskhub.app:create_app --factory --port ${PORT} --log-level warning`,
+    cwd: join(ROOT, "backend"),
+    url: `http://127.0.0.1:${PORT}/api/health`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+    env: {
+      PYTHONIOENCODING: "utf-8", TASKHUB_DB: DB, TASKHUB_DEV: "1", TASKHUB_SCHEDULER: "0", TASKHUB_MCP_TOKEN: "e2e",
+      TASKHUB_STATIC: join(ROOT, "frontend", "dist"),
+    },
+  },
+});

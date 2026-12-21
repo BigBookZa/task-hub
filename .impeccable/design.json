@@ -1,0 +1,1156 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T02:13:16+00:00",
+  "title": "Design System: Task Hub",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Холодная бумага",
+        "canonical": "oklch(97.6% 0.003 264.5)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252526",
+          "#414243",
+          "#606163",
+          "#818284",
+          "#A4A5A7",
+          "#C8C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Белый лист",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "raise": {
+        "role": "neutral",
+        "displayName": "Поднятый белый",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "sunk": {
+        "role": "neutral",
+        "displayName": "Вдавленный серый",
+        "canonical": "oklch(96.3% 0.005 258.3)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242526",
+          "#414244",
+          "#606164",
+          "#818285",
+          "#A3A5A7",
+          "#C8C9CB",
+          "#EEEEEF"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Графит",
+        "canonical": "oklch(20.4% 0.011 260.7)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232528",
+          "#3F4247",
+          "#5E6168",
+          "#7F8389",
+          "#A2A5AB",
+          "#C7C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Графит-2",
+        "canonical": "oklch(43.4% 0.023 262.9)",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#22252C",
+          "#3C424D",
+          "#5A616F",
+          "#7B8391",
+          "#9EA5B2",
+          "#C4C9D2",
+          "#ECEEF3"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Приглушённый",
+        "canonical": "oklch(49.9% 0.024 264.3)",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#22252C",
+          "#3C424D",
+          "#5A616F",
+          "#7B8291",
+          "#9EA5B3",
+          "#C4C9D3",
+          "#ECEEF3"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Рамка",
+        "canonical": "oklch(93.0% 0.006 255.5)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#404245",
+          "#5F6165",
+          "#808286",
+          "#A3A5A8",
+          "#C7C9CB",
+          "#EEEEF0"
+        ]
+      },
+      "line-2": {
+        "role": "neutral",
+        "displayName": "Рамка-2",
+        "canonical": "oklch(89.0% 0.011 256.7)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232528",
+          "#3F4247",
+          "#5D6268",
+          "#7E8389",
+          "#A1A5AB",
+          "#C6C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "acc": {
+        "role": "primary",
+        "displayName": "Сигнальный синий Гермеса",
+        "canonical": "oklch(52.6% 0.199 268.0)",
+        "tonalRamp": [
+          "#030824",
+          "#0E1B5C",
+          "#1D319C",
+          "#3350D0",
+          "#5075F7",
+          "#779DFF",
+          "#A9C6FF",
+          "#DDEEFF"
+        ]
+      },
+      "acc-ink": {
+        "role": "primary",
+        "displayName": "Текст на синем",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "acc-soft": {
+        "role": "primary",
+        "displayName": "Мягкий синий",
+        "canonical": "oklch(95.9% 0.017 271.2)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#23252A",
+          "#3F424A",
+          "#5E616B",
+          "#7E828D",
+          "#A1A5AE",
+          "#C7C9D0",
+          "#EDEEF2"
+        ]
+      },
+      "acc-text": {
+        "role": "primary",
+        "displayName": "Текстовый синий",
+        "canonical": "oklch(45.7% 0.177 268.6)",
+        "tonalRamp": [
+          "#040821",
+          "#111E56",
+          "#223592",
+          "#3954C4",
+          "#5778EB",
+          "#7D9FFF",
+          "#ADC7FF",
+          "#DFEEFF"
+        ]
+      },
+      "teal": {
+        "role": "secondary",
+        "displayName": "Бирюза «Сейчас»",
+        "canonical": "oklch(58.4% 0.102 181.9)",
+        "tonalRamp": [
+          "#000F0C",
+          "#002E27",
+          "#005145",
+          "#007365",
+          "#1E9687",
+          "#5EB8A9",
+          "#9ED6CC",
+          "#D9F6F0"
+        ]
+      },
+      "teal-btn": {
+        "role": "secondary",
+        "displayName": "Тёмная бирюза кнопки «Готово»",
+        "canonical": "oklch(49.7% 0.087 182.1)",
+        "tonalRamp": [
+          "#000F0C",
+          "#002D27",
+          "#004F45",
+          "#077165",
+          "#3B9386",
+          "#6CB5A9",
+          "#A5D5CC",
+          "#DDF5F0"
+        ]
+      },
+      "teal-soft": {
+        "role": "secondary",
+        "displayName": "Мягкая бирюза",
+        "canonical": "oklch(95.2% 0.020 185.5)",
+        "tonalRamp": [
+          "#080C0B",
+          "#1F2726",
+          "#384543",
+          "#556563",
+          "#758784",
+          "#99A9A6",
+          "#C1CCCA",
+          "#EAF0EF"
+        ]
+      },
+      "teal-seg": {
+        "role": "secondary",
+        "displayName": "Пустой сегмент",
+        "canonical": "oklch(88.8% 0.039 184.3)",
+        "tonalRamp": [
+          "#060D0C",
+          "#182926",
+          "#2D4844",
+          "#486964",
+          "#698A85",
+          "#8EACA7",
+          "#BACECB",
+          "#E6F1EF"
+        ]
+      },
+      "teal-text": {
+        "role": "secondary",
+        "displayName": "Текстовая бирюза",
+        "canonical": "oklch(50.6% 0.088 182.4)",
+        "tonalRamp": [
+          "#000F0C",
+          "#002D27",
+          "#004F45",
+          "#017165",
+          "#399387",
+          "#6BB5A9",
+          "#A5D5CC",
+          "#DCF5F0"
+        ]
+      },
+      "red": {
+        "role": "tertiary",
+        "displayName": "Красный блокировки",
+        "canonical": "oklch(59.7% 0.189 26.8)",
+        "tonalRamp": [
+          "#1E0101",
+          "#4E0002",
+          "#840002",
+          "#B4171B",
+          "#DD463F",
+          "#FB766B",
+          "#FFADA2",
+          "#FFE1DA"
+        ]
+      },
+      "red-soft": {
+        "role": "tertiary",
+        "displayName": "Мягкий красный",
+        "canonical": "oklch(95.3% 0.019 21.6)",
+        "tonalRamp": [
+          "#0D0A0A",
+          "#2A2323",
+          "#4A3F3E",
+          "#6C5D5C",
+          "#8D7E7D",
+          "#AFA1A0",
+          "#D0C6C6",
+          "#F2EDED"
+        ]
+      },
+      "red-text": {
+        "role": "tertiary",
+        "displayName": "Текстовый красный",
+        "canonical": "oklch(51.3% 0.170 27.2)",
+        "tonalRamp": [
+          "#1C0202",
+          "#4A0606",
+          "#7E090D",
+          "#AD2825",
+          "#D55047",
+          "#F47D71",
+          "#FFB0A6",
+          "#FFE2DC"
+        ]
+      },
+      "amb": {
+        "role": "tertiary",
+        "displayName": "Янтарь ожидания",
+        "canonical": "oklch(63.9% 0.134 76.7)",
+        "tonalRamp": [
+          "#140800",
+          "#3A1E00",
+          "#633600",
+          "#8B5300",
+          "#AF7500",
+          "#CE9B48",
+          "#E6C38F",
+          "#FEECD1"
+        ]
+      },
+      "amb-soft": {
+        "role": "tertiary",
+        "displayName": "Мягкий янтарь",
+        "canonical": "oklch(96.6% 0.032 87.3)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#29251B",
+          "#484131",
+          "#69604D",
+          "#8B826D",
+          "#ACA492",
+          "#CEC9BC",
+          "#F1EEE7"
+        ]
+      },
+      "amb-text": {
+        "role": "tertiary",
+        "displayName": "Текстовый янтарь",
+        "canonical": "oklch(48.5% 0.102 76.8)",
+        "tonalRamp": [
+          "#120900",
+          "#352000",
+          "#5C3A00",
+          "#815804",
+          "#A47A34",
+          "#C59E64",
+          "#E0C59E",
+          "#FAECD8"
+        ]
+      },
+      "grn": {
+        "role": "tertiary",
+        "displayName": "Зелёный итога",
+        "canonical": "oklch(61.4% 0.150 152.3)",
+        "tonalRamp": [
+          "#001003",
+          "#00300D",
+          "#00541A",
+          "#007832",
+          "#1B9B53",
+          "#5DBC7C",
+          "#9EDAAD",
+          "#D9F8E0"
+        ]
+      },
+      "grn-soft": {
+        "role": "tertiary",
+        "displayName": "Мягкий зелёный",
+        "canonical": "oklch(95.8% 0.022 160.2)",
+        "tonalRamp": [
+          "#090C0A",
+          "#202723",
+          "#39453E",
+          "#57655D",
+          "#77877E",
+          "#9BA9A1",
+          "#C2CCC6",
+          "#EBF0ED"
+        ]
+      },
+      "grn-text": {
+        "role": "tertiary",
+        "displayName": "Текстовый зелёный",
+        "canonical": "oklch(48.1% 0.116 152.6)",
+        "tonalRamp": [
+          "#010F05",
+          "#002E14",
+          "#005126",
+          "#1A733F",
+          "#439660",
+          "#71B886",
+          "#A8D7B4",
+          "#DEF6E3"
+        ]
+      },
+      "btn-pri": {
+        "role": "neutral",
+        "displayName": "Графитовая кнопка",
+        "canonical": "oklch(20.4% 0.011 260.7)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232528",
+          "#3F4247",
+          "#5E6168",
+          "#7F8389",
+          "#A2A5AB",
+          "#C7C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "btn-pri-ink": {
+        "role": "neutral",
+        "displayName": "Текст графитовой кнопки",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "dark-bg": {
+        "role": "neutral",
+        "displayName": "Холодная бумага (тёмная тема)",
+        "canonical": "oklch(17.2% 0.007 258.4)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#404245",
+          "#5F6165",
+          "#808287",
+          "#A3A5A9",
+          "#C7C9CC",
+          "#EDEEF0"
+        ]
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Белый лист (тёмная тема)",
+        "canonical": "oklch(20.8% 0.011 260.7)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232528",
+          "#3F4247",
+          "#5E6168",
+          "#7F8389",
+          "#A2A5AB",
+          "#C7C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "dark-raise": {
+        "role": "neutral",
+        "displayName": "Поднятый белый (тёмная тема)",
+        "canonical": "oklch(23.8% 0.013 258.4)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3E4248",
+          "#5D6269",
+          "#7E838A",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "dark-sunk": {
+        "role": "neutral",
+        "displayName": "Вдавленный серый (тёмная тема)",
+        "canonical": "oklch(19.0% 0.009 255.6)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#232528",
+          "#3F4246",
+          "#5E6267",
+          "#7F8388",
+          "#A2A5AA",
+          "#C7C9CD",
+          "#EDEEF0"
+        ]
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "Графит (тёмная тема)",
+        "canonical": "oklch(94.9% 0.006 264.5)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#414245",
+          "#5F6165",
+          "#808286",
+          "#A3A5A8",
+          "#C8C9CB",
+          "#EEEEF0"
+        ]
+      },
+      "dark-ink-2": {
+        "role": "neutral",
+        "displayName": "Графит-2 (тёмная тема)",
+        "canonical": "oklch(82.8% 0.014 262.4)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3F4249",
+          "#5D6169",
+          "#7E828B",
+          "#A1A5AD",
+          "#C6C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "Приглушённый (тёмная тема)",
+        "canonical": "oklch(66.5% 0.021 263.0)",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#22252B",
+          "#3D424C",
+          "#5B616D",
+          "#7C838F",
+          "#9FA5B1",
+          "#C5C9D1",
+          "#ECEEF3"
+        ]
+      },
+      "dark-line": {
+        "role": "neutral",
+        "displayName": "Рамка (тёмная тема)",
+        "canonical": "oklch(28.8% 0.016 259.8)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#22252A",
+          "#3E424A",
+          "#5C626B",
+          "#7D838C",
+          "#A0A5AE",
+          "#C5C9CF",
+          "#ECEFF2"
+        ]
+      },
+      "dark-line-2": {
+        "role": "neutral",
+        "displayName": "Рамка-2 (тёмная тема)",
+        "canonical": "oklch(34.0% 0.021 262.6)",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#22252B",
+          "#3D424C",
+          "#5B616E",
+          "#7C838F",
+          "#9FA5B1",
+          "#C5C9D1",
+          "#ECEEF3"
+        ]
+      },
+      "dark-acc": {
+        "role": "primary",
+        "displayName": "Сигнальный синий Гермеса (тёмная тема)",
+        "canonical": "oklch(67.0% 0.174 270.6)",
+        "tonalRamp": [
+          "#050821",
+          "#141D55",
+          "#273591",
+          "#3E53C2",
+          "#5C77E9",
+          "#829EFF",
+          "#B0C6FF",
+          "#E1EEFF"
+        ]
+      },
+      "dark-acc-ink": {
+        "role": "primary",
+        "displayName": "Текст на синем (тёмная тема)",
+        "canonical": "oklch(17.2% 0.007 258.4)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#404245",
+          "#5F6165",
+          "#808287",
+          "#A3A5A9",
+          "#C7C9CC",
+          "#EDEEF0"
+        ]
+      },
+      "dark-acc-soft": {
+        "role": "primary",
+        "displayName": "Мягкий синий (тёмная тема)",
+        "canonical": "oklch(27.3% 0.057 269.7)",
+        "tonalRamp": [
+          "#080B12",
+          "#1F2436",
+          "#37415D",
+          "#546082",
+          "#7581A5",
+          "#98A4C5",
+          "#C0C9E0",
+          "#EAEEFA"
+        ]
+      },
+      "dark-acc-text": {
+        "role": "primary",
+        "displayName": "Текстовый синий (тёмная тема)",
+        "canonical": "oklch(77.3% 0.115 273.1)",
+        "tonalRamp": [
+          "#070A1A",
+          "#1B2145",
+          "#313C77",
+          "#4C5AA2",
+          "#6C7CC7",
+          "#90A1E4",
+          "#BAC7F6",
+          "#E6EEFF"
+        ]
+      },
+      "dark-teal": {
+        "role": "secondary",
+        "displayName": "Бирюза «Сейчас» (тёмная тема)",
+        "canonical": "oklch(69.8% 0.116 181.8)",
+        "tonalRamp": [
+          "#00100C",
+          "#002F27",
+          "#005246",
+          "#007566",
+          "#009887",
+          "#4FBAAA",
+          "#97D8CC",
+          "#D6F7F0"
+        ]
+      },
+      "dark-teal-btn": {
+        "role": "secondary",
+        "displayName": "Тёмная бирюза кнопки «Готово» (тёмная тема)",
+        "canonical": "oklch(52.2% 0.089 182.6)",
+        "tonalRamp": [
+          "#000F0C",
+          "#002D27",
+          "#004F46",
+          "#007166",
+          "#379487",
+          "#6AB5A9",
+          "#A4D5CC",
+          "#DCF5F0"
+        ]
+      },
+      "dark-teal-soft": {
+        "role": "secondary",
+        "displayName": "Мягкая бирюза (тёмная тема)",
+        "canonical": "oklch(26.3% 0.033 185.8)",
+        "tonalRamp": [
+          "#070D0C",
+          "#1A2826",
+          "#304744",
+          "#4C6864",
+          "#6C8985",
+          "#91ABA8",
+          "#BCCECB",
+          "#E7F1EF"
+        ]
+      },
+      "dark-teal-seg": {
+        "role": "secondary",
+        "displayName": "Пустой сегмент (тёмная тема)",
+        "canonical": "oklch(37.6% 0.051 183.6)",
+        "tonalRamp": [
+          "#050D0C",
+          "#132A27",
+          "#244A44",
+          "#3E6B64",
+          "#5F8D85",
+          "#87AEA8",
+          "#B5D0CB",
+          "#E4F2EF"
+        ]
+      },
+      "dark-teal-text": {
+        "role": "secondary",
+        "displayName": "Текстовая бирюза (тёмная тема)",
+        "canonical": "oklch(79.6% 0.108 183.2)",
+        "tonalRamp": [
+          "#000F0C",
+          "#002E28",
+          "#005147",
+          "#007467",
+          "#019789",
+          "#57B8AB",
+          "#9BD7CD",
+          "#D8F6F0"
+        ]
+      },
+      "dark-red": {
+        "role": "tertiary",
+        "displayName": "Красный блокировки (тёмная тема)",
+        "canonical": "oklch(67.5% 0.177 25.4)",
+        "tonalRamp": [
+          "#1D0202",
+          "#4C0307",
+          "#80000F",
+          "#B02227",
+          "#D84C48",
+          "#F67A72",
+          "#FFAFA7",
+          "#FFE2DD"
+        ]
+      },
+      "dark-red-soft": {
+        "role": "tertiary",
+        "displayName": "Мягкий красный (тёмная тема)",
+        "canonical": "oklch(25.4% 0.042 20.4)",
+        "tonalRamp": [
+          "#100909",
+          "#302020",
+          "#543A3A",
+          "#775857",
+          "#9A7978",
+          "#BB9D9B",
+          "#D9C3C2",
+          "#F7EBEB"
+        ]
+      },
+      "dark-red-text": {
+        "role": "tertiary",
+        "displayName": "Текстовый красный (тёмная тема)",
+        "canonical": "oklch(76.0% 0.143 24.1)",
+        "tonalRamp": [
+          "#1A0404",
+          "#450E0F",
+          "#761C1F",
+          "#A33737",
+          "#CA5A57",
+          "#E9847E",
+          "#FBB4AF",
+          "#FFE4E1"
+        ]
+      },
+      "dark-amb": {
+        "role": "tertiary",
+        "displayName": "Янтарь ожидания (тёмная тема)",
+        "canonical": "oklch(79.6% 0.134 83.2)",
+        "tonalRamp": [
+          "#130900",
+          "#372000",
+          "#5F3900",
+          "#855700",
+          "#A97900",
+          "#C89E46",
+          "#E2C58E",
+          "#FCEDD1"
+        ]
+      },
+      "dark-amb-soft": {
+        "role": "tertiary",
+        "displayName": "Мягкий янтарь (тёмная тема)",
+        "canonical": "oklch(26.9% 0.034 84.8)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#2A241A",
+          "#494130",
+          "#6A604B",
+          "#8C816B",
+          "#AEA490",
+          "#CFC8BB",
+          "#F2EEE7"
+        ]
+      },
+      "dark-amb-text": {
+        "role": "tertiary",
+        "displayName": "Текстовый янтарь (тёмная тема)",
+        "canonical": "oklch(84.2% 0.124 85.4)",
+        "tonalRamp": [
+          "#120900",
+          "#352100",
+          "#5C3B00",
+          "#815A00",
+          "#A47B00",
+          "#C4A04F",
+          "#DFC693",
+          "#FAEDD3"
+        ]
+      },
+      "dark-grn": {
+        "role": "tertiary",
+        "displayName": "Зелёный итога (тёмная тема)",
+        "canonical": "oklch(72.5% 0.155 155.0)",
+        "tonalRamp": [
+          "#001004",
+          "#00310F",
+          "#00551D",
+          "#007936",
+          "#009C57",
+          "#54BE7F",
+          "#99DBAF",
+          "#D7F8E1"
+        ]
+      },
+      "dark-grn-soft": {
+        "role": "tertiary",
+        "displayName": "Мягкий зелёный (тёмная тема)",
+        "canonical": "oklch(26.5% 0.039 158.5)",
+        "tonalRamp": [
+          "#070D09",
+          "#1C2921",
+          "#32483B",
+          "#4F6859",
+          "#6F8A7A",
+          "#94AC9D",
+          "#BDCEC4",
+          "#E8F1EB"
+        ]
+      },
+      "dark-grn-text": {
+        "role": "tertiary",
+        "displayName": "Текстовый зелёный (тёмная тема)",
+        "canonical": "oklch(78.3% 0.140 157.1)",
+        "tonalRamp": [
+          "#001005",
+          "#003014",
+          "#005425",
+          "#00773F",
+          "#139A5F",
+          "#5BBC86",
+          "#9DDAB4",
+          "#D9F8E3"
+        ]
+      },
+      "dark-btn-pri": {
+        "role": "neutral",
+        "displayName": "Графитовая кнопка (тёмная тема)",
+        "canonical": "oklch(94.9% 0.006 264.5)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#414245",
+          "#5F6165",
+          "#808286",
+          "#A3A5A8",
+          "#C8C9CB",
+          "#EEEEF0"
+        ]
+      },
+      "dark-btn-pri-ink": {
+        "role": "neutral",
+        "displayName": "Текст графитовой кнопки (тёмная тема)",
+        "canonical": "oklch(17.2% 0.007 258.4)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#404245",
+          "#5F6165",
+          "#808287",
+          "#A3A5A9",
+          "#C7C9CC",
+          "#EDEEF0"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "display",
+        "purpose": "Заголовок карточки задачи и экрана-обзора."
+      },
+      "headline": {
+        "displayName": "headline",
+        "purpose": "Заголовок открытого элемента в разделённом экране."
+      },
+      "page-title": {
+        "displayName": "page-title",
+        "purpose": "h1 в шапке экрана, одной строкой."
+      },
+      "now-title": {
+        "displayName": "now-title",
+        "purpose": "Название текущей задачи в полосе «Сейчас»."
+      },
+      "title": {
+        "displayName": "title",
+        "purpose": "Заголовки разделов h2, карточек, колонок."
+      },
+      "body": {
+        "displayName": "body",
+        "purpose": "Основной текст и поля ввода."
+      },
+      "body-compact": {
+        "displayName": "body-compact",
+        "purpose": "Таблицы, пары ключ-значение, строки настроек."
+      },
+      "control": {
+        "displayName": "control",
+        "purpose": "Кнопки, вкладки."
+      },
+      "small": {
+        "displayName": "small",
+        "purpose": "Подписи полей, мета-строки, время."
+      },
+      "label": {
+        "displayName": "label",
+        "purpose": "Заголовки групп и блоков, шапки таблиц; приглушённый цвет."
+      },
+      "stat": {
+        "displayName": "stat",
+        "purpose": "Цифра в плитке-показателе."
+      }
+    },
+    "shadows": [
+      {
+        "name": "raised",
+        "value": "0 1px 2px rgba(20,23,28,.05),0 4px 14px rgba(20,23,28,.05)",
+        "purpose": "Карточка подтверждения Гермеса, перетаскиваемая карточка, предпросмотр, макет телефона."
+      },
+      {
+        "name": "raised-dark",
+        "value": "0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.25)",
+        "purpose": "То же в тёмной теме."
+      },
+      {
+        "name": "nav-active",
+        "value": "0 1px 2px rgba(20,23,28,.06),0 0 0 1px var(--line)",
+        "purpose": "Активный пункт навигации."
+      },
+      {
+        "name": "ring-hairline",
+        "value": "0 0 0 1px var(--line)",
+        "purpose": "Активный сегмент переключателя."
+      },
+      {
+        "name": "ring-current",
+        "value": "0 0 0 3px var(--teal-soft)",
+        "purpose": "Текущий шаг цепочки (с рамкой teal)."
+      },
+      {
+        "name": "ring-select",
+        "value": "0 0 0 3px var(--acc-soft)",
+        "purpose": "Фокус поля, выбранная карточка переноса (с рамкой acc)."
+      },
+      {
+        "name": "focus",
+        "value": "outline: 2px solid var(--acc); outline-offset: 2px",
+        "purpose": "Общее кольцо фокуса с клавиатуры."
+      }
+    ],
+    "motion": [
+      {
+        "name": "typing-caret",
+        "value": "blink 1s steps(1) infinite",
+        "purpose": "Курсор потока ответа Гермеса; отключается при prefers-reduced-motion."
+      },
+      {
+        "name": "drag-tilt",
+        "value": "transform: rotate(-1.5deg)",
+        "purpose": "Перетаскиваемая карточка доски."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "desktop-min",
+        "value": "1366px"
+      },
+      {
+        "name": "reference",
+        "value": "1440px"
+      }
+    ],
+    "layout": {
+      "nav": "220px",
+      "aside": "380px",
+      "asideWide": "440px",
+      "asideCollapsed": "52px",
+      "topBarMinHeight": "68px",
+      "pageGutter": "24px",
+      "taskCardMax": "760px",
+      "readingMeasure": "62ch"
+    }
+  },
+  "components": [
+    {
+      "name": "Кнопка обычная",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Вторичное действие: белая, рамка 1px, скругление 9px.",
+      "html": "<button class=\"ds-btn\">Перенести</button>",
+      "css": ":host,.ds-root{--bg:#F6F7F9;--surface:#FFFFFF;--raise:#FFFFFF;--sunk:#F1F3F6;--ink:#14171C;--ink-2:#4A515E;--muted:#5C6371;--line:#E5E8EC;--line-2:#D6DBE2;--acc:#3B5BDB;--acc-ink:#FFFFFF;--acc-soft:#EDF1FD;--acc-text:#3049B8;--teal:#0E8F80;--teal-btn:#0A7266;--teal-soft:#E1F4F1;--teal-seg:#BFE3DD;--teal-text:#0B7569;--red:#D9423C;--red-soft:#FCEBEA;--red-text:#B4302B;--amb:#B97F00;--amb-soft:#FDF3DC;--amb-text:#7F5600;--btn-pri:#14171C;--btn-pri-ink:#FFFFFF;--shadow:0 1px 2px rgba(20,23,28,.05),0 4px 14px rgba(20,23,28,.05)} .ds-btn{display:inline-flex;align-items:center;gap:6px;font-family:Onest,system-ui,sans-serif;font-size:13.5px;font-weight:500;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--raise);color:var(--ink);cursor:pointer;white-space:nowrap} .ds-btn:hover{border-color:var(--line-2);background:var(--sunk)} .ds-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}"
+    },
+    {
+      "name": "Кнопка главная",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Одно главное действие экрана, графит.",
+      "html": "<button class=\"ds-btn ds-btn-pri\">Собрать день</button>",
+      "css": ":host,.ds-root{--bg:#F6F7F9;--surface:#FFFFFF;--raise:#FFFFFF;--sunk:#F1F3F6;--ink:#14171C;--ink-2:#4A515E;--muted:#5C6371;--line:#E5E8EC;--line-2:#D6DBE2;--acc:#3B5BDB;--acc-ink:#FFFFFF;--acc-soft:#EDF1FD;--acc-text:#3049B8;--teal:#0E8F80;--teal-btn:#0A7266;--teal-soft:#E1F4F1;--teal-seg:#BFE3DD;--teal-text:#0B7569;--red:#D9423C;--red-soft:#FCEBEA;--red-text:#B4302B;--amb:#B97F00;--amb-soft:#FDF3DC;--amb-text:#7F5600;--btn-pri:#14171C;--btn-pri-ink:#FFFFFF;--shadow:0 1px 2px rgba(20,23,28,.05),0 4px 14px rgba(20,23,28,.05)} .ds-btn{display:inline-flex;align-items:center;gap:6px;font-family:Onest,system-ui,sans-serif;font-size:13.5px;font-weight:500;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--raise);color:var(--ink);cursor:pointer;white-space:nowrap} .ds-btn:hover{border-color:var(--line-2);background:var(--sunk)} .ds-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px} .ds-btn-pri{background:var(--btn-pri);border-color:var(--btn-pri);color:var(--btn-pri-ink)} .ds-btn-pri:hover{background:var(--ink-2);border-color:var(--ink-2)}"
+    },
+    {
+      "name": "Кнопка «Готово»",
+      "kind": "button",
+      "refersTo": "button-done",
+      "description": "Только завершение задачи, тёмная бирюза.",
+      "html": "<button class=\"ds-btn ds-btn-teal\">Готово</button>",
+      "css": ":host,.ds-root{--bg:#F6F7F9;--surface:#FFFFFF;--raise:#FFFFFF;--sunk:#F1F3F6;--ink:#14171C;--ink-2:#4A515E;--muted:#5C6371;--line:#E5E8EC;--line-2:#D6DBE2;--acc:#3B5BDB;--acc-ink:#FFFFFF;--acc-soft:#EDF1FD;--acc-text:#3049B8;--teal:#0E8F80;--teal-btn:#0A7266;--teal-soft:#E1F4F1;--teal-seg:#BFE3DD;--teal-text:#0B7569;--red:#D9423C;--red-soft:#FCEBEA;--red-text:#B4302B;--amb:#B97F00;--amb-soft:#FDF3DC;--amb-text:#7F5600;--btn-pri:#14171C;--btn-pri-ink:#FFFFFF;--shadow:0 1px 2px rgba(20,23,28,.05),0 4px 14px rgba(20,23,28,.05)} .ds-btn{display:inline-flex;align-items:center;gap:6px;font-family:Onest,system-ui,sans-serif;font-size:13.5px;font-weight:500;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--raise);color:var(--ink);cursor:pointer;white-space:nowrap} .ds-btn:hover{border-color:var(--line-2);background:var(--sunk)} .ds-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px} .ds-btn-teal{background:var(--teal-btn);border-color:var(--teal-btn);color:#fff} .ds-btn-teal:hover{background:var(--teal);border-color:var(--teal)}"
+    },
+    {
+      "name": "Кнопка «Подтвердить»",
+      "kind": "button",
+      "refersTo": "button-confirm",
+      "description": "Только согласие с предложением Гермеса.",
+      "html": "<button class=\"ds-btn ds-btn-acc\">Подтвердить</button>",
+      "css": ":host,.ds-root{--bg:#F6F7F9;--surface:#FFFFFF;--raise:#FFFFFF;--sunk:#F1F3F6;--ink:#14171C;--ink-2:#4A515E;--muted:#5C6371;--line:#E5E8EC;--line-2:#D6DBE2;--acc:#3B5BDB;--acc-ink:#FFFFFF;--acc-soft:#EDF1FD;--acc-text:#3049B8;--teal:#0E8F80;--teal-btn:#0A7266;--teal-soft:#E1F4F1;--teal-seg:#BFE3DD;--teal-text:#0B7569;--red:#D9423C;--red-soft:#FCEBEA;--red-text:#B4302B;--amb:#B97F00;--amb-soft:#FDF3DC;--amb-text:#7F5600;--btn-pri:#14171C;--btn-pri-ink:#FFFFFF;--shadow:0 1px 2px rgba(20,23,28,.05),0 4px 14px rgba(20,23,28,.05)} .ds-btn{display:inline-flex;align-items:center;gap:6px;font-family:Onest,system-ui,sans-serif;font-size:13.5px;font-weight:500;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--raise);color:var(--ink);cursor:pointer;white-space:nowrap} .ds-btn:hover{border-color:var(--line-2);background:var(--sunk)} .ds-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px} .ds-btn-acc{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)} .ds-btn-acc:hover{background:var(--acc-text);border-color:var(--acc-text)}"
+    },
+    {
+      "name": "Поле ввода",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Подпись сверху 12.5px, фокус: рамка acc и кольцо 3px.",
+      "html": "<label class=\"ds-field\"><span>Название поля</span><input class=\"ds-inp\" value=\"Продлить до\"></label>",
+      "css": ":host,.ds-root{--bg:#F6F7F9;--surface:#FFFFFF;--raise:#FFFFFF;--sunk:#F1F3F6;--ink:#14171C;--ink-2:#4A515E;--muted:#5C6371;--line:#E5E8EC;--line-2:#D6DBE2;--acc:#3B5BDB;--acc-ink:#FFFFFF;--acc-soft:#EDF1FD;--acc-text:#3049B8;--teal:#0E8F80;--teal-btn:#0A7266;--teal-soft:#E1F4F1;--teal-seg:#BFE3DD;--teal-text:#0B7569;--red:#D9423C;--red-soft:#FCEBEA;--red-text:#B4302B;--amb:#B97F00;--amb-soft:#FDF3DC;--amb-text:#7F5600;--btn-pri:#14171C;--btn-pri-ink:#FFFFFF;--shadow:0 1px 2px rgba(20,23,28,.05),0 4px 14px rgba(20,23,28,.05)} .ds-field{display:flex;flex-direction:column;gap:5px;font-family:Onest,system-ui,sans-serif;} .ds-field span{font-size:12.5px;color:var(--muted)} .ds-inp{font-family:Onest,system-ui,sans-serif;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--raise);color:var(--ink)} .ds-inp:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}"
+    },
+    {
+      "name": "Чипы состояний",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Нейтральный и цветные метки, круглые, 12px.",
+      "html": "<span class=\"ds-chip\">П-07 · 2/5</span> <span class=\"ds-chip ds-acc\">главная</span> <span class=\"ds-chip ds-teal\">аккаунты</span> <span class=\"ds-chip ds-amb\">отстаём на 9 дней</span> <span class=\"ds-chip ds-red\">бан</span>",
+      "css": ":host,.ds-root{--bg:#F6F7F9;--surface:#FFFFFF;--raise:#FFFFFF;--sunk:#F1F3F6;--ink:#14171C;--ink-2:#4A515E;--muted:#5C6371;--line:#E5E8EC;--line-2:#D6DBE2;--acc:#3B5BDB;--acc-ink:#FFFFFF;--acc-soft:#EDF1FD;--acc-text:#3049B8;--teal:#0E8F80;--teal-btn:#0A7266;--teal-soft:#E1F4F1;--teal-seg:#BFE3DD;--teal-text:#0B7569;--red:#D9423C;--red-soft:#FCEBEA;--red-text:#B4302B;--amb:#B97F00;--amb-soft:#FDF3DC;--amb-text:#7F5600;--btn-pri:#14171C;--btn-pri-ink:#FFFFFF;--shadow:0 1px 2px rgba(20,23,28,.05),0 4px 14px rgba(20,23,28,.05)} .ds-chip{display:inline-flex;align-items:center;gap:5px;font-family:Onest,system-ui,sans-serif;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;background:var(--raise);white-space:nowrap} .ds-acc{color:var(--acc-text);background:var(--acc-soft);border-color:transparent} .ds-teal{color:var(--teal-text);background:var(--teal-soft);border-color:transparent} .ds-amb{color:var(--amb-text);background:var(--amb-soft);border-color:transparent} .ds-red{color:var(--red-text);background:var(--red-soft);border-color:transparent}"
+    },
+    {
+      "name": "Пункт навигации",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Значок, название, счётчик; активный — белая таблетка на сером.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-it ds-on\" href=\"#\"><svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2\"/></svg>Мой день<span>7</span></a><a class=\"ds-it\" href=\"#\"><svg viewBox=\"0 0 24 24\"><path d=\"M3 12h13M12 6l6 6-6 6M21 5v14\"/></svg>Переносы<span>1</span></a></nav>",
+      "css": ":host,.ds-root{--bg:#F6F7F9;--surface:#FFFFFF;--raise:#FFFFFF;--sunk:#F1F3F6;--ink:#14171C;--ink-2:#4A515E;--muted:#5C6371;--line:#E5E8EC;--line-2:#D6DBE2;--acc:#3B5BDB;--acc-ink:#FFFFFF;--acc-soft:#EDF1FD;--acc-text:#3049B8;--teal:#0E8F80;--teal-btn:#0A7266;--teal-soft:#E1F4F1;--teal-seg:#BFE3DD;--teal-text:#0B7569;--red:#D9423C;--red-soft:#FCEBEA;--red-text:#B4302B;--amb:#B97F00;--amb-soft:#FDF3DC;--amb-text:#7F5600;--btn-pri:#14171C;--btn-pri-ink:#FFFFFF;--shadow:0 1px 2px rgba(20,23,28,.05),0 4px 14px rgba(20,23,28,.05)} .ds-nav{width:220px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:2px;font-family:Onest,system-ui,sans-serif;font-size:14px} .ds-it{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px;color:var(--ink);text-decoration:none} .ds-it svg{width:17px;height:17px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round} .ds-it span{margin-left:auto;color:var(--muted);font-size:13px} .ds-it:hover{background:var(--sunk)} .ds-it.ds-on{background:var(--surface);box-shadow:0 1px 2px rgba(20,23,28,.06),0 0 0 1px var(--line)} .ds-it.ds-on svg{stroke:var(--ink)} .ds-it:focus-visible{outline:2px solid var(--acc);outline-offset:2px}"
+    },
+    {
+      "name": "Полоса «Сейчас»",
+      "kind": "custom",
+      "refersTo": "now-strip",
+      "description": "Текущая задача дня с кнопками и 20 сегментами прогресса.",
+      "html": "<div class=\"ds-now\"><div><small>Сейчас · П-07, шаг 2 из 5</small><b>Подготовить 20 аккаунтов</b></div><div class=\"ds-acts\"><button class=\"ds-b ds-t\">Готово</button><button class=\"ds-b\">Разбить с Гермесом</button></div><div class=\"ds-segs\"><i class=\"f\"></i><i class=\"f\"></i><i class=\"f\"></i><i class=\"f\"></i><i class=\"f\"></i><i class=\"f\"></i><i class=\"f\"></i><i class=\"f\"></i><i class=\"f\"></i><i class=\"f\"></i><i class=\"f\"></i><i class=\"f\"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>",
+      "css": ":host,.ds-root{--bg:#F6F7F9;--surface:#FFFFFF;--raise:#FFFFFF;--sunk:#F1F3F6;--ink:#14171C;--ink-2:#4A515E;--muted:#5C6371;--line:#E5E8EC;--line-2:#D6DBE2;--acc:#3B5BDB;--acc-ink:#FFFFFF;--acc-soft:#EDF1FD;--acc-text:#3049B8;--teal:#0E8F80;--teal-btn:#0A7266;--teal-soft:#E1F4F1;--teal-seg:#BFE3DD;--teal-text:#0B7569;--red:#D9423C;--red-soft:#FCEBEA;--red-text:#B4302B;--amb:#B97F00;--amb-soft:#FDF3DC;--amb-text:#7F5600;--btn-pri:#14171C;--btn-pri-ink:#FFFFFF;--shadow:0 1px 2px rgba(20,23,28,.05),0 4px 14px rgba(20,23,28,.05)} .ds-now{border-radius:14px;background:var(--teal-soft);padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:center;font-family:Onest,system-ui,sans-serif;color:var(--ink)} .ds-now small{color:var(--teal-text);font-weight:600;font-size:12.5px} .ds-now b{display:block;font-size:17px;font-weight:700} .ds-acts{grid-row:1/3;grid-column:2;display:flex;gap:8px} .ds-b{font-family:Onest,system-ui,sans-serif;font-size:13.5px;font-weight:500;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--raise);color:var(--ink);cursor:pointer} .ds-b:hover{background:var(--sunk)} .ds-t{background:var(--teal-btn);border-color:var(--teal-btn);color:#fff} .ds-t:hover{background:var(--teal)} .ds-segs{display:grid;grid-template-columns:repeat(20,1fr);gap:3px} .ds-segs i{height:6px;border-radius:2px;background:var(--teal-seg)} .ds-segs i.f{background:var(--teal)}"
+    },
+    {
+      "name": "Строка задачи",
+      "kind": "custom",
+      "refersTo": "task-row",
+      "description": "Статус, название, чип цепочки, время; выбранная — мягкий синий.",
+      "html": "<div class=\"ds-list\"><a class=\"ds-row\" href=\"#\"><i class=\"ds-ic ds-done\"></i><span class=\"ds-tt ds-x\">Проверить пачку прокси (50 шт.)</span><span class=\"ds-chip\">П-07 · 1/5</span><span class=\"ds-tm\">09:42</span></a><a class=\"ds-row ds-sel\" href=\"#\"><i class=\"ds-ic ds-prog\"></i><span class=\"ds-tt\">Подготовить 20 аккаунтов</span><span class=\"ds-chip\">П-07 · 2/5</span><span class=\"ds-tm\">12/20</span></a><a class=\"ds-row\" href=\"#\"><i class=\"ds-ic ds-blk\"></i><span class=\"ds-tt\">Зарегистрировать 20 аккаунтов</span><span class=\"ds-chip\">П-07 · 3/5</span><span class=\"ds-tm\">13:00</span></a></div>",
+      "css": ":host,.ds-root{--bg:#F6F7F9;--surface:#FFFFFF;--raise:#FFFFFF;--sunk:#F1F3F6;--ink:#14171C;--ink-2:#4A515E;--muted:#5C6371;--line:#E5E8EC;--line-2:#D6DBE2;--acc:#3B5BDB;--acc-ink:#FFFFFF;--acc-soft:#EDF1FD;--acc-text:#3049B8;--teal:#0E8F80;--teal-btn:#0A7266;--teal-soft:#E1F4F1;--teal-seg:#BFE3DD;--teal-text:#0B7569;--red:#D9423C;--red-soft:#FCEBEA;--red-text:#B4302B;--amb:#B97F00;--amb-soft:#FDF3DC;--amb-text:#7F5600;--btn-pri:#14171C;--btn-pri-ink:#FFFFFF;--shadow:0 1px 2px rgba(20,23,28,.05),0 4px 14px rgba(20,23,28,.05)} .ds-list{font-family:Onest,system-ui,sans-serif;font-size:14px;background:var(--surface);padding:4px} .ds-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto 52px;gap:12px;align-items:center;min-height:42px;padding:0 12px;border-radius:10px;color:var(--ink);text-decoration:none} .ds-row:hover{background:var(--sunk)} .ds-row.ds-sel{background:var(--acc-soft)} .ds-row:focus-visible{outline:2px solid var(--acc);outline-offset:2px} .ds-tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ds-x{color:var(--muted);text-decoration:line-through} .ds-tm{color:var(--muted);font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums} .ds-chip{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;background:var(--raise);white-space:nowrap} .ds-ic{width:16px;height:16px;border-radius:50%;border:1.6px solid var(--line-2);display:inline-block} .ds-done{background:var(--teal);border-color:var(--teal)} .ds-prog{border-color:var(--teal);background:conic-gradient(var(--teal) 0 60%,var(--surface) 0)} .ds-blk{border-color:var(--red);border-style:dashed}"
+    },
+    {
+      "name": "Карточка подтверждения Гермеса",
+      "kind": "card",
+      "refersTo": "hermes-confirm-card",
+      "description": "Предложение Гермеса: единственная поднятая карточка, синяя кнопка.",
+      "html": "<div class=\"ds-conf\"><div class=\"ds-h\">Чек-лист на 8 аккаунтов <span>нужно подтверждение</span></div><ol><li><i class=\"ds-cb\"></i>Завести 8 почт<em>20 мин</em></li><li><i class=\"ds-cb\"></i>Профили в антидетекте<em>30 мин</em></li></ol><div class=\"ds-a\"><button class=\"ds-b ds-acc\">Подтвердить</button><button class=\"ds-b\">Изменить</button><button class=\"ds-b\">Не надо</button></div></div>",
+      "css": ":host,.ds-root{--bg:#F6F7F9;--surface:#FFFFFF;--raise:#FFFFFF;--sunk:#F1F3F6;--ink:#14171C;--ink-2:#4A515E;--muted:#5C6371;--line:#E5E8EC;--line-2:#D6DBE2;--acc:#3B5BDB;--acc-ink:#FFFFFF;--acc-soft:#EDF1FD;--acc-text:#3049B8;--teal:#0E8F80;--teal-btn:#0A7266;--teal-soft:#E1F4F1;--teal-seg:#BFE3DD;--teal-text:#0B7569;--red:#D9423C;--red-soft:#FCEBEA;--red-text:#B4302B;--amb:#B97F00;--amb-soft:#FDF3DC;--amb-text:#7F5600;--btn-pri:#14171C;--btn-pri-ink:#FFFFFF;--shadow:0 1px 2px rgba(20,23,28,.05),0 4px 14px rgba(20,23,28,.05)} .ds-conf{font-family:Onest,system-ui,sans-serif;background:var(--raise);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);color:var(--ink);font-size:14px;max-width:340px} .ds-h{padding:10px 12px;font-weight:600;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px} .ds-h span{font-weight:400;color:var(--muted);font-size:12px} .ds-conf ol{list-style:none;padding:4px 12px;margin:0} .ds-conf li{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:13.5px} .ds-conf em{margin-left:auto;font-style:normal;color:var(--muted);font-size:12px} .ds-cb{width:15px;height:15px;border:1.5px solid var(--line-2);border-radius:4px;display:inline-block} .ds-a{display:flex;gap:6px;padding:10px 12px;background:var(--sunk)} .ds-b{font-family:Onest,system-ui,sans-serif;font-size:13.5px;font-weight:500;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--raise);color:var(--ink);cursor:pointer} .ds-b:hover{background:var(--sunk);border-color:var(--line-2)} .ds-acc{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)} .ds-acc:hover{background:var(--acc-text)} .ds-b:focus-visible{outline:2px solid var(--acc);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Рабочий стол с соисполнителем",
+    "overview": "Task Hub — тихий рабочий инструмент для одного человека. Экран читается как стол: слева навигация на холодно-сером фоне, в центре белый лист с одним рабочим списком, справа на том же сером фоне — колонка Гермеса. Цвет почти не используется для украшения: он есть только у состояния. Бирюзовый — то, что делается сейчас и что готово; синий — Гермес и выбор; красный — блокировка; янтарный — ожидание, отставание и срок оплаты. Всё остальное — графит на белом и тонкие рамки.\n\nПлотность рабочая, но не табличная: строка задачи 42px, основной текст 14px, вторичный 12–13,5px, отступ страницы 24px. Глубина почти плоская: тень есть только у того, что поднято над потоком (карточка «Подтвердить», активный пункт меню, перетаскиваемая карточка). Каждый экран существует в двух видах: с данными и пустой; пустой вид — не заглушка, а первый шаг с действием.\n\nОтвергнуто при выборе стиля (21.12.2026): дашборд с плитками на главном экране и чат в центре экрана. Чат живёт только в правой колонке, главный экран — список.",
+    "keyCharacteristics": [
+      "Три колонки: навигация 220px, рабочая область, панель Гермеса 380px (440px в карточке задачи), сворачивается до 52px.",
+      "Цвет = состояние. Ни одного декоративного акцента.",
+      "Графитовая главная кнопка; синяя — только «Подтвердить» действие Гермеса; бирюзовая — только «Готово».",
+      "Тонкие рамки 1px, скругления 9–14px, тени только у поднятого.",
+      "Цифры моноширинные по ширине (tabular-nums).",
+      "Две темы с одинаковыми ролями цветов; переключение без смены раскладки."
+    ],
+    "rules": [
+      {
+        "name": "The Цвет-это-состояние Rule",
+        "body": "Каждый цветной пиксель отвечает на вопрос «что с этим сейчас»: делается, ждёт, заблокировано, предложено Гермесом. Цвет для красоты, для раздела или для бренда запрещён.",
+        "section": "colors"
+      },
+      {
+        "name": "The Три ступени Rule",
+        "body": "Цветной текст пишется только текстовой ступенью (`*-text`) на мягком фоне (`*-soft`) или на белом. Насыщенная ступень — для заливок, иконок и рамок, не для мелкого текста.",
+        "section": "colors"
+      },
+      {
+        "name": "The Одна синяя кнопка Rule",
+        "body": "Синяя кнопка означает «согласиться с Гермесом» и встречается только в карточке подтверждения и в плашках предложений. Главное действие экрана — графитовое.",
+        "section": "colors"
+      },
+      {
+        "name": "The 12px Floor Rule",
+        "body": "Ни один текст не меньше 12px, включая `kbd`, имена инструментов, подписи шагов и буквы в аватаре.",
+        "section": "typography"
+      },
+      {
+        "name": "The Строчные подписи Rule",
+        "body": "Заголовки групп и блоков пишутся как предложение («Утро · 08–12», «Конвейер»), 12px 600 приглушённым; капсом не набираются.",
+        "section": "typography"
+      },
+      {
+        "name": "The Цифры по ширине Rule",
+        "body": "Счётчики, время, суммы, проценты и даты в колонках — `font-variant-numeric: tabular-nums`, числа в таблицах выравниваются вправо.",
+        "section": "typography"
+      },
+      {
+        "name": "The Без прокрутки страницы Rule",
+        "body": "Прокручивается список, таблица или чат внутри своей колонки; шапка, полоса «Сейчас», вкладки и поле ввода Гермеса остаются на месте.",
+        "section": "layout"
+      },
+      {
+        "name": "The Данные и пусто Rule",
+        "body": "Каждый экран проектируется в двух состояниях — с данными и пустой. При первом запуске свои реестры в навигации скрыты, видна только «+ Реестр».",
+        "section": "layout"
+      },
+      {
+        "name": "The Плоско по умолчанию Rule",
+        "body": "В покое карточки, панели, плитки и строки без тени. Тень получает только то, что требует решения или движется.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do держать оболочку `220px | 1fr | 380px` (440px в карточке задачи, 52px свёрнутая) и прокручивать только внутренние колонки.",
+      "Do красить только состояние: бирюза — сейчас и готово, синий — Гермес и выбор, красный — блокировка, янтарь — ожидание и сроки.",
+      "Do писать цветной текст текстовой ступенью (`*-text`) и проверять контраст ≥ 4,5:1 в обеих темах; приглушённый на светлой — #5C6371.",
+      "Do давать каждому действию Гермеса в интерфейсе «Откатить», а каждому предложению — «Подтвердить / Изменить / Не надо».",
+      "Do проектировать пустое состояние каждого экрана: значок, заголовок, одна фраза, первое действие.",
+      "Do делать выноски сплошной мягкой заливкой со скруглением 10px.",
+      "Do разделять мета-данные средней точкой «·» («П-07 · 2/5», «09:41 · Telegram»).",
+      "Do соблюдать порядок заголовков: `h1` в шапке экрана, `h2` для разделов и пустого состояния, `h3` внутри раздела."
+    ],
+    "donts": [
+      "Don't строить главный экран из плиток-показателей и не ставить чат в центр: день — это список.",
+      "Don't делать выноски цветной полосой по левому краю; вертикальная линия допустима только как направляющая вложенности (подпункты, связи шагов шаблона).",
+      "Don't ставить иконку в цветной плашке над заголовком; значок пустого состояния — голая линия.",
+      "Don't пропускать уровни заголовков.",
+      "Don't набирать текст меньше 12px.",
+      "Don't использовать длинное тире как разделитель в подписях и чипах; в тексте предложений — умеренно.",
+      "Don't использовать синюю кнопку для собственных действий пользователя и бирюзовую — для чего-либо, кроме «Готово».",
+      "Don't давать тень карточкам в покое.",
+      "Don't заводить поле «пароль/секрет» в реестрах; на такие названия показывать янтарное предупреждение."
+    ]
+  }
+}

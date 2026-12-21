@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Цели — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .gw{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line)}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;padding:20px 24px 32px}
+  .gh2{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
+  .gh2 h2{font-size:24px;font-weight:700;letter-spacing:-.015em}
+  .gh2 .sub2{color:var(--muted);margin-top:2px}
+  .gh2 .val{margin-left:auto;text-align:right}
+  .gh2 .val b{font-size:22px;font-weight:700}
+  .gh2 .val span{color:var(--muted)}
+  .sig{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px;color:var(--muted)}
+
+  /* шкала */
+  .tl{margin-top:22px;padding:18px 18px 14px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise)}
+  .track{position:relative;height:120px}
+  .rail{position:absolute;left:0;right:0;top:58px;height:6px;border-radius:3px;background:var(--sunk)}
+  .plan{position:absolute;left:0;top:58px;height:6px;border-radius:3px;background:var(--line-2);width:2.4%}
+  .fact{position:absolute;left:0;top:58px;height:6px;border-radius:3px;background:var(--amb);width:1.2%}
+  .today{position:absolute;top:44px;width:2px;height:34px;background:var(--ink);left:0;margin:0;padding:0;border-radius:1px;display:block}
+  .today:after{content:"сегодня";position:absolute;top:36px;left:-4px;font-size:12px;color:var(--ink);font-weight:600;white-space:nowrap}
+  .ms{position:absolute;top:52px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
+  .ms i{width:18px;height:18px;border-radius:50%;background:var(--surface);border:2.5px solid var(--line-2)}
+  .ms.warn i{border-color:var(--amb);background:var(--amb-soft)}
+  .ms.end i{border-color:var(--ink);background:var(--ink)}
+  .ms .lb{position:absolute;bottom:26px;white-space:nowrap;font-size:12.5px;text-align:center;line-height:1.35}
+  .ms.dn .lb{bottom:auto;top:26px}
+  .ms .lb b{display:block;font-weight:600;color:var(--ink)}
+  .ms .lb span{color:var(--muted)}
+  .ms.warn .lb span{color:var(--amb-text);font-weight:500}
+  .ms.end .lb{right:-6px;text-align:right}
+  .months{position:relative;height:18px;margin-top:6px;font-size:12px;color:var(--muted)}
+  .months span{position:absolute;top:0;padding-left:4px;border-left:1px solid var(--line-2);line-height:14px}
+  .legend{display:flex;gap:16px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+  .legend i{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:6px;vertical-align:1px}
+
+  /* вехи */
+  .vh{margin-top:22px;display:flex;align-items:center;gap:8px}
+  .vh b{font-size:15px;font-weight:600}
+  .veh{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:16px;padding:14px 16px;border-bottom:1px solid var(--line);align-items:start}
+  .veh:last-child{border-bottom:0}
+  .veh time{font-weight:600;font-size:13.5px}
+  .veh time small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+  .veh h3{font-size:14.5px;font-weight:600}
+  .veh p{font-size:13px;color:var(--muted);margin-top:2px}
+  .ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .ch a{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 9px;border-radius:8px;background:var(--sunk);color:var(--ink);text-decoration:none}
+  .ch a .pg{width:36px;height:4px;border-radius:2px;background:var(--line-2);overflow:hidden;display:inline-block}
+  .ch a .pg i{display:block;height:100%;background:var(--teal)}
+  .ch a.miss{background:none;border:1px dashed var(--amb);color:var(--amb-text)}
+  .push{display:flex;align-items:center;gap:10px;margin-top:10px;padding:9px 12px;border-radius:var(--r);background:var(--acc-soft);font-size:13px}
+  .push .a{margin-left:auto;display:flex;gap:6px}
+
+  /* правила */
+  .rules{display:flex;flex-direction:column;gap:12px}
+  .rl{list-style:none;padding:0;display:flex;flex-direction:column}
+  .rl li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .rl li:last-child{border-bottom:0}
+  .rl li span{color:var(--muted);font-variant-numeric:tabular-nums;min-width:16px}
+  .why{font-size:12.5px;color:var(--ink-2);line-height:1.55}
+  .why b{font-weight:600}
+  .goals2{display:flex;flex-direction:column;gap:6px}
+  .gi{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r);text-decoration:none;color:var(--ink);border:1px solid var(--line);background:var(--raise)}
+  .gi.on{border-color:var(--ink)}
+  .gi small{display:block;color:var(--muted);font-size:12px}
+  .gi .r{margin-left:auto}
+  .ex{display:flex;flex-direction:column;gap:6px;margin-top:8px;text-align:left;width:100%;max-width:460px}
+  .ex .chip{align-self:flex-start}
+</style>
+</head>
+<body data-page="goals">
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Цели</h1><span class="sub" data-show="data">Гермес планирует день с оглядкой на главную</span><span class="sp"></span><button class="btn pri">+ Цель</button></div>
+
+    <div class="gw" data-show="data"><div class="cols">
+      <div style="min-width:0">
+        <div class="gh2">
+          <div><span class="chip acc">главная</span><h2 style="margin-top:6px">Машина за 5 млн</h2><div class="sub2">срок 12.12.2027 · осталось 356 дней</div></div>
+          <div class="val"><span>накоплено</span><br><b class="num">0 ₽</b> <span class="num">из 5 000 000 ₽</span></div>
+        </div>
+        <div class="sig"><span class="chip amb">отстаём на 9 дней</span><span>по вехам: отстаём · по деньгам: доход ещё не начался; в дайджест идёт худший из двух сигналов</span></div>
+
+        <div class="tl">
+          <div class="track">
+            <div class="rail"></div><div class="plan"></div><div class="fact"></div>
+            <span class="today" style="left:0"></span>
+            <div class="ms warn" style="left:11.8%"><i></i><div class="lb"><b>100 аккаунтов</b><span>01.02 · −9 дн</span></div></div>
+            <div class="ms dn" style="left:19.7%"><i></i><div class="lb"><b>Первый пост</b><span>01.03</span></div></div>
+            <div class="ms" style="left:71.3%"><i></i><div class="lb"><b>300 тыс. в месяц</b><span>01.09</span></div></div>
+            <div class="ms dn" style="left:88.5%"><i></i><div class="lb"><b>Накоплено 2,5 млн</b><span>01.11</span></div></div>
+            <div class="ms end" style="left:100%"><i></i><div class="lb"><b>5 000 000 ₽</b><span>12.12.2027</span></div></div>
+          </div>
+          <div class="months"><span style="left:3.1%">янв</span><span style="left:11.8%">фев</span><span style="left:19.7%">мар</span><span style="left:28.4%">апр</span><span style="left:36.8%">май</span><span style="left:45.5%">июн</span><span style="left:53.9%">июл</span><span style="left:62.6%">авг</span><span style="left:71.3%">сен</span><span style="left:79.8%">окт</span><span style="left:88.5%">ноя</span><span style="left:96.9%">дек</span></div>
+          <div class="legend"><span><i style="background:var(--line-2)"></i>по плану к сегодня</span><span><i style="background:var(--amb)"></i>по факту</span></div>
+        </div>
+
+        <div class="vh"><b>Вехи</b><span class="muted">5 · предложил Гермес по правилам, утвердили вы 20.12</span></div>
+        <section class="panel" style="margin-top:10px">
+          <div class="veh"><time class="num">01.02.2027<small>через 42 дня</small></time>
+            <div><h3>Веха 1 · 100 живых аккаунтов в работе</h3><p>5 партий по 20, выживает 80%. Сейчас в постинге 16, на прогреве 18, готовится 20.</p>
+              <div class="ch"><a href="chains.html">П-05 · постинг <span class="pg"><i style="width:100%"></i></span></a><a href="chains.html">П-06 · прогрев <span class="pg"><i style="width:80%"></i></span></a><a href="chains.html">П-07 · аккаунты <span class="pg"><i style="width:30%"></i></span></a><a class="miss" href="templates.html">П-08 · не запущена</a><a class="miss" href="templates.html">П-09 · не запущена</a></div>
+              <div class="push"><i class="av sm">Г</i><span>По темпу «партия в неделю» веха закроется 10.02. Запустить П-08 в четверг 24.12, и успеваем к 01.02.</span><div class="a"><button class="btn sm acc">Подтвердить</button><button class="btn sm">Другая дата</button></div></div></div>
+            <span class="chip amb">отстаём</span></div>
+          <div class="veh"><time class="num">01.03.2027<small>через 70 дней</small></time>
+            <div><h3>Веха 2 · Первый пост</h3><p>Не позже 12.06.2027 по правилу «раскачка 6 месяцев». Поставлено с запасом в 3 месяца.</p>
+              <div class="ch"><a href="chains.html">Контент-план на март · без шаблона <span class="pg"><i style="width:0%"></i></span></a></div></div>
+            <span class="chip">по плану</span></div>
+          <div class="veh"><time class="num">01.09.2027<small>через 254 дня</small></time>
+            <div><h3>Веха 3 · Доход 300 тыс. в месяц</h3><p>Через 6 месяцев раскачки после первого поста.</p></div>
+            <span class="chip">ещё не началось</span></div>
+          <div class="veh"><time class="num">01.11.2027<small>через 315 дней</small></time>
+            <div><h3>Веха 4 · Накоплено 2,5 млн</h3><p>Половина суммы; дальше нужно 1,25 млн в месяц.</p></div>
+            <span class="chip">ещё не началось</span></div>
+          <div class="veh"><time class="num">12.12.2027<small>срок цели</small></time>
+            <div><h3>5 000 000 ₽: покупка машины</h3><p>Текущее значение вносите вы или Гермес: «за декабрь пришло 80 тысяч». Можно привязать к полю «деньги» в реестре доходов.</p></div>
+            <span class="chip teal">успеваем, если вехи 1–4 в срок</span></div>
+        </section>
+      </div>
+
+      <aside class="rules">
+        <div class="goals2">
+          <a class="gi on" href="#"><div>Машина за 5 млн<small>12.12.2027 · главная</small></div><span class="r chip amb">−9 дн</span></a>
+          <a class="gi" href="#"><div>Подушка 600 тыс.<small>01.06.2027</small></div><span class="r chip">по плану</span></a>
+        </div>
+        <section class="panel"><div class="ph"><b>Правила расчёта</b><span class="r"><button class="btn sm">+ Правило</button></span></div><div class="pb" style="padding-top:2px;padding-bottom:2px">
+          <ol class="rl">
+            <li><span>1</span>Раскачка от первого поста до дохода: не меньше 6 месяцев</li>
+            <li><span>2</span>Партия: 20 аккаунтов, выживает 80%</li>
+            <li><span>3</span>Для первого поста нужно ≥ 100 живых аккаунтов</li>
+            <li><span>4</span>Темп: одна партия в неделю</li>
+            <li><span>5</span>Запас к каждой вехе: не меньше месяца</li>
+          </ol></div>
+          <div class="pb" style="border-top:1px solid var(--line);display:flex;gap:8px"><button class="btn">Пересчитать вехи</button></div></section>
+        <section class="panel"><div class="ph"><b>Откуда даты</b></div><div class="pb why">
+          <b>Первый пост</b> — срок минус 6 месяцев раскачки (правило 1) = 12.06.2027, минус запас (5) → 01.03.<br><br>
+          <b>100 аккаунтов</b> — к первому посту (3), 5 партий при выживании 80% (2) → 01.02.</div></section>
+        <section class="panel"><div class="ph"><b>Как Гермес подталкивает</b></div><div class="pb why">Строка в утреннем дайджесте и одно предложение в день, когда веха отстаёт. Настойчивость настраивается в <a href="settings.html">Настройках</a>.</div></section>
+      </aside>
+    </div></div>
+
+    <div data-show="empty" class="scroll" style="display:flex"><div class="empty" style="max-width:520px">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></div>
+      <h2>Целей пока нет</h2><p>Цель: измеримый итог и срок. Гермес разложит её на вехи от срока назад по вашим правилам и будет ставить выше задачи, которые ведут к ближайшей вехе.</p>
+      <div class="ex"><span class="muted" style="font-size:12.5px">Например, напишите Гермесу:</span><span class="chip">машина за 5 млн к 12.12.2027, раскачка минимум 6 месяцев</span><span class="chip">подушка 600 тысяч к лету</span></div>
+      <div class="a"><button class="btn pri">+ Цель</button><button class="btn">Описать Гермесу</button></div></div></div>
+  </main>
+</div>
+</body>
+</html>

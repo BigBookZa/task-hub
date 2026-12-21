@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Макеты Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  body{overflow:auto}
+  .wrap{max-width:1180px;margin:0 auto;padding:40px 32px 56px}
+  .hd{display:flex;align-items:flex-end;gap:16px;margin-bottom:28px}
+  .hd h1{font-size:26px;font-weight:700;letter-spacing:-.015em}
+  .hd p{color:var(--muted);margin-top:4px;max-width:70ch}
+  .hd .sp{flex:1}
+  .grp{margin-top:26px}
+  .grp h2{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:10px}
+  .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .cd{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--surface);color:var(--ink);text-decoration:none}
+  .cd:hover{border-color:var(--line-2);box-shadow:var(--shadow)}
+  .cd b{font-weight:600}
+  .cd span{color:var(--muted);font-size:13px}
+  .cd .lk{display:flex;gap:10px;margin-top:6px;font-size:12.5px}
+  .cd .lk a{text-decoration:none}
+  .how{margin-top:30px;padding:14px 16px;border-radius:var(--r-l);background:var(--sunk);font-size:13px;color:var(--ink-2)}
+</style>
+</head>
+<body data-page="index">
+<div class="wrap">
+  <div class="hd"><div><h1>Task Hub · макеты экранов</h1><p>Стиль X1. Каждый экран — в светлой и тёмной теме, с данными и пустой. Переключатели — внизу левого меню на любой странице или ссылками ниже.</p></div><span class="sp"></span><span class="chip" data-show="data">17 экранов</span><span class="chip" data-show="empty">17 экранов · режим «пусто»</span></div>
+
+  <div class="grp"><h2>Цели и каждый день</h2><div class="cards">
+    <a class="cd" href="goals.html"><b>Цели</b><span>Шкала до срока, вехи от срока назад, правила расчёта, «успеваем / отстаём»</span></a>
+    <a class="cd" href="day.html"><b>Мой день</b><span>Полоса главной цели, «Сейчас», утро / день / вечер, Гермес сбоку</span></a>
+    <a class="cd" href="task.html"><b>Задача</b><span>Цепочка, подсказка, чек-лист с подпунктами, «Что сделано», «Гермесу»</span></a>
+    <a class="cd" href="carry.html"><b>Переносы</b><span>Разбор незакрытого после 00:00</span></a>
+    <a class="cd" href="backlog.html"><b>Беклог и идеи</b><span>Задачи без даты, сырые идеи, архив</span></a>
+    <a class="cd" href="telegram.html"><b>Гермес в Telegram</b><span>Дайджесты со строкой цели, напоминания, кнопки</span></a>
+  </div></div>
+
+  <div class="grp"><h2>Конвейер</h2><div class="cards">
+    <a class="cd" href="chains.html"><b>Цепочки</b><span>Связанные задачи шагами: из шаблона «Партия» и без шаблона</span></a>
+    <a class="cd" href="templates.html"><b>Шаблоны · цепочки</b><span>Шаги из типов задач, связи, запуск на дату с вехой</span></a>
+    <a class="cd" href="types.html"><b>Шаблоны · типы задач</b><span>Подсказка, чек-лист по умолчанию, оценка, где используется</span></a>
+  </div></div>
+
+  <div class="grp"><h2>Реестры — ваши, с вашими полями</h2><div class="cards">
+    <a class="cd" href="accounts.html"><b>Реестр · таблица</b><span>«Аккаунты»: сохранённые фильтры, «+ Поле» в заголовке, карточка записи</span></a>
+    <a class="cd" href="board.html"><b>Реестр · доска</b><span>Колонки по полю-списку, перетаскивание меняет статус</span></a>
+    <a class="cd" href="fields.html"><b>Поля и новый реестр</b><span>Типы полей, дата с напоминанием, ссылки на записи; пустой вид — создание реестра</span></a>
+    <a class="cd" href="proxies.html"><b>Реестр «Прокси»</b><span>Пример второго реестра с проверкой</span></a>
+    <a class="cd" href="payments.html"><b>Реестр «Оплаты»</b><span>Поле «дата с напоминанием»: «Оплачено», повтор</span></a>
+  </div></div>
+
+  <div class="grp"><h2>Знания и система</h2><div class="cards">
+    <a class="cd" href="kb.html"><b>Справочник</b><span>Длинные инструкции, версии, правки от Гермеса</span></a>
+    <a class="cd" href="journal.html"><b>Журнал Гермеса</b><span>Каждое действие с источником и «Откатить»</span></a>
+    <a class="cd" href="settings.html"><b>Настройки</b><span>Время, дайджесты, настойчивость по целям, модели</span></a>
+  </div></div>
+
+  <div class="how">Быстрые ссылки: <a href="day.html?theme=dark">тёмная тема</a> · <a href="task.html?herm=off">свёрнутый Гермес</a> · <a href="day.html?state=empty">пустые экраны</a> · <a href="day.html?theme=light&amp;state=data">вернуть как было</a>. Выбор запоминается в браузере.</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,197 @@
+// «Шаблоны → Цепочки»: шаги шаблона со связями «блокирует» и запуск на дату.
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, type Part, type Template, type TplStep } from "../api";
+import { Icon } from "../components/Icon";
+import { Shell } from "../components/Shell";
+import { DayInput, Dialog, Empty, useData, useUi } from "../components/ui";
+import { addDays, dur, longDay, PART_RU, range } from "../util";
+
+export function TplTabs({ on, c }: { on: "tpl" | "types"; c?: { templates: number; types: number } }) {
+  return (
+    <div className="tabs">
+      <Link className={on === "tpl" ? "on" : ""} to="/templates">Цепочки<span className="num">{c?.templates || ""}</span></Link>
+      <Link className={on === "types" ? "on" : ""} to="/types">Типы задач<span className="num">{c?.types || ""}</span></Link>
+    </div>
+  );
+}
+
+export default function Templates() {
+  const ui = useUi();
+  const nav = useNavigate();
+  const params = useParams();
+  const [list] = useData(api.templates);
+  const [counts] = useData(api.counts);
+  const [making, setMaking] = useState(false);
+  const sel = list?.find((t) => t.id === Number(params.id)) || list?.[0];
+
+  return (
+    <Shell aside="none">
+      <div className="scr-tpl fill">
+        <div className="top"><h1>Шаблоны</h1><span className="sp" />
+          <button className="btn" disabled title="Гермес соберёт шаблон по описанию — когда будет подключён">Описать Гермесу</button>
+          <button className="btn pri" onClick={() => setMaking(true)}>+ Шаблон цепочки</button></div>
+        <TplTabs on="tpl" c={counts} />
+        {list && list.length === 0 ? (
+          <div className="scroll" style={{ display: "flex" }}>
+            <Empty icon="templates" title="Шаблонов цепочек нет" text="Шаблон цепочки: повторяющийся набор шагов со связями «блокирует». Каждый шаг становится задачей своего типа. Запуск на дату создаёт цепочку с готовыми задачами.">
+              <button className="btn pri" onClick={() => setMaking(true)}>+ Шаблон цепочки</button>
+              <Link className="btn" to="/types">Сначала типы задач</Link>
+            </Empty>
+          </div>
+        ) : (
+          <div className="split">
+            <div className="tlist">
+              {(list || []).map((t) => (
+                <Link key={t.id} className={"tc" + (t.id === sel?.id ? " on" : "")} to={`/templates/${t.id}`}>
+                  <b>{t.name}</b><small>{t.steps.length} {t.steps.length < 5 ? "шага" : "шагов"} · запускался {t.runs} раз</small>
+                </Link>
+              ))}
+            </div>
+            {sel ? <Editor key={sel.id} tpl={sel} /> : <div />}
+            {sel ? <Run key={"r" + sel.id} tpl={sel} today={counts?.today} /> : <div />}
+          </div>
+        )}
+      </div>
+      {making && <NameDialog title="Новый шаблон цепочки" label="Название" placeholder="Партия" onClose={() => setMaking(false)}
+        onSave={async (name) => {
+          try {
+            const t = await api.createTemplate({ name, steps: [{ type_id: null, title: "Первый шаг", short: "", day_offset: 0, duration_days: 1, part: null, link_hard: true }] });
+            ui.toast(`Шаблон «${t.name}» создан`, { undoLast: true });
+            setMaking(false);
+            nav(`/templates/${t.id}`);
+          } catch (e) { ui.fail(e); }
+        }} />}
+    </Shell>
+  );
+}
+
+export function NameDialog({ title, label, placeholder, onSave, onClose }: {
+  title: string; label: string; placeholder?: string; onSave: (v: string) => void; onClose: () => void;
+}) {
+  const [v, setV] = useState("");
+  return (
+    <Dialog title={title} onClose={onClose} foot={<><button className="btn" onClick={onClose}>Отмена</button><button className="btn pri" disabled={!v.trim()} onClick={() => onSave(v.trim())}>Создать</button></>}>
+      <div className="field"><label htmlFor="nd">{label}</label><input id="nd" className="inp" autoFocus value={v} placeholder={placeholder}
+        onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && v.trim() && onSave(v.trim())} /></div>
+    </Dialog>
+  );
+}
+
+const when = (s: TplStep) => {
+  const d = s.duration_days > 1 ? `день ${s.day_offset}–${s.day_offset + s.duration_days - 1}` : `день ${s.day_offset}`;
+  return s.part ? `${d} · ${PART_RU[s.part]}` : d;
+};
+
+function Editor({ tpl }: { tpl: Template }) {
+  const ui = useUi();
+  const nav = useNavigate();
+  const [types] = useData(api.types);
+  const [name, setName] = useState(tpl.name);
+  const [desc, setDesc] = useState(tpl.description);
+  const [steps, setSteps] = useState<TplStep[]>(tpl.steps);
+  const [open, setOpen] = useState<number | null>(null);
+  useEffect(() => { setSteps(tpl.steps); setName(tpl.name); setDesc(tpl.description); }, [tpl]);
+  const dirty = JSON.stringify(steps) !== JSON.stringify(tpl.steps);
+
+  const saveMeta = async (b: { name?: string; description?: string }) => {
+    try { await api.putTemplate(tpl.id, b); } catch (e) { ui.fail(e); }
+  };
+  const saveSteps = async () => {
+    try { await api.putTemplate(tpl.id, { steps }); setOpen(null); ui.toast("Шаги сохранены", { undoLast: true }); } catch (e) { ui.fail(e); }
+  };
+  const upd = (i: number, p: Partial<TplStep>) => setSteps((xs) => xs.map((s, k) => (k === i ? { ...s, ...p } : s)));
+  const moveStep = (i: number, d: number) => setSteps((xs) => { const a = [...xs]; [a[i], a[i + d]] = [a[i + d], a[i]]; return a; });
+
+  return (
+    <div className="ed">
+      <input className="name" aria-label="Название шаблона" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== tpl.name && saveMeta({ name })} />
+      <textarea className="desc" rows={2} aria-label="Описание шаблона" placeholder="Что это за цепочка, когда её запускать" value={desc}
+        onChange={(e) => setDesc(e.target.value)} onBlur={() => desc !== tpl.description && saveMeta({ description: desc })} />
+      <div className="toolbar" style={{ padding: "0 0 12px" }}>
+        <b style={{ fontWeight: 600 }}>Шаги</b><span className="muted">{steps.length}</span><span className="sp" />
+        {dirty && <><button className="btn sm" onClick={() => { setSteps(tpl.steps); setOpen(null); }}>Отменить</button><button className="btn sm pri" onClick={saveSteps}>Сохранить шаги</button></>}
+        <button className="btn sm" onClick={() => { setSteps((xs) => [...xs, { type_id: null, title: "", short: "", day_offset: xs.length ? xs[xs.length - 1].day_offset + xs[xs.length - 1].duration_days - 1 : 0, duration_days: 1, part: null, link_hard: true }]); setOpen(steps.length); }}>+ Шаг</button>
+      </div>
+      <div className="steps">
+        {steps.map((s, i) => {
+          const t = types?.find((x) => x.id === s.type_id);
+          const title = s.title || t?.default_title || t?.name || "Без названия";
+          const est = t?.estimate_min;
+          return (
+            <div key={i}>
+              <div className={"sp2" + (open === i ? " open" : "")}>
+                <span className="n">{i + 1}</span>
+                <div style={{ minWidth: 0 }}>
+                  <b>{title}</b>
+                  <small>{t ? <>тип <Link to={`/types/${t.id}`}>«{t.name}»</Link>{t.hint ? " · подсказка" : ""}{t.checklist.length ? ` · чек-лист ${t.checklist.length}` : ""}</> : "без типа"}{s.short ? ` · в полосе: «${s.short}»` : ""}</small>
+                </div>
+                <div className="chips">
+                  <span className="chip">{when(s)}</span>
+                  {est ? <span className="chip">{dur(est)}{s.duration_days > 1 ? "/день" : ""}</span> : null}
+                  <span className="ctl">
+                    <button className="btn sm ghost" aria-label="Выше" disabled={i === 0} onClick={() => moveStep(i, -1)}><Icon n="arrowUp" size={14} /></button>
+                    <button className="btn sm ghost" aria-label="Ниже" disabled={i === steps.length - 1} onClick={() => moveStep(i, 1)}><Icon n="arrowDown" size={14} /></button>
+                    <button className="btn sm ghost" onClick={() => setOpen(open === i ? null : i)}>{open === i ? "Свернуть" : "Изменить"}</button>
+                  </span>
+                </div>
+                {open === i && (
+                  <div className="form">
+                    <div className="field wide"><label>Название задачи ({"{N}"} — число при запуске)</label><input className="inp" value={s.title} placeholder={t?.default_title || "Название"} onChange={(e) => upd(i, { title: e.target.value })} /></div>
+                    <div className="field"><label>Тип задачи</label><select className="inp" value={s.type_id ?? ""} onChange={(e) => upd(i, { type_id: e.target.value ? Number(e.target.value) : null })}><option value="">без типа</option>{(types || []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+                    <div className="field"><label>Подпись в полосе</label><input className="inp" value={s.short} placeholder="Аккаунты" onChange={(e) => upd(i, { short: e.target.value })} /></div>
+                    <div className="field"><label>Часть дня</label><select className="inp" value={s.part ?? ""} onChange={(e) => upd(i, { part: (e.target.value || null) as Part | null })}><option value="">из типа</option><option value="morning">утро</option><option value="day">день</option><option value="evening">вечер</option></select></div>
+                    <div className="field"><label>День от начала</label><input className="inp num" type="number" min={0} value={s.day_offset} onChange={(e) => upd(i, { day_offset: Number(e.target.value) })} /></div>
+                    <div className="field"><label>Сколько дней</label><input className="inp num" type="number" min={1} value={s.duration_days} onChange={(e) => upd(i, { duration_days: Math.max(1, Number(e.target.value)) })} /></div>
+                    <div className="field" style={{ justifyContent: "flex-end" }}><button className="btn sm danger" onClick={() => { setSteps((xs) => xs.filter((_, k) => k !== i)); setOpen(null); }}>Удалить шаг</button></div>
+                  </div>
+                )}
+              </div>
+              {i < steps.length - 1 && (
+                <div className="lnk"><i />
+                  <button className={"chip" + (s.link_hard ? " red" : "")} onClick={() => upd(i, { link_hard: !s.link_hard })} title="Переключить жёсткую и мягкую связь">блокирует</button>
+                  шаг {i + 2} — {s.link_hard ? "жёсткая связь" : "мягкая связь: можно начать раньше с предупреждением"}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ marginTop: 24 }}>
+        <button className="btn sm ghost danger" onClick={async () => {
+          try { await api.deleteTemplate(tpl.id); ui.toast(`Шаблон «${tpl.name}» удалён`, { undoLast: true }); nav("/templates"); } catch (e) { ui.fail(e); }
+        }}>Удалить шаблон</button>
+      </div>
+    </div>
+  );
+}
+
+function Run({ tpl, today }: { tpl: Template; today?: string }) {
+  const ui = useUi();
+  const nav = useNavigate();
+  const [name, setName] = useState("");
+  const [n, setN] = useState("");
+  const [start, setStart] = useState("");
+  const defName = `${tpl.name} ${tpl.runs + 1}`;
+  const usesN = tpl.steps.some((s) => (s.title || "").includes("{N}"));
+  const first = start || (today ? addDays(today, 1) : "");
+  const [pv] = useData(() => (first ? api.preview(tpl.id, first, n || undefined) : Promise.resolve([])), [tpl, first, n]);
+  const run = async () => {
+    try {
+      const c = await api.runTemplate(tpl.id, { start: first, name: name.trim() || defName, n: n || null });
+      ui.toast(`Запущено: ${c.name}, ${c.total} задач`, { undoLast: true });
+      nav(`/chains/${c.id}`);
+    } catch (e) { ui.fail(e); }
+  };
+  return (
+    <aside className="side">
+      <h2>Запустить на дату</h2>
+      <div className="field"><label htmlFor="r-name">Название цепочки</label><input id="r-name" className="inp" value={name} placeholder={defName} onChange={(e) => setName(e.target.value)} /></div>
+      {usesN && <div className="field"><label htmlFor="r-n">Сколько ({"{N}"})</label><input id="r-n" className="inp num" inputMode="numeric" value={n} placeholder="20" onChange={(e) => setN(e.target.value)} /></div>}
+      <div className="field"><label htmlFor="r-day">Первый день{first ? ` · ${longDay(first)}` : ""}</label><DayInput id="r-day" today={today || ""} value={first} onPick={setStart} /></div>
+      <div className="pv">{(pv || []).map((p) => <div key={p.pos}><span>{p.title}</span><span>{range(p.day, p.until_day)}{p.part ? " " + PART_RU[p.part] : ""}</span></div>)}</div>
+      <button className="btn pri wide" style={{ marginTop: 14 }} disabled={!first} onClick={run}>Запустить на дату</button>
+      <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>Каждый шаг станет задачей своего типа с подсказкой и чек-листом, шаги свяжутся «блокирует». Запуск можно откатить из журнала.</p>
+    </aside>
+  );
+}

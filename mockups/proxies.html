@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Прокси — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 24px 14px}
+  .tile{border:1px solid var(--line);border-radius:var(--r-l);padding:12px 14px;background:var(--raise)}
+  .tile small{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px}
+  .tile b{display:block;font-size:22px;font-weight:700;margin-top:2px}
+  .tile b span{font-size:13px;font-weight:500;color:var(--muted)}
+  .bar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:8px;background:var(--line)}
+  .bar i{display:block}
+  .tblw{flex:1;overflow:auto;min-height:0}
+  .tbl td:first-child,.tbl th:first-child{padding-left:24px}
+  .tbl td:last-child,.tbl th:last-child{padding-right:24px}
+  .ms{display:inline-block;min-width:44px;text-align:right}
+  .lat{display:inline-flex;align-items:center;gap:6px}
+  .herm{display:flex;align-items:center;gap:10px;margin:0 24px 14px;padding:10px 12px;border-radius:var(--r);background:var(--acc-soft);font-size:13.5px}
+  .herm .a{margin-left:auto;display:flex;gap:6px}
+</style>
+</head>
+<body data-page="proxies">
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Прокси</h1><span class="sub" data-show="data">50 в двух пачках · проверены сегодня в 09:40</span><span class="sp"></span>
+      <button class="btn" data-show="data">Проверить все</button><a class="btn" href="fields.html">Поля</a><button class="btn">Импорт списка</button><button class="btn pri">+ Запись</button></div>
+
+    <div data-show="data" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="tiles">
+        <div class="tile"><small><i class="dot" style="background:var(--teal)"></i>Живые</small><b class="num">44 <span>из 50</span></b><div class="bar"><i style="width:88%;background:var(--teal)"></i><i style="width:8%;background:var(--amb)"></i><i style="width:4%;background:var(--red)"></i></div></div>
+        <div class="tile"><small><i class="dot" style="background:var(--amb)"></i>Медленные · больше 800 мс</small><b class="num">4</b></div>
+        <div class="tile"><small><i class="dot" style="background:var(--red)"></i>Не отвечают</small><b class="num">2</b></div>
+        <div class="tile"><small>Свободны, без аккаунта</small><b class="num">12</b></div>
+      </div>
+      <div class="herm"><i class="av sm">Г</i><span>Два прокси MobileProxy не ответили дважды подряд. Аккаунт acc-0707 переведён в «пересоздать».</span><div class="a"><button class="btn sm">Заменить из свободных</button><a class="btn sm ghost" href="journal.html">Откатить</a></div></div>
+      <div class="toolbar">
+        <span class="filter">Статус: <b>все</b></span><span class="filter">Провайдер: <b>все</b></span><span class="filter">Тип: <b>любой</b></span><span class="filter">Гео: <b>любое</b></span>
+      </div>
+      <div class="tblw"><table class="tbl">
+        <tr><th>Имя</th><th>Хост : порт</th><th>Провайдер</th><th>Тип</th><th>Гео</th><th>Аккаунт</th><th class="r">Отклик</th><th class="sort">Проверен</th><th>Статус</th><th class="r">Оплачен до</th></tr>
+        <tr><td>mp-ru-120</td><td class="mono">91.•••.•••.18 : 30120</td><td>MobileProxy</td><td>моб. 4G</td><td>RU · Екб</td><td><a href="accounts.html">acc-0707</a></td><td class="r mono">—</td><td class="mono">сегодня 09:40</td><td><span class="chip red">не отвечает</span></td><td class="r mono">05.01</td></tr>
+        <tr><td>mp-ru-121</td><td class="mono">91.•••.•••.18 : 30121</td><td>MobileProxy</td><td>моб. 4G</td><td>RU · Екб</td><td class="muted">свободен</td><td class="r mono">—</td><td class="mono">сегодня 09:40</td><td><span class="chip red">не отвечает</span></td><td class="r mono">05.01</td></tr>
+        <tr><td>mp-ru-114</td><td class="mono">91.•••.•••.18 : 30114</td><td>MobileProxy</td><td>моб. 4G</td><td>RU · Екб</td><td><a href="accounts.html">acc-0701</a></td><td class="r mono">312 мс</td><td class="mono">сегодня 09:40</td><td><span class="chip teal">живой</span></td><td class="r mono">05.01</td></tr>
+        <tr><td>mp-ru-115</td><td class="mono">91.•••.•••.18 : 30115</td><td>MobileProxy</td><td>моб. 4G</td><td>RU · Екб</td><td><a href="accounts.html">acc-0702</a></td><td class="r mono">298 мс</td><td class="mono">сегодня 09:40</td><td><span class="chip teal">живой</span></td><td class="r mono">05.01</td></tr>
+        <tr><td>mp-ru-087</td><td class="mono">91.•••.•••.44 : 30087</td><td>MobileProxy</td><td>моб. 4G</td><td>RU · Мск</td><td><a href="accounts.html">acc-0611</a></td><td class="r mono">946 мс</td><td class="mono">сегодня 09:40</td><td><span class="chip amb">медленный</span></td><td class="r mono">05.01</td></tr>
+        <tr><td>mp-ru-088</td><td class="mono">91.•••.•••.44 : 30088</td><td>MobileProxy</td><td>моб. 4G</td><td>RU · Мск</td><td><a href="accounts.html">acc-0612</a></td><td class="r mono">402 мс</td><td class="mono">сегодня 09:40</td><td><span class="chip teal">живой</span></td><td class="r mono">05.01</td></tr>
+        <tr><td>rs-de-021</td><td class="mono">185.•••.•••.7 : 8021</td><td>Proxy-Seller</td><td>резидентный</td><td>DE</td><td><a href="accounts.html">acc-0503</a></td><td class="r mono">188 мс</td><td class="mono">сегодня 09:40</td><td><span class="chip teal">живой</span></td><td class="r mono">27.12</td></tr>
+        <tr><td>rs-de-022</td><td class="mono">185.•••.•••.7 : 8022</td><td>Proxy-Seller</td><td>резидентный</td><td>DE</td><td><a href="accounts.html">acc-0504</a></td><td class="r mono">201 мс</td><td class="mono">сегодня 09:40</td><td><span class="chip teal">живой</span></td><td class="r mono">27.12</td></tr>
+        <tr><td>rs-de-026</td><td class="mono">185.•••.•••.7 : 8026</td><td>Proxy-Seller</td><td>резидентный</td><td>DE</td><td><a href="accounts.html">acc-0508</a></td><td class="r mono">864 мс</td><td class="mono">сегодня 09:40</td><td><span class="chip amb">медленный</span></td><td class="r mono">27.12</td></tr>
+        <tr><td>rs-de-040</td><td class="mono">185.•••.•••.7 : 8040</td><td>Proxy-Seller</td><td>резидентный</td><td>DE</td><td class="muted">свободен</td><td class="r mono">176 мс</td><td class="mono">сегодня 09:40</td><td><span class="chip teal">живой</span></td><td class="r mono">27.12</td></tr>
+      </table></div>
+      <div class="note-safe"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Логины и пароли прокси не хранятся: проверка идёт через антидетект на VPS, в реестре только адрес, провайдер и результат.</div>
+    </div>
+
+    <div data-show="empty" class="scroll" style="display:flex"><div class="empty">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+      <h2>Прокси пока нет</h2><p>Вставьте список от провайдера — по строке «хост:порт». Гермес проверит каждый и отметит, какие живые, а какие отдать на замену.</p>
+      <div class="a"><button class="btn pri">Импорт списка</button><button class="btn">+ Прокси</button></div></div></div>
+  </main>
+</div>
+</body>
+</html>

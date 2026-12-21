@@ -1,0 +1,27 @@
+# окружения и сборки
+backend/.venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+# данные
+*.sqlite3
+*.sqlite3-*
+backups/
+# секреты
+.env
+.env.*
+!.env.example
+# служебное
+.claude/settings.local.json
+.unlazy/
+.unlazy-hook-state.json
+.impeccable/review/
+.impeccable/build/
+build/_*/
+build/compare/
+backend/.pytest_tmp/

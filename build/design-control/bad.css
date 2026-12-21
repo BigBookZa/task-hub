@@ -1,0 +1,16 @@
+/* Заведомо плохой файл: положительный контроль гейта G6. В приложение не входит. */
+.bad-label {
+  font-family: "Inter", sans-serif;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #7c3aed, #ec4899);
+  -webkit-background-clip: text;
+  color: transparent;
+}
+.bad-card {
+  border-left: 4px solid #7c3aed;
+  box-shadow: 0 0 40px rgba(124, 58, 237, 0.6);
+  backdrop-filter: blur(20px);
+}

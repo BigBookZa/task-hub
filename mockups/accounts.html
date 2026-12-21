@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Аккаунты — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .vtabs{margin-bottom:12px}
+  .vtabs .addf{color:var(--acc-text)}
+  .seg a{font:500 12.5px Onest,sans-serif;border-radius:7px;padding:4px 10px;color:var(--muted);text-decoration:none}
+  .seg a.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+  .tbl th.addc{width:1%}
+  .tbl th.addc a{color:var(--acc-text);text-decoration:none;font-weight:500}
+  .sum .chip{font-size:12.5px;padding:3px 10px}
+  .sum .chip b{font-weight:600;color:var(--ink)}
+  .tblw{flex:1;overflow:auto;min-height:0}
+  .tbl td:first-child,.tbl th:first-child{padding-left:24px}
+  .tbl td:last-child,.tbl th:last-child{padding-right:24px}
+  .side{padding:0 18px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+  .card-h{display:flex;align-items:center;gap:10px}
+  .card-h b{font-size:17px;font-weight:700}
+  .tl{list-style:none;padding:0;display:flex;flex-direction:column;gap:9px;font-size:13px}
+  .tl li{display:grid;grid-template-columns:44px 1fr;gap:8px;color:var(--ink-2)}
+  .tl li time{color:var(--muted);font-size:12px}
+  .safe{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:var(--r);background:var(--sunk);font-size:12.5px;color:var(--muted)}
+  .safe svg{color:var(--teal);margin-top:1px}
+</style>
+</head>
+<body data-page="accounts">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+
+  <main class="main">
+    <div class="top"><h1>Аккаунты</h1><span class="sub" data-show="data">164 записи</span><span class="sp"></span>
+      <span class="seg" data-show="data"><a class="on" href="accounts.html">Таблица</a><a href="board.html">Доска</a></span>
+      <a class="btn" href="fields.html">Поля</a><button class="btn">Импорт CSV</button><button class="btn pri">+ Запись</button></div>
+
+    <div data-show="data" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="tabs vtabs"><a class="on" href="#">Все<span>164</span></a><a href="#">На прогреве<span>18</span></a><a href="#">Готовы к регистрации<span>12</span></a><a href="#">Бан за неделю<span>5</span></a><a href="#" class="addf">+ Фильтр</a></div>
+      <div class="toolbar">
+        <span class="filter">Статус: <b>все</b></span><span class="filter">Партия: <b>все</b></span><span class="filter">Прокси: <b>любой</b></span><span class="filter">Группировать: <b>нет</b></span>
+        <span class="sp" style="flex:1"></span><span class="muted" style="font-size:12.5px">выбрано 1</span><button class="btn sm">Сменить статус</button><button class="btn sm">В партию</button>
+      </div>
+      <div class="tblw"><table class="tbl">
+        <tr><th style="width:36px"><i class="cb"></i></th><th class="sort">Логин</th><th>Почта</th><th>Партия</th><th>Прокси</th><th>Статус</th><th class="r">Обновлён</th><th class="addc"><a href="fields.html" title="Добавить поле">+ Поле</a></th></tr>
+        <tr class="sel"><td><i class="cb on"></i></td><td>acc-0707</td><td class="mono">a.0707@mail.example</td><td>П-07</td><td class="mono">mp-ru-120</td><td><span class="chip red">пересоздать</span></td><td class="r mono">10:12</td><td></td></tr>
+        <tr><td><i class="cb"></i></td><td>acc-0701</td><td class="mono">a.0701@mail.example</td><td>П-07</td><td class="mono">mp-ru-114</td><td><span class="chip teal">готов</span></td><td class="r mono">09:58</td><td></td></tr>
+        <tr><td><i class="cb"></i></td><td>acc-0702</td><td class="mono">a.0702@mail.example</td><td>П-07</td><td class="mono">mp-ru-115</td><td><span class="chip teal">готов</span></td><td class="r mono">09:58</td><td></td></tr>
+        <tr><td><i class="cb"></i></td><td>acc-0703</td><td class="mono">a.0703@mail.example</td><td>П-07</td><td class="mono">mp-ru-116</td><td><span class="chip">подготовка</span></td><td class="r mono">вчера 21:40</td><td></td></tr>
+        <tr><td><i class="cb"></i></td><td>acc-0611</td><td class="mono">a.0611@mail.example</td><td>П-06</td><td class="mono">mp-ru-087</td><td><span class="chip amb">прогрев · д3</span></td><td class="r mono">вчера 18:05</td><td></td></tr>
+        <tr><td><i class="cb"></i></td><td>acc-0612</td><td class="mono">a.0612@mail.example</td><td>П-06</td><td class="mono">mp-ru-088</td><td><span class="chip amb">прогрев · д3</span></td><td class="r mono">вчера 18:05</td><td></td></tr>
+        <tr><td><i class="cb"></i></td><td>acc-0614</td><td class="mono">a.0614@mail.example</td><td>П-06</td><td class="mono">mp-ru-090</td><td><span class="chip red">бан</span></td><td class="r mono">19.12 14:22</td><td></td></tr>
+        <tr><td><i class="cb"></i></td><td>acc-0503</td><td class="mono">a.0503@mail.example</td><td>П-05</td><td class="mono">rs-de-021</td><td><span class="chip grn">постинг</span></td><td class="r mono">19.12 20:00</td><td></td></tr>
+        <tr><td><i class="cb"></i></td><td>acc-0504</td><td class="mono">a.0504@mail.example</td><td>П-05</td><td class="mono">rs-de-022</td><td><span class="chip grn">постинг</span></td><td class="r mono">19.12 20:00</td><td></td></tr>
+        <tr><td><i class="cb"></i></td><td>acc-0508</td><td class="mono">a.0508@mail.example</td><td>П-05</td><td class="mono">rs-de-026</td><td><span class="chip grn">постинг</span></td><td class="r mono">19.12 20:00</td><td></td></tr>
+        <tr><td><i class="cb"></i></td><td>acc-0512</td><td class="mono">a.0512@mail.example</td><td>П-05</td><td class="mono">rs-de-030</td><td><span class="chip grn">постинг</span></td><td class="r mono">19.12 20:00</td><td></td></tr>
+        <tr><td><i class="cb"></i></td><td>acc-0515</td><td class="mono">a.0515@mail.example</td><td>П-05</td><td class="mono">rs-de-033</td><td><span class="chip red">бан</span></td><td class="r mono">18.12 11:47</td><td></td></tr>
+      </table></div>
+      <div class="note-safe"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Реестр не хранит паролей, кодов и cookie — они остаются в антидетекте и менеджере паролей. Здесь только логин, почта, статус и связи.</div>
+    </div>
+
+    <div data-show="empty" class="scroll" style="display:flex"><div class="empty">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M17 11a3 3 0 1 0 0-6M21.5 20a5 5 0 0 0-4-4.9"/></svg></div>
+      <h2>В реестре «Аккаунты» пока нет записей</h2><p>Поля уже есть: логин, почта, статус, партия, прокси. Добавьте запись, загрузите CSV или скажите Гермесу «заведи 20 аккаунтов из файла». Паролей реестр не хранит.</p>
+      <div class="a"><button class="btn pri">Импорт CSV</button><button class="btn">+ Аккаунт</button></div></div></div>
+  </main>
+
+  <aside class="aside">
+    <div class="ah"><div><b data-show="data">acc-0707</b><b data-show="empty">Карточка аккаунта</b><span data-show="data">П-07 · VK</span></div><span class="r" data-show="data"><button class="btn sm">Изменить</button></span></div>
+    <div class="side" data-show="data">
+      <section class="panel"><div class="pb">
+        <dl class="kv">
+          <dt>Статус</dt><dd><span class="chip red">пересоздать</span></dd>
+          <dt>Партия</dt><dd><a href="chains.html">П-07</a> · шаг 2</dd>
+          <dt>Прокси</dt><dd><a href="proxies.html" class="num">mp-ru-120</a><span class="chip red">не отвечает</span></dd>
+          <dt>Почта</dt><dd class="num">a.0707@mail.example</dd>
+          <dt>Телефон</dt><dd class="num">+7 9•• •• 07</dd>
+          <dt>Антидетект</dt><dd>профиль 0707</dd>
+          <dt>Создан</dt><dd class="num">20.12 · Гермес из CSV</dd>
+        </dl></div></section>
+      <section class="panel"><div class="ph"><b>История</b></div><div class="pb">
+        <ul class="tl">
+          <li><time class="num">10:12</time><span>Гермес: статус «пересоздать» — прокси не прошёл проверку дважды</span></li>
+          <li><time class="num">09:58</time><span>Привязан прокси mp-ru-120</span></li>
+          <li><time class="num">20.12</time><span>Добавлен в партию П-07</span></li>
+        </ul></div></section>
+      <section class="panel"><div class="ph"><b>Задачи</b><span class="muted">1</span></div><div class="pb" style="padding:6px 8px">
+        <a class="row" href="task.html" style="grid-template-columns:18px minmax(0,1fr) auto"><i class="ic prog"></i><span class="t">Подготовить 20 аккаунтов</span><span class="chip">П-07 · 2/5</span></a></div></section>
+      <div class="safe"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Пароль от этого аккаунта — в менеджере паролей, запись «acc-0707». Гермес его не видит.</div>
+    </div>
+    <div data-show="empty" style="display:flex;flex:1"><div class="empty sm">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>
+      <p>Выберите аккаунт в таблице — здесь появятся статус, партия, прокси и история.</p></div></div>
+  </aside>
+</div>
+</body>
+</html>

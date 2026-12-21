@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Шаблоны — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .split{display:grid;grid-template-columns:280px minmax(0,1fr) 320px;flex:1;min-height:0;border-top:1px solid var(--line)}
+  .tl{border-right:1px solid var(--line);overflow:auto;padding:10px}
+  .tc{display:block;padding:12px;border-radius:var(--r-l);color:var(--ink);text-decoration:none;margin-bottom:6px}
+  .tc:hover{background:var(--sunk)}
+  .tc.on{background:var(--acc-soft)}
+  .tc b{display:block;font-weight:600}
+  .tc small{color:var(--muted);font-size:12.5px}
+  .ed{overflow:auto;padding:18px 24px 24px}
+  .ed .name{font-size:22px;font-weight:700;border:0;background:none;color:var(--ink);font-family:Onest,sans-serif;padding:0;width:100%}
+  .ed .desc{color:var(--muted);margin:4px 0 16px}
+  .steps{display:flex;flex-direction:column;gap:0}
+  .sp2{display:grid;grid-template-columns:28px minmax(0,1fr) 120px 110px 28px;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--raise)}
+  .sp2 .n{width:24px;height:24px;border-radius:8px;background:var(--sunk);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--ink-2)}
+  .sp2 b{font-weight:600;display:block}
+  .sp2 small{color:var(--muted);font-size:12px}
+  .sp2 .drag{color:var(--muted);cursor:grab;text-align:center}
+  .link{display:flex;align-items:center;gap:8px;padding:4px 0 4px 24px;font-size:12px;color:var(--muted)}
+  .link i{width:2px;height:18px;background:var(--line-2);margin-left:1px}
+  .link .chip{font-size:12px}
+  .sp2 small a{color:var(--acc-text);text-decoration:none}
+  .run{border-left:1px solid var(--line);padding:18px;overflow:auto;background:var(--bg)}
+  .run h2{font-size:15px;font-weight:600;margin-bottom:10px}
+  .pv{margin-top:12px;font-size:13px}
+  .pv div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+  .pv span:last-child{color:var(--muted)}
+</style>
+</head>
+<body data-page="templates">
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Шаблоны</h1><span class="sp"></span><button class="btn">Описать Гермесу</button><button class="btn pri">+ Шаблон цепочки</button></div>
+    <div class="tabs"><a class="on" href="templates.html">Цепочки<span data-show="data">2</span></a><a href="types.html">Типы задач<span data-show="data">5</span></a></div>
+
+    <div class="split" data-show="data" style="border-top:0">
+      <div class="tl">
+        <a class="tc on" href="#"><b>Партия</b><small>5 шагов · запускался 7 раз</small></a>
+        <a class="tc" href="#"><b>Малая партия (тест провайдера)</b><small>4 шага · запускался 1 раз</small></a>
+      </div>
+      <div class="ed">
+        <input class="name" value="Партия">
+        <p class="desc">Полный цикл: от проверки прокси до постинга. Шаги идут по порядку, каждый блокирует следующий.</p>
+        <div class="toolbar" style="padding:0 0 12px"><b style="font-weight:600">Шаги</b><span class="muted">5</span><span class="sp" style="flex:1"></span><button class="btn sm">+ Шаг</button></div>
+        <div class="steps">
+          <div class="sp2"><span class="n">1</span><div><b>Проверить прокси</b><small>тип <a href="types.html">«Проверка прокси»</a> · подсказка · чек-лист 2</small></div><span class="chip">день 0 · утро</span><span class="chip">30 мин</span><span class="drag">⋮⋮</span></div>
+          <div class="link"><i></i><span class="chip red">блокирует</span>шаг 2 — жёсткая связь</div>
+          <div class="sp2"><span class="n">2</span><div><b>Подготовить {N} аккаунтов</b><small>тип <a href="types.html">«Подготовка аккаунтов»</a> · подсказка · чек-лист 4</small></div><span class="chip">день 0 · утро</span><span class="chip">2 ч</span><span class="drag">⋮⋮</span></div>
+          <div class="link"><i></i><span class="chip red">блокирует</span>шаг 3 — жёсткая связь</div>
+          <div class="sp2"><span class="n">3</span><div><b>Зарегистрировать {N} аккаунтов</b><small>тип <a href="types.html">«Регистрация аккаунтов»</a> · подсказка · чек-лист 5</small></div><span class="chip">день 0 · день</span><span class="chip">2 ч</span><span class="drag">⋮⋮</span></div>
+          <div class="link"><i></i><span class="chip">блокирует</span>шаг 4 — мягкая связь: можно начать раньше с предупреждением</div>
+          <div class="sp2"><span class="n">4</span><div><b>Отправить на прогрев</b><small>тип <a href="types.html">«Прогрев»</a> · 5 дней, напоминание каждый день</small></div><span class="chip">день 1–5</span><span class="chip">20 мин/день</span><span class="drag">⋮⋮</span></div>
+          <div class="link"><i></i><span class="chip red">блокирует</span>шаг 5 — жёсткая связь</div>
+          <div class="sp2"><span class="n">5</span><div><b>Запустить постинг</b><small>тип <a href="types.html">«Запуск постинга»</a> · подсказка</small></div><span class="chip">день 6 · вечер</span><span class="chip">1 ч</span><span class="drag">⋮⋮</span></div>
+        </div>
+      </div>
+      <aside class="run">
+        <h2>Запустить на дату</h2>
+        <div class="field"><label>Название партии</label><input class="inp" value="П-08"></div>
+        <div class="field" style="margin-top:10px"><label>Сколько аккаунтов ({N})</label><input class="inp" value="20"></div>
+        <div class="field" style="margin-top:10px"><label>Первый день</label><div class="inp select">чт, 24 декабря</div></div>
+        <div class="field" style="margin-top:10px"><label>Веха цели</label><div class="inp select">100 аккаунтов · Машина за 5 млн</div></div>
+        <div class="pv"><div><span>Проверить прокси</span><span>24.12 утро</span></div><div><span>Подготовить 20 аккаунтов</span><span>24.12 утро</span></div><div><span>Зарегистрировать</span><span>24.12 день</span></div><div><span>Прогрев</span><span>25–29.12</span></div><div><span>Постинг</span><span>30.12 вечер</span></div></div>
+        <button class="btn pri" style="width:100%;justify-content:center;margin-top:14px">Запустить на дату</button>
+        <p class="muted" style="font-size:12px;margin-top:8px">Каждый шаг станет задачей своего типа с подсказкой и чек-листом. Гермес утром напишет в Telegram, с чего начать.</p>
+      </aside>
+    </div>
+
+    <div class="scroll" data-show="empty" style="display:flex"><div class="empty">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6M9 13h6"/></svg></div>
+      <h2>Шаблонов цепочек нет</h2><p>Шаблон цепочки: повторяющийся набор шагов со связями «блокирует». Каждый шаг становится задачей своего типа. Запуск на дату создаёт цепочку с готовыми задачами.</p>
+      <p style="font-size:13px">Проще всего описать словами: <span class="chip">партия: прокси, аккаунты, регистрация, прогрев 5 дней, постинг</span></p>
+      <div class="a"><button class="btn pri">Описать Гермесу</button><button class="btn">+ Шаблон цепочки</button></div></div></div>
+  </main>
+</div>
+</body>
+</html>

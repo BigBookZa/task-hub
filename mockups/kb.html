@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Справочник — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .split{display:grid;grid-template-columns:250px minmax(0,1fr);flex:1;min-height:0}
+  .al{border-right:1px solid var(--line);overflow:auto;padding:10px}
+  .al a{display:block;padding:9px 10px;border-radius:var(--r);color:var(--ink);text-decoration:none;margin-bottom:2px}
+  .al a:hover{background:var(--sunk)}
+  .al a.on{background:var(--acc-soft)}
+  .al a small{display:block;color:var(--muted);font-size:12px}
+  .al .al-h{font-size:12px;color:var(--muted);font-weight:500;padding:10px 10px 4px}
+  .art{overflow:auto;padding:20px 28px 28px}
+  .art h2{font-size:22px;font-weight:700;letter-spacing:-.01em}
+  .art .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 18px;color:var(--muted);font-size:12.5px}
+  .art h3{font-size:15px;font-weight:600;margin:18px 0 8px}
+  .art p{color:var(--ink-2);max-width:62ch}
+  .art ol{padding-left:20px;color:var(--ink-2);max-width:62ch;display:flex;flex-direction:column;gap:6px}
+  .art ol li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
+  .art mark{background:var(--amb-soft);color:var(--ink);border-radius:4px;padding:0 3px}
+  .call{margin-top:14px;padding:10px 12px;background:var(--amb-soft);border-radius:var(--r);font-size:13.5px;color:var(--ink);max-width:62ch}
+  .call b{display:block;font-weight:600;color:var(--amb-text);font-size:12.5px;margin-bottom:2px}
+  .used{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);align-items:center}
+  .side{padding:0 18px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+  .diff{font-size:13px;line-height:1.55;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+  .diff del{background:var(--red-soft);color:var(--red-text);text-decoration:line-through;border-radius:4px;padding:0 3px}
+  .diff ins{background:var(--grn-soft);color:var(--grn-text);text-decoration:none;border-radius:4px;padding:0 3px}
+  .why{font-size:12.5px;color:var(--muted);padding:0 12px 10px}
+  .ver{list-style:none;padding:0}
+  .ver li{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .ver li:last-child{border-bottom:0}
+  .ver b{font-weight:600}
+  .ver span{color:var(--muted);font-size:12px}
+  .ver a{font-size:12.5px;text-decoration:none}
+</style>
+</head>
+<body data-page="kb">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+
+  <main class="main">
+    <div class="top"><h1>Справочник</h1><span class="sp"></span>
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Найти в справочнике<kbd>/</kbd></div>
+      <button class="btn pri">+ Статья</button></div>
+    <div class="tabs"><button class="on">Инструкции<span data-show="data">12</span></button><button>Экспресс-справка<span data-show="data">9</span></button><button>Комментарии<span data-show="data">3</span></button></div>
+
+    <div class="split" data-show="data">
+      <div class="al">
+        <div class="al-h">Конвейер</div>
+        <a href="#">Проверка прокси<small>v4 · к шагу 1 шаблона</small></a>
+        <a href="#">Подготовка аккаунтов<small>v7 · к шагу 2</small></a>
+        <a href="#" class="on">Регистрация через SIM<small>v3 · к шагу 3</small></a>
+        <a href="#">Прогрев: 5 дней<small>v5 · к шагу 4</small></a>
+        <a href="#">Постинг: расписание<small>v2 · к шагу 5</small></a>
+        <div class="al-h">Инфраструктура</div>
+        <a href="#">Антидетект: обновление<small>v2</small></a>
+        <a href="#">Перезапуск Гермеса на VPS<small>v1</small></a>
+      </div>
+      <article class="art">
+        <h2>Регистрация через SIM</h2>
+        <div class="meta"><span class="chip">Инструкция</span><span>версия 3 · правил Гермес 19.12, принято вами</span><span>· 6 мин чтения</span></div>
+        <p>Регистрируем аккаунты партии после того, как у всех готов профиль антидетекта и привязан живой прокси. Делать днём: утром площадка чаще просит повторный код.</p>
+        <h3>Порядок</h3>
+        <ol>
+          <li>Откройте профиль аккаунта в антидетекте и проверьте IP: город должен совпасть с прокси из реестра.</li>
+          <li>Возьмите номер в сервисе SMS-активаций. <mark>Если код не пришёл за 3 минуты, отмените номер: деньги вернутся.</mark></li>
+          <li>Заполните имя и дату рождения из карточки аккаунта, фото берите из папки партии.</li>
+          <li>Сразу после входа отметьте аккаунт в реестре статусом «зарегистрирован» или скажите Гермесу «acc-0701 готов».</li>
+          <li>Не больше 5 регистраций с одного прокси подряд, между ними пауза 10 минут.</li>
+        </ol>
+        <div class="call"><b>Стоп-сигнал</b>Если площадка просит фото документа, не продолжайте. Аккаунт в статус «пересоздать», прокси — на проверку.</div>
+        <div class="used">Используется в:<a class="chip" href="templates.html">шаблон «Партия» · шаг 3</a><a class="chip" href="task.html">Зарегистрировать 20 аккаунтов</a></div>
+      </article>
+    </div>
+
+    <div data-show="empty" class="scroll" style="display:flex"><div class="empty">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg></div>
+      <h2>Справочник пуст</h2><p>Здесь будут инструкции к шагам шаблона, экспресс-справка с короткими ответами на «как это делается» и комментарии, оставленные в задачах. Гермес читает всё это, когда помогает с задачей.</p>
+      <div class="a"><button class="btn pri">+ Инструкция</button><button class="btn">+ Экспресс-справка</button></div></div></div>
+  </main>
+
+  <aside class="aside">
+    <div class="ah"><i class="av">Г</i><div><b>Гермес</b><span data-show="data">по статье «Регистрация через SIM»</span><span data-show="empty">в сети</span></div></div>
+    <div class="side" data-show="data">
+      <section class="conf"><div class="h">Гермес предлагает правку<span>шаг 2</span></div>
+        <div class="diff">
+          <span>Если код не пришёл за <del>3 минуты</del> <ins>5 минут</ins>, отмените номер: деньги вернутся.</span>
+        </div>
+        <div class="why">В П-06 и П-07 из 38 кодов 9 пришли на 4-й минуте, из-за этого отменено 6 рабочих номеров.</div>
+        <div class="a"><button class="btn sm teal">Принять</button><button class="btn sm">Изменить</button><button class="btn sm ghost">Отклонить</button></div>
+      </section>
+      <section class="panel"><div class="ph"><b>История версий</b><span class="muted">3</span></div><div class="pb" style="padding-top:2px;padding-bottom:2px">
+        <ul class="ver">
+          <li><b>v3</b><span>19.12 · Гермес, вы приняли: пауза 10 минут между регистрациями</span><a href="#">Сравнить</a></li>
+          <li><b>v2</b><span>12.12 · вы: шаг про фото документа</span><a href="#">Вернуть</a></li>
+          <li><b>v1</b><span>05.12 · вы: первая версия</span><a href="#">Вернуть</a></li>
+        </ul></div></section>
+      <section class="panel"><div class="ph"><b>Комментарии</b><span class="muted">1</span></div><div class="pb" style="font-size:13px;color:var(--ink-2)">
+        «На П-06 SMS-сервис тормозил вечером, утром всё ок» <span class="muted">· из задачи «Зарегистрировать 18 аккаунтов», 15.12</span></div></section>
+    </div>
+    <div data-show="empty" style="display:flex;flex:1"><div class="empty sm">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>
+      <p>Когда появятся статьи, здесь будут история версий и правки, которые предлагает Гермес после выполненных задач.</p></div></div>
+  </aside>
+</div>
+</body>
+</html>

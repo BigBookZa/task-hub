@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Поля реестра — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .fw{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line)}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;padding:20px 24px 32px;align-items:start}
+  .fl{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
+  .fl th{text-align:left;font-weight:500;font-size:12px;color:var(--muted);padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .fl td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .fl tr:last-child td{border-bottom:0}
+  .fl tr.sel td{background:var(--acc-soft)}
+  .fl .h{color:var(--muted);cursor:grab;width:20px}
+  .fl b{font-weight:600}
+  .fl small{display:block;color:var(--muted);font-size:12px}
+  .ty{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);white-space:nowrap}
+  .ty i{width:22px;height:22px;border-radius:6px;background:var(--sunk);display:grid;place-items:center;font-style:normal;font-size:11.5px;font-weight:600;color:var(--muted)}
+  .vals{display:flex;gap:4px;flex-wrap:wrap}
+  .nf .pb{display:flex;flex-direction:column;gap:12px}
+  .types{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .types div{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:13px;border-bottom:1px solid var(--line)}
+  .types div:last-child{border-bottom:0}
+  .types div small{margin-left:auto;color:var(--muted);font-size:12px}
+  .types div.on{background:var(--acc-soft);font-weight:600}
+  .sub2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .warn b{margin-right:4px}
+  .warn{display:block;padding:9px 11px;border-radius:var(--r);background:var(--amb-soft);font-size:12.5px;color:var(--ink)}
+  .warn b{color:var(--amb-text)}
+  .nw{display:flex;flex-direction:column;gap:12px;width:100%;max-width:460px;text-align:left;margin-top:6px}
+</style>
+</head>
+<body data-page="fields" data-nav="accounts">
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><div class="crumbs" data-show="data"><a href="accounts.html">Аккаунты</a>›</div><h1 data-show="data">Поля</h1><h1 data-show="empty">Новый реестр</h1><span class="sub" data-show="data">8 полей · 164 записи</span><span class="sp"></span><a class="btn" href="accounts.html" data-show="data">К таблице</a></div>
+
+    <div class="fw" data-show="data"><div class="cols">
+      <section class="panel">
+        <table class="fl">
+          <tr><th></th><th>Поле</th><th>Тип поля</th><th>Значения и связи</th><th>Обязательное</th><th>В таблице</th></tr>
+          <tr><td class="h">⋮⋮</td><td><b>Логин</b><small>уникальное</small></td><td><span class="ty"><i>Аа</i>Текст</span></td><td class="muted">—</td><td><i class="tog on"></i></td><td><i class="tog on"></i></td></tr>
+          <tr><td class="h">⋮⋮</td><td><b>Почта</b></td><td><span class="ty"><i>Аа</i>Текст</span></td><td class="muted">—</td><td><i class="tog"></i></td><td><i class="tog on"></i></td></tr>
+          <tr><td class="h">⋮⋮</td><td><b>Телефон</b></td><td><span class="ty"><i>Аа</i>Текст</span></td><td class="muted">—</td><td><i class="tog"></i></td><td><i class="tog"></i></td></tr>
+          <tr><td class="h">⋮⋮</td><td><b>Статус</b><small>колонки доски</small></td><td><span class="ty"><i>◉</i>Список-статус</span></td><td><div class="vals"><span class="chip">подготовка</span><span class="chip teal">готов</span><span class="chip amb">прогрев</span><span class="chip grn">постинг</span><span class="chip red">бан</span><span class="muted" style="font-size:12px">ещё 1</span></div></td><td><i class="tog on"></i></td><td><i class="tog on"></i></td></tr>
+          <tr><td class="h">⋮⋮</td><td><b>Партия</b></td><td><span class="ty"><i>≡</i>Ссылка на цепочку</span></td><td class="muted">цепочки любого шаблона</td><td><i class="tog"></i></td><td><i class="tog on"></i></td></tr>
+          <tr class="sel"><td class="h">⋮⋮</td><td><b>Прокси</b></td><td><span class="ty"><i>⇢</i>Ссылка на запись</span></td><td>реестр <a href="proxies.html">«Прокси»</a> · одна запись</td><td><i class="tog"></i></td><td><i class="tog on"></i></td></tr>
+          <tr><td class="h">⋮⋮</td><td><b>Площадка</b></td><td><span class="ty"><i>◉</i>Список-статус</span></td><td><div class="vals"><span class="chip">VK</span><span class="chip">Telegram</span></div></td><td><i class="tog"></i></td><td><i class="tog"></i></td></tr>
+          <tr><td class="h">⋮⋮</td><td><b>Обновлён</b><small>ставится само</small></td><td><span class="ty"><i>31</i>Дата</span></td><td class="muted">—</td><td><i class="tog"></i></td><td><i class="tog on"></i></td></tr>
+        </table>
+        <div class="note-safe"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Поля для паролей, токенов и ключей не бывает. Если в названии поля «пароль», «токен» или «ключ», Task Hub предупредит.</div>
+      </section>
+
+      <section class="panel nf"><div class="ph"><b>Новое поле</b></div><div class="pb">
+        <div class="field"><label>Название</label><div class="inp">Продлить до</div></div>
+        <div class="field"><label>Тип поля</label>
+          <div class="types">
+            <div>Текст</div><div>Число</div><div>Деньги<small>₽, сумма в таблице</small></div><div>Дата</div>
+            <div class="on">Дата с напоминанием<small>для оплат и продлений</small></div>
+            <div>Список-статус<small>цвета, колонки доски</small></div><div>Флажок</div><div>Ссылка (URL)</div>
+            <div>Ссылка на запись<small>другого реестра</small></div><div>Ссылка на задачу или цепочку</div>
+          </div></div>
+        <div class="sub2"><div class="field"><label>Напомнить за</label><div class="inp select">3 дня</div></div><div class="field"><label>Повтор</label><div class="inp select">каждый месяц</div></div></div>
+        <p class="muted" style="font-size:12.5px">У записи появится кнопка «Оплачено»: дата сдвинется на период, Гермес напомнит в Telegram.</p>
+        <div style="display:flex;gap:8px"><button class="btn pri">Добавить поле</button><button class="btn">Отмена</button></div>
+        <div class="warn"><b>Пример предупреждения:</b>поле «Пароль от почты» похоже на секрет. Храните его в менеджере паролей, а здесь только ссылку на запись.</div>
+      </div></section>
+    </div></div>
+
+    <div data-show="empty" class="scroll" style="display:flex"><div class="empty" style="max-width:520px">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg></div>
+      <h2>Свой реестр со своими полями</h2><p>Назовите реестр и добавьте первое поле. Остальные поля можно добавлять прямо в таблице кнопкой «+ Поле».</p>
+      <div class="nw">
+        <div class="field"><label>Название реестра</label><div class="inp">SIM-карты</div></div>
+        <div class="field"><label>Первое поле</label><div class="inp">Номер · Текст</div></div>
+        <span class="muted" style="font-size:12.5px">Или опишите Гермесу: <span class="chip">заведи реестр SIM-карт: номер, оператор, баланс, продлить до</span> — он покажет поля на подтверждение.</span>
+      </div>
+      <div class="a"><button class="btn pri">Создать реестр</button><button class="btn">Описать Гермесу</button></div></div></div>
+  </main>
+</div>
+</body>
+</html>

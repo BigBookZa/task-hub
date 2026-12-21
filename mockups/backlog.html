@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Беклог и идеи — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;padding:14px 24px 24px;min-height:0;flex:1;overflow:hidden}
+  .colh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .colh h2{font-size:15px;font-weight:600}
+  .colh .r{margin-left:auto;display:flex;gap:6px}
+  .bl{border:1px solid var(--line);border-radius:var(--r-l);overflow:auto;background:var(--raise);padding:4px 0}
+  .bl .row{border-radius:0;border-bottom:1px solid var(--line);grid-template-columns:18px minmax(0,1fr) auto auto;min-height:46px}
+  .bl .row:last-child{border:0}
+  .bl .row .t small{display:block;font-size:12px;color:var(--muted)}
+  .bl .row .t{white-space:normal}
+  .ideas{display:flex;flex-direction:column;gap:10px;overflow:auto}
+  .idea{border:1px solid var(--line);border-radius:var(--r-l);padding:12px 14px;background:var(--raise)}
+  .idea p{font-size:14px}
+  .idea .f{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:var(--muted)}
+  .idea .f .r{margin-left:auto;display:flex;gap:6px}
+  .quick{display:flex;gap:8px;margin-bottom:10px}
+  .quick .inp{flex:1}
+</style>
+</head>
+<body data-page="backlog">
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Беклог и идеи</h1><span class="sp"></span><div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Поиск по беклогу, идеям и архиву</div><button class="btn pri">+ Задача</button></div>
+    <div class="tabs"><a class="on" href="#">Беклог<span data-show="data">14</span></a><a href="#">Идеи<span data-show="data">5</span></a><a href="#">Архив<span data-show="data">212</span></a></div>
+
+    <div class="two" data-show="data">
+      <section style="display:flex;flex-direction:column;min-height:0">
+        <div class="colh"><h2>Беклог</h2><span class="muted">задачи без даты</span><div class="r"><span class="filter">Партия: <b>все</b></span><span class="filter">Сортировка: <b>новые</b></span></div></div>
+        <div class="bl">
+          <div class="row"><i class="ic"></i><span class="t">Сверить расходы на прокси за ноябрь<small>вернулась из переносов · 19.12</small></span><span class="chip">Оплаты</span><button class="btn sm">Запланировать</button></div>
+          <div class="row"><i class="ic"></i><span class="t">Шаблон «Партия»: добавить шаг «Проверка отпечатков»<small>предложил Гермес · 18.12</small></span><span class="chip acc">Гермес</span><button class="btn sm">Запланировать</button></div>
+          <div class="row"><i class="ic"></i><span class="t">Найти запасного прокси-провайдера<small>17.12</small></span><span class="chip">Прокси</span><button class="btn sm">Запланировать</button></div>
+          <div class="row"><i class="ic"></i><span class="t">Экспресс-справка «Что делать при бане на прогреве»<small>16.12</small></span><span class="chip">Справочник</span><button class="btn sm">Запланировать</button></div>
+          <div class="row"><i class="ic"></i><span class="t">Пересоздать аккаунты acc-0707 и acc-0711<small>из чата задачи «Подготовить 20 аккаунтов»</small></span><span class="chip">П-07</span><button class="btn sm">Запланировать</button></div>
+          <div class="row"><i class="ic"></i><span class="t">Перенести реестр прокси из старой таблицы<small>15.12</small></span><span class="chip">Прокси</span><button class="btn sm">Запланировать</button></div>
+          <div class="row"><i class="ic"></i><span class="t">Настроить ночную копию базы на ПК<small>14.12</small></span><span class="chip">Сервер</span><button class="btn sm">Запланировать</button></div>
+        </div>
+      </section>
+      <section style="display:flex;flex-direction:column;min-height:0">
+        <div class="colh"><h2>Идеи</h2><span class="muted">сырые мысли, ещё не задачи</span></div>
+        <div class="quick"><input class="inp" placeholder="Записать идею… (или голосом Гермесу в Telegram)"><button class="btn">Добавить</button></div>
+        <div class="ideas">
+          <div class="idea"><p>Вести на каждую партию «паспорт»: откуда прокси, какой антидетект, сколько выжило после прогрева.</p><div class="f"><i class="ic bulb" style="width:12px;height:12px"></i>20.12 · из Telegram<div class="r"><button class="btn sm">В задачу</button><button class="btn sm ghost">В архив</button></div></div></div>
+          <div class="idea"><p>Сравнить выживаемость аккаунтов П-05 и П-06 — разные провайдеры прокси.</p><div class="f"><i class="ic bulb" style="width:12px;height:12px"></i>19.12<div class="r"><button class="btn sm">В задачу</button><button class="btn sm ghost">В архив</button></div></div></div>
+          <div class="idea"><p>Гермес по пятницам присылает итог недели: партии, расходы, переносы.</p><div class="f"><i class="ic bulb" style="width:12px;height:12px"></i>18.12<div class="r"><button class="btn sm">В задачу</button><button class="btn sm ghost">В архив</button></div></div></div>
+          <div class="idea"><p>Отдельный шаблон для «маленькой партии» на 5 аккаунтов — для тестов нового провайдера.</p><div class="f"><i class="ic bulb" style="width:12px;height:12px"></i>15.12<div class="r"><button class="btn sm">В задачу</button><button class="btn sm ghost">В архив</button></div></div></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="two" data-show="empty">
+      <section class="panel" style="display:flex"><div class="empty"><div class="ico"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg></div><h2>Беклог пуст</h2><p>Сюда попадают задачи без даты: «на когда-нибудь», вернувшиеся из переносов и то, что Гермес записал из чата.</p><div class="a"><button class="btn pri">+ Задача</button></div></div></section>
+      <section class="panel" style="display:flex"><div class="empty"><div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg></div><h2>Идей пока нет</h2><p>Записывайте сюда сырые мысли — или пишите Гермесу в Telegram «идея: …». Из идеи потом делается задача.</p><div class="quick" style="width:100%;margin-top:6px"><input class="inp" placeholder="Записать идею…"><button class="btn">Добавить</button></div></div></section>
+    </div>
+  </main>
+</div>
+</body>
+</html>

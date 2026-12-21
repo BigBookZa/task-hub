@@ -1,0 +1,128 @@
+// «Настройки»: день и время, дайджесты, напоминания, Гермес, подключения. Сохраняются сразу.
+import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { api, type Part, type Settings as S } from "../api";
+import { Icon } from "../components/Icon";
+import { Shell } from "../components/Shell";
+import { useData, useUi } from "../components/ui";
+import { hm, PART_RU, setTz } from "../util";
+
+const ZONES = ["Europe/Kaliningrad", "Europe/Moscow", "Europe/Samara", "Asia/Yekaterinburg", "Asia/Omsk", "Asia/Novosibirsk", "Asia/Krasnoyarsk", "Asia/Irkutsk", "Asia/Yakutsk", "Asia/Vladivostok", "Asia/Magadan", "Asia/Kamchatka"];
+const CITY: Record<string, string> = { "Europe/Kaliningrad": "Калининград", "Europe/Moscow": "Москва", "Europe/Samara": "Самара", "Asia/Yekaterinburg": "Екатеринбург", "Asia/Omsk": "Омск", "Asia/Novosibirsk": "Новосибирск", "Asia/Krasnoyarsk": "Красноярск", "Asia/Irkutsk": "Иркутск", "Asia/Yakutsk": "Якутск", "Asia/Vladivostok": "Владивосток", "Asia/Magadan": "Магадан", "Asia/Kamchatka": "Камчатка" };
+const offset = (z: string) => {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((x) => x.type === "timeZoneName");
+  return (p?.value || "").replace("GMT", "UTC");
+};
+const SECS: [string, string][] = [["day", "День и время"], ["digests", "Дайджесты"], ["reminders", "Напоминания"], ["hermes", "Гермес"], ["conn", "Подключения"]];
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+function Time({ value, label, onSave }: { value: string; label: string; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  return <input className="inp num tm" value={v} inputMode="numeric" maxLength={5} placeholder="ЧЧ:ММ" aria-label={label}
+    onChange={(e) => setV(e.target.value)} onBlur={() => (TIME.test(v) ? v !== value && onSave(v) : setV(value))}
+    onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />;
+}
+
+function Row({ title, sub, children }: { title: string; sub: ReactNode; children: ReactNode }) {
+  return <div className="set"><div><b>{title}</b><small>{sub}</small></div><div className="c">{children}</div></div>;
+}
+
+export default function Settings() {
+  const ui = useUi();
+  const [s] = useData(api.settings);
+  const [meta] = useData(api.meta);
+  const [v, setV] = useState<S | null>(null);
+  const [parts, setParts] = useState(false);
+  useEffect(() => { if (s) setV(s); }, [s]);
+  const save = async (b: S) => {
+    setV((x) => ({ ...x, ...b }));
+    try { const r = await api.patchSettings(b); if (b.tz) setTz(r.tz); } catch (e) { ui.fail(e); }
+  };
+  if (!v) return <Shell aside="none"><div className="top"><h1>Настройки</h1></div></Shell>;
+  const zones = ZONES.includes(v.tz) ? ZONES : [v.tz, ...ZONES];
+  const tm = (k: string) => <Time value={v[k]} label={k} onSave={(x) => save({ [k]: x })} />;
+  const sel = (k: string, opts: [string | number, string][]) => (
+    <select className="inp" value={v[k]} aria-label={k} onChange={(e) => save({ [k]: typeof opts[0][0] === "number" ? Number(e.target.value) : e.target.value })}>
+      {opts.map(([o, l]) => <option key={o} value={o}>{l}</option>)}
+    </select>
+  );
+  const tog = (k: string, on: unknown = true, off: unknown = false) => (
+    <button className={"tog" + (v[k] === on ? " on" : "")} role="switch" aria-checked={v[k] === on} aria-label={k} onClick={() => save({ [k]: v[k] === on ? off : on })} />
+  );
+  const p = v.parts as Record<Part, [string, string]>;
+
+  return (
+    <Shell aside="none">
+      <div className="scr-settings fill">
+        <div className="top"><h1>Настройки</h1><span className="sub">сохраняются сразу</span></div>
+        <div className="sw"><div className="cols">
+          <nav className="toc">{SECS.map(([id, l]) => <a key={id} href={`#${id}`}>{l}</a>)}</nav>
+          <div>
+            <section className="sec" id="day"><h2>День и время</h2>
+              <div className="panel">
+                <Row title="Часовой пояс" sub="от него считаются «утро», «день», «вечер» и полночь переноса">
+                  <select className="inp" value={v.tz} aria-label="Часовой пояс" onChange={(e) => save({ tz: e.target.value })}>{zones.map((z) => <option key={z} value={z}>{CITY[z] || z}, {offset(z)}</option>)}</select>
+                </Row>
+                <Row title="Части дня" sub={(["morning", "day", "evening"] as Part[]).map((k) => `${PART_RU[k]} ${p[k][0].slice(0, 2)}–${p[k][1].slice(0, 2)}`).join(" · ")}>
+                  <button className="btn sm" onClick={() => setParts(!parts)}>{parts ? "Готово" : "Изменить"}</button>
+                </Row>
+                {parts && (
+                  <div className="set" style={{ gridTemplateColumns: "1fr" }}>
+                    {(["morning", "day", "evening"] as Part[]).map((k) => (
+                      <div key={k} className="parts"><span>{PART_RU[k]}</span>
+                        <Time value={p[k][0]} label={`${PART_RU[k]} с`} onSave={(x) => save({ parts: { ...p, [k]: [x, p[k][1]] } })} />
+                        <span className="muted">—</span>
+                        <Time value={p[k][1]} label={`${PART_RU[k]} до`} onSave={(x) => save({ parts: { ...p, [k]: [p[k][0], x] } })} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <Row title="Перенос незакрытых задач" sub={`в ${v.carry_at} всё невыполненное уходит в «Переносы» на разбор утром`}>{tm("carry_at")}</Row>
+              </div>
+            </section>
+            <section className="sec" id="digests"><h2>Дайджесты</h2><p>Гермес присылает их в Telegram, когда будет подключён</p>
+              <div className="panel">
+                <Row title="Утренний дайджест" sub="задачи на день, переносы со вчера, платежи на неделе">{tm("digest_morning")}</Row>
+                <Row title="Вечерний дайджест" sub="что сделано, что уйдёт в переносы, что запланировано на завтра">{tm("digest_evening")}</Row>
+                <Row title="Тихие часы" sub="Гермес не пишет первым; срочное ждёт утра">
+                  <div className="pair">
+                    <Time value={v.quiet[0]} label="Тихие часы с" onSave={(x) => save({ quiet: [x, v.quiet[1]] })} />
+                    <span className="muted">—</span>
+                    <Time value={v.quiet[1]} label="Тихие часы до" onSave={(x) => save({ quiet: [v.quiet[0], x] })} />
+                  </div>
+                </Row>
+              </div>
+            </section>
+            <section className="sec" id="reminders"><h2>Напоминания</h2>
+              <div className="panel">
+                <Row title="Напоминания об оплате" sub="за сколько дней до платежа писать, если у сервиса не задано своё">{sel("pay_remind_days", [[1, "за 1 день"], [2, "за 2 дня"], [3, "за 3 дня"], [5, "за 5 дней"], [7, "за неделю"]])}</Row>
+                <Row title="Задача, которая ждёт другую" sub="сообщить, когда блокирующий шаг выполнен">{tog("notify_unblocked")}</Row>
+                <Row title="Прогрев" sub="напоминание каждый день прогрева в выбранную часть дня">{sel("warmup_part", [["morning", "утро"], ["day", "день"], ["evening", "вечер"]])}</Row>
+              </div>
+            </section>
+            <section className="sec" id="hermes"><h2>Гермес</h2><p>Что он может сделать сам, а что только после вашего «Подтвердить»</p>
+              <div className="panel">
+                <Row title="Лимит действий без подтверждения" sub="больше изменений за один раз сначала покажет списком">{sel("hermes_bulk_limit", [[1, "до 1 объекта"], [3, "до 3 объектов"], [5, "до 5 объектов"], [10, "до 10 объектов"]])}</Row>
+                <Row title="Удаление и архив" sub="всегда спрашивать">{tog("hermes_delete", "ask", "allow")}</Row>
+                <Row title="Правки справочника" sub="только предлагать, не менять сам">{tog("hermes_kb", "propose", "allow")}</Row>
+                <Row title="Настойчивость по целям" sub="мягко — только в дайджесте; раз в день — одно предложение, когда веха отстаёт; жёстко — пока не решите">{sel("goal_push", [["soft", "мягко"], ["daily", "раз в день"], ["hard", "жёстко"]])}</Row>
+                <Row title="Тон" sub="как Гермес пишет в чате и Telegram">{sel("tone", [["short", "коротко, по делу"], ["detailed", "подробно"]])}</Row>
+              </div>
+            </section>
+            <section className="sec" id="conn"><h2>Подключения</h2>
+              <div className="panel">
+                <div className="set"><div className="conn"><i className="dot" style={{ background: meta?.mcp.last_call ? "var(--teal)" : "var(--line-2)" }} /><div><b>Гермес по MCP</b>
+                  <small>{meta ? `${meta.mcp.tools} инструментов · ${meta.mcp.token_set ? "токен задан" : "токен не задан"} · ${meta.mcp.last_call ? "последний вызов " + hm(meta.mcp.last_call) : "ещё не подключался"}` : "…"}</small></div></div>
+                  <div className="c"><Link className="btn sm" to="/journal">Журнал</Link></div></div>
+                <div className="set"><div className="conn"><i className="dot" style={{ background: "var(--line-2)" }} /><div><b>Telegram-бот</b><small>подключается вместе с Гермесом на VPS</small></div></div><div className="c"><span className="chip">не связан</span></div></div>
+                <div className="set"><div className="conn"><i className="dot" style={{ background: "var(--line-2)" }} /><div><b>Доступ через Tailscale</b><small>после переноса на VPS открывается только с ваших устройств</small></div></div><div className="c"><span className="chip">на ПК</span></div></div>
+              </div>
+              <div className="conn muted" style={{ fontSize: 12.5 }}><Icon n="lock" />Токен MCP, ключи моделей и токен бота лежат в .env на сервере, в интерфейсе их нет.</div>
+            </section>
+          </div>
+        </div></div>
+      </div>
+    </Shell>
+  );
+}
