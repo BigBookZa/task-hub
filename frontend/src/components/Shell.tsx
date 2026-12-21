@@ -24,6 +24,7 @@ function Nav() {
   return (
     <nav className="nav" aria-label="Разделы">
       <Link className="brand" to="/"><i />Task Hub</Link>
+      {it("/goals", "goals", "Цели", c?.goals)}
       {it("/", "day", "Мой день", c?.day_open, ["/task/"])}
       {it("/carry", "carry", "Переносы", c?.carry)}
       {it("/backlog", "backlog", "Беклог и идеи", c ? c.backlog + c.ideas : 0)}

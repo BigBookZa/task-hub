@@ -5,7 +5,8 @@ import { measure } from "./measure";
 
 const SIZES = [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }];
 const PAGES = ["/", "/carry", "/backlog", "/chains", "/templates", "/types", "/journal", "/settings", "/settings/telegram", "TASK",
-  "/registries/new", "REG:Аккаунты", "REG:Аккаунты/board", "REG:Аккаунты/fields", "REG:Прокси", "REG:Прокси/board", "REG:Оплаты"];
+  "/registries/new", "REG:Аккаунты", "REG:Аккаунты/board", "REG:Аккаунты/fields", "REG:Прокси", "REG:Прокси/board", "REG:Оплаты",
+  "/goals", "/goals/new", "GOAL:0", "GOAL:1", "GOAL:2", "GOAL:0/edit", "GOAL:1/edit", "GOAL:0/m/FIRST", "GOAL:0/m/new"];
 // реестры без записей: заготовки и свой реестр с одним полем
 const EMPTY_REG = ["/registries/new", "REG:Аккаунты", "REG:Аккаунты/board", "REG:Аккаунты/fields", "REG:Прокси", "REG:Оплаты", "REG:SIM-карты", "REG:SIM-карты/board"];
 
@@ -16,7 +17,27 @@ async function regPath(page: Page, p: string): Promise<string | null> {
   return r ? `/r/${r.id}${sub ? "/" + sub : ""}` : null;
 }
 
+// цель по номеру в списке; FIRST — первая веха цели
+async function goalPath(page: Page, p: string): Promise<string | null> {
+  const [n, ...rest] = p.slice(5).split("/");
+  const list = await (await page.request.get("/api/goals")).json();
+  const g = list.goals[Number(n)];
+  if (!g) return null;
+  let sub = rest.join("/");
+  if (sub.endsWith("FIRST")) {
+    const full = await (await page.request.get(`/api/goals/${g.id}`)).json();
+    if (!full.milestones?.length) return null;
+    sub = sub.replace("FIRST", String(full.milestones[0].id));
+  }
+  return `/goals/${g.id}${sub ? "/" + sub : ""}`;
+}
+
 async function open(page: Page, path: string) {
+  if (path.startsWith("GOAL:")) {
+    const p = await goalPath(page, path);
+    if (!p) return null;
+    path = p;
+  }
   if (path.startsWith("REG:")) {
     const p = await regPath(page, path);
     if (!p) return null;

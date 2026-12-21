@@ -18,6 +18,8 @@ from .models import DONE
 
 PREFIX = "Task Hub · "
 KINDS = {"morning": "Утренний дайджест", "evening": "Вечерний дайджест"}
+GOALS_JOB = "Цели"
+SILENT = "[SILENT]"
 WEEKDAY = ["понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье"]
 MONTH = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября",
          "декабря"]
@@ -72,6 +74,9 @@ def compose(db: Session, kind: str) -> dict:
         pay = digest_line(db, d)
         if pay:
             lines.append(pay)
+        from .goals import digest_lines as goal_lines
+
+        lines.extend(goal_lines(db, d))
         if not items and not plan["carry"]:
             backlog = len(S.list_tasks(db, state="backlog", kind="task"))
             if backlog:
@@ -101,9 +106,37 @@ def prompt(kind: str) -> str:
             "дайджест не собран».")
 
 
+def goals_prompt(push: str) -> str:
+    """Настойчивость по целям: раз в день — одно предложение, когда веха отстаёт; жёстко — ещё и напоминание о
+    неразобранном предложении каждый день, пока пользователь не решит."""
+    base = ("Это задание Task Hub: подталкивание по целям. Вызови list_goals. Если ни одна цель не отстаёт (signal.level "
+            "не behind и не red) и нет ждущих предложений по целям — ответь ровно " + SILENT + " и больше ничего. "
+            "Иначе для самой отстающей вехи главной цели (или другой отстающей цели) возьми get_goal, посчитай по темпу "
+            "привязанных цепочек, когда веха закроется, и предложи одно действие, которое возвращает в план (запустить "
+            "цепочку из шаблона, поставить задачу на ближайший день, сдвинуть веху) — одним propose_changes с goal_id. "
+            "Если по этой цели уже есть ждущее предложение (get_goal → proposals), нового не делай. "
+            "Пришли пользователю две строки: прогноз («по темпу веха закроется 10.02 — на 9 дней позже») и что "
+            "предлагаешь; кнопка «Подтвердить» — в Task Hub.")
+    if push == "hard":
+        base += (" Если ждущее предложение по цели уже есть — напомни о нём одной строкой: что предлагается и что "
+                 "будет, если не решить сегодня.")
+    else:
+        base += " Если ждущее предложение уже есть и нового сказать нечего — ответь " + SILENT + "."
+    return base
+
+
 def wanted(db: Session) -> dict[str, dict]:
     st = S.get_settings(db)
     out = {}
+    push = st.get("goal_push", "daily")
+    from .goals import active_goals
+
+    if push in ("daily", "hard") and active_goals(db):
+        hh, mm = (int(x) for x in st["digest_morning"].split(":"))
+        mm += 15
+        hh, mm = (hh + mm // 60) % 24, mm % 60
+        out[PREFIX + GOALS_JOB] = {"name": PREFIX + GOALS_JOB, "schedule": f"{mm} {hh} * * *", "timezone": st["tz"],
+                                   "deliver": "telegram", "prompt": goals_prompt(push)}
     for kind, title in KINDS.items():
         if not st.get(f"digest_{kind}_on", True):
             continue

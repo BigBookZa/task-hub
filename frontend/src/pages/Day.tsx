@@ -2,7 +2,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError, type Part, type TaskBrief } from "../api";
-import { askHermes } from "../components/Chat";
+import { askHermes, ProposalCard } from "../components/Chat";
+import { Icon } from "../components/Icon";
+import { sigChip } from "./Goals";
 import { Shell } from "../components/Shell";
 import { NewTask } from "../components/NewTask";
 import { Empty, useData, useUi } from "../components/ui";
@@ -101,6 +103,17 @@ export default function Day() {
           <button className="btn pri" onClick={() => askHermes(undefined, "Собери мне день: посмотри план, переносы, беклог и цепочки и предложи план на сегодня одним списком на подтверждение").catch(ui.fail)} title="Гермес предложит план дня — применится после «Подтвердить»">Собрать день</button>
         </div>
 
+        {plan.goal && (
+          <Link className="goalbar" to={`/goals/${plan.goal.id}`} data-testid="goal-strip">
+            <Icon n="goals" size={15} /><b>{plan.goal.name}</b>
+            <span className="gp"><i style={{ width: `${Math.round(plan.goal.progress * 100)}%`, background: plan.goal.color === "red" ? "var(--red)" : plan.goal.color === "amber" ? "var(--amb)" : "var(--teal)" }} /></span>
+            <span className="gm">{plan.goal.next_milestone ? `веха «${plan.goal.next_milestone.name}» · ${shortDay(plan.goal.next_milestone.day)}` : `${plan.goal.value_text} ${plan.goal.of_text}`}</span>
+            <span className={plan.goal.signal.level === "ok" || plan.goal.signal.level === "none" ? "chip" : sigChip(plan.goal.signal)}>{plan.goal.signal.level === "ok" ? "по плану" : plan.goal.signal.text}</span>
+            <span className="go">к цели →</span>
+          </Link>
+        )}
+        {(plan.goal_proposals || []).length > 0 && <div className="dprop">{plan.goal_proposals!.map((p) => <ProposalCard key={p.id} p={p} />)}</div>}
+
         {empty && !carry.length ? (
           <div className="scroll" style={{ display: "flex" }}>
             <Empty icon="day" title="На сегодня задач нет"
@@ -180,7 +193,7 @@ function Row({ t, sel, nowId, onCheck }: { t: TaskBrief; sel: boolean; nowId: nu
     <div role="listitem" className={"row" + (t.state === "done" ? " x" : "") + (sel ? " sel" : "")} data-task={t.id}
       onClick={(e) => !(e.target as HTMLElement).closest("button") && nav(`/task/${t.id}`)}>
       <button className={statusClass(t, nowId)} onClick={onCheck} aria-label={t.state === "done" ? "Вернуть в работу" : "Отметить готовой"} title={t.state === "done" ? "Вернуть в работу" : "Готово (X)"} />
-      <span className="t">{t.title}{isWaiting(t) && <span className="w">ждёт</span>}</span>
+      <span className="t">{t.title}{t.goal && <span className="gmark" title={`Ведёт к вехе «${t.goal.milestone}» цели «${t.goal.goal}»`} aria-label={`Ведёт к цели «${t.goal.goal}»`}><Icon n="goals" size={13} /></span>}{isWaiting(t) && <span className="w">ждёт</span>}</span>
       {label ? <span className="chip">{label}</span> : <span />}
       <span className="tm num">{right}</span>
     </div>

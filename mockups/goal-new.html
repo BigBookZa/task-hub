@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новая цель — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/goals4.css">
+<script src="assets/app.js"></script>
+<script src="assets/hstatus.js"></script>
+</head>
+<body data-page="goal-new" data-nav="goals">
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><div class="crumbs"><a href="goals.html">Цели</a>›</div><h1>Новая цель</h1>
+      <span class="sp"></span><a class="btn" href="goals.html">Отмена</a><button class="btn pri" id="create">Создать цель</button></div>
+
+    <div class="gform"><div class="gcols">
+      <form class="gmain" onsubmit="return false">
+        <section class="gsec">
+          <h2>Что и к какому сроку</h2>
+          <div class="field"><label for="g-name">Название</label>
+            <input id="g-name" class="inp" data-v-data="Посты в Telegram" placeholder="Например, «Машина за 5 млн» или «Посты в Telegram»"></div>
+          <div class="field"><span class="help" style="font-size:12.5px">Вид цели</span>
+            <div class="opts c3" role="radiogroup" aria-label="Вид цели">
+              <button type="button" class="opt" role="radio" data-kind="accum"><b><i></i>Накопить к сроку</b><span>Значение идёт к цели к дате: 5 млн ₽ к 12.12.2027, долг 300 тыс. → 0 к 01.06.</span></button>
+              <button type="button" class="opt" role="radio" data-kind="rate"><b><i></i>Держать темп</b><span>Каждый период с нуля: 30 постов в месяц, 300 тыс. ₽ в месяц.</span></button>
+              <button type="button" class="opt" role="radio" data-kind="level"><b><i></i>Держать уровень</b><span>Всегда не ниже порога, без срока: подушка 200 тыс., 80 живых аккаунтов.</span></button>
+            </div></div>
+
+          <div class="frow c4" data-for-kind="accum">
+            <div class="field"><label for="a-n">Цель</label><input id="a-n" class="inp num" placeholder="5 000 000"></div>
+            <div class="field"><label for="a-u">Единица</label><input id="a-u" class="inp" placeholder="₽ или постов"></div>
+            <div class="field"><label for="a-d">Срок</label><input id="a-d" class="inp num" placeholder="дд.мм.гггг"></div>
+            <div class="field"><span class="help">Направление</span><span class="seg"><button type="button" class="on">не меньше</button><button type="button">не больше</button></span></div>
+          </div>
+          <div class="frow c2" data-for-kind="accum">
+            <div class="field"><label for="a-from">С чего начинаем <span class="muted">(необязательно)</span></label><input id="a-from" class="inp num" placeholder="0"></div>
+            <p class="help">От этого значения до цели Task Hub ведёт прямую к сроку. Для «снизить долг с 300 тыс. до 0» впишите 300 000 и направление «не больше».</p>
+          </div>
+          <div class="frow c4" data-for-kind="level">
+            <div class="field"><label for="l-n">Порог</label><input id="l-n" class="inp num" data-v-data="80" placeholder="200 000"></div>
+            <div class="field"><label for="l-u">Единица</label><input id="l-u" class="inp" data-v-data="аккаунтов" placeholder="₽ или аккаунтов"></div>
+            <div class="field"><span class="help">Направление</span><span class="seg"><button type="button" class="on">не меньше</button><button type="button">не больше</button></span></div>
+            <p class="help">Без срока и вех: каждый день сравнивается текущее значение с порогом.</p>
+          </div>
+          <div class="frow c4" data-for-kind="rate">
+            <div class="field"><label for="r-n">Сколько</label><input id="r-n" class="inp num" value="30"></div>
+            <div class="field"><label for="r-u">Единица</label><input id="r-u" class="inp" value="постов"></div>
+            <div class="field"><span class="help">За</span><span class="seg"><button type="button">день</button><button type="button">неделю</button><button type="button" class="on">месяц</button></span></div>
+            <div class="field"><span class="help">Направление</span><span class="seg"><button type="button" class="on">не меньше</button><button type="button">не больше</button></span></div>
+          </div>
+          <div class="frow c2" data-for-kind="rate">
+            <div class="field"><label for="r-from">С даты <span class="muted">(необязательно)</span></label><input id="r-from" class="inp num" value="01.10.2026"></div>
+            <p class="help">До этой даты темп не считается и в дайджест не попадает: удобно, когда постинг начнётся только с первой партии.</p>
+          </div>
+
+          <label class="rowtg"><span>Главная цель<small id="main-hint">Полоса на «Моём дне» и приоритет при «Собрать день». Сейчас главная — «Машина за 5 млн».</small></span><span class="tog" id="main-tog"></span></label>
+        </section>
+
+        <section class="gsec">
+          <h2>Откуда значение</h2>
+          <div class="opts c3" role="radiogroup" aria-label="Откуда значение">
+            <button type="button" class="opt" role="radio" data-src="manual"><b><i></i>Вношу я или Гермес</b><span>«За декабрь 28 постов» на странице цели или в чате.</span></button>
+            <button type="button" class="opt" role="radio" data-src="reg"><b><i></i>Считать по реестру</b><span>Число записей или сумма поля. Пересчитывается само.</span></button>
+            <button type="button" class="opt" role="radio" data-src="ratio"><b><i></i>Доля двух счётчиков</b><span>Выживаемость, конверсия: часть записей от всех, в процентах.</span></button>
+          </div>
+
+          <div class="srcbox" data-for-src="manual">
+            <div class="frow c2">
+              <div class="field"><label for="m-cur" data-l-kind="accum">Сейчас</label><label for="m-cur" data-l-kind="rate">За этот период</label><label for="m-cur" data-l-kind="level">Сейчас</label><input id="m-cur" class="inp num" placeholder="0"></div>
+              <p class="help">Каждое значение пишется в журнал и откатывается. Гермесу достаточно сказать: «за декабрь пришло 80 тысяч».</p>
+            </div>
+          </div>
+
+          <div class="srcbox" data-for-src="reg">
+            <div class="frow c2">
+              <div class="field"><label>Реестр</label><span class="inp select" data-t-level="Аккаунты">Посты</span></div>
+              <div class="field"><label>Что считать</label><span class="inp select">Число записей</span></div>
+            </div>
+            <div class="frow c2">
+              <div class="field"><label>Только вкладка <span class="muted">(необязательно)</span></label><span class="inp select" data-t-level="Живые">Опубликованы</span></div>
+              <div class="field" data-for-kind="rate"><label>Делить на периоды по дате</label><span class="inp select">Дата публикации</span></div>
+            </div>
+            <p class="help">Что считать: число записей, сумма поля «деньги» или сумма поля-числа. Для темпа запись относится к месяцу по выбранной дате; без поля-даты — по дате создания.</p>
+          </div>
+
+          <div class="srcbox" data-for-src="ratio">
+            <div class="frow c3">
+              <div class="field"><label>Реестр</label><span class="inp select">Аккаунты</span></div>
+              <div class="field"><label>Часть: вкладка</label><span class="inp select">Постинг</span></div>
+              <div class="field"><label>Из всех: вкладка</label><span class="inp select">Все, кроме подготовки</span></div>
+            </div>
+            <div class="frow c2">
+              <div class="field"><label for="q-min">Считать, когда «из всех» не меньше</label><input id="q-min" class="inp num" value="10"></div>
+              <p class="help">Пока записей меньше, статус «мало данных», а не «отстаём»: 1 бан из 2 аккаунтов не даст тревогу «выживаемость 50%».</p>
+            </div>
+          </div>
+
+          <div class="srcbox" data-for-src="noreg">
+            <p class="help">Реестров пока нет. Заведите, например, «Посты» в разделе «Реестры», и цель будет считаться сама. Пока значение можно вносить вручную.</p>
+            <div><a class="btn sm" href="fields.html?new=1">+ Реестр</a></div>
+          </div>
+        </section>
+
+        <section class="gsec">
+          <h2>Вехи и правила<span>необязательно</span></h2>
+          <div class="field"><label for="g-rules">Правила расчёта, по строке</label>
+            <textarea id="g-rules" class="inp" rows="3" data-v-data="Раскачка канала до 30 постов в месяц: 3 месяца
+Один пост готовится 2 дня" placeholder="Раскачка от первого поста до дохода: не меньше 6 месяцев
+Запас к каждой вехе: не меньше месяца"></textarea></div>
+          <label class="rowtg"><span>Разложить на вехи с Гермесом<small>Гермес посчитает вехи от срока назад по правилам и принесёт карточку «Подтвердить» с датами и «Откуда даты». Сам ничего не создаст.</small></span><span class="tog on"></span></label>
+        </section>
+      </form>
+
+      <aside class="calc">
+        <section class="panel">
+          <div class="ph"><b>Как посчитает Task Hub</b></div>
+          <div class="pb" data-calc="rate-reg">
+            <div><div class="big">18 <span>из 30 постов за декабрь</span></div>
+              <div class="pbar" style="margin-top:10px"><span class="f" style="width:60%"></span><span class="pl" style="left:67.7%"></span></div>
+              <div class="pcap"><span>по факту 18</span><span>по плану к 21.12 — 20</span></div></div>
+            <div><span class="chip amb">отстаём на 2 поста</span></div>
+            <div>
+              <div class="bars sm"><div class="goal" style="bottom:calc(30 / 36 * 88px)"><span>30</span></div>
+                <div class="bar miss"><i style="height:calc(12 / 36 * 88px)"></i><b>12</b></div>
+                <div class="bar miss"><i style="height:calc(19 / 36 * 88px)"></i><b>19</b></div>
+                <div class="bar miss"><i style="height:calc(24 / 36 * 88px)"></i><b>24</b></div>
+                <div class="bar"><i style="height:calc(31 / 36 * 88px)"></i><b>31</b></div>
+                <div class="bar"><i style="height:calc(33 / 36 * 88px)"></i><b>33</b></div>
+                <div class="bar cur"><i style="height:calc(18 / 36 * 88px)"></i><b>18</b></div></div>
+              <div class="blab sm"><span>июл</span><span>авг</span><span>сен</span><span>окт</span><span>ноя</span><span class="cur">дек</span></div>
+              <p class="help" style="margin-top:8px">Выполнено 2 из 3 месяцев с 01.10: октябрь и ноябрь. Июль–сентябрь до даты начала, в счёт не идут.</p></div>
+            <div class="digest"><b>В утреннем дайджесте:</b> «Посты в Telegram: 18 из 30 за декабрь, отстаём на 2. Чтобы успеть, нужно 12 постов за 10 дней».</div>
+          </div>
+          <div class="pb" data-calc="level-reg">
+            <div><div class="big">76 <span>живых аккаунтов, порог 80</span></div>
+              <div class="pbar" style="margin-top:10px"><span class="f" style="width:76%"></span><span class="pl" style="left:80%"></span></div>
+              <div class="pcap"><span>сейчас 76</span><span>порог 80</span></div></div>
+            <div><span class="chip amb">ниже порога 3 дня</span></div>
+            <div>
+              <div class="bars sm"><div class="goal" style="bottom:calc(80 / 100 * 88px)"><span>80</span></div>
+                <div class="bar"><i style="height:calc(84 / 100 * 88px)"></i><b>84</b></div>
+                <div class="bar"><i style="height:calc(86 / 100 * 88px)"></i><b>86</b></div>
+                <div class="bar"><i style="height:calc(83 / 100 * 88px)"></i><b>83</b></div>
+                <div class="bar"><i style="height:calc(81 / 100 * 88px)"></i><b>81</b></div>
+                <div class="bar miss"><i style="height:calc(78 / 100 * 88px)"></i><b>78</b></div>
+                <div class="bar cur"><i style="height:calc(76 / 100 * 88px)"></i><b>76</b></div></div>
+              <div class="blab sm"><span>16.12</span><span>17.12</span><span>18.12</span><span>19.12</span><span>20.12</span><span class="cur">21.12</span></div>
+              <p class="help" style="margin-top:8px">Значение на конец каждого дня. Ниже порога с 19.12: три бана подряд в партии П-06.</p></div>
+            <div class="digest"><b>В утреннем дайджесте:</b> «Живых аккаунтов 76 при пороге 80, третий день ниже. Не хватает 4».</div>
+          </div>
+          <div class="pb" data-calc="none">
+            <p class="help">Заполните цель и откуда брать значение: здесь появится, как Task Hub её посчитает, что будет в полосе «Моего дня» и в утреннем дайджесте.</p>
+            <p class="help">Значение вносится вручную, пока нет реестров. Статус «успеваем / отстаём» считается по прямой от сегодня до срока.</p>
+          </div>
+        </section>
+      </aside>
+    </div></div>
+  </main>
+</div>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const empty = (q.get('state') || localStorage.getItem('th-state') || 'data') === 'empty';
+  let kind = q.get('kind') || (empty ? 'accum' : 'rate');
+  let src = q.get('src') || (empty ? 'manual' : 'reg');
+  if (!empty) {
+    document.querySelectorAll('[data-v-data]').forEach((el) => { el.value = el.dataset.vData; });
+  } else {
+    document.getElementById('main-hint').textContent = 'Полоса на «Моём дне» и приоритет при «Собрать день». Первая цель становится главной сама.';
+    document.getElementById('main-tog').classList.add('on');
+    document.getElementById('create').disabled = true;
+    ['r-n', 'r-u', 'r-from'].forEach((id) => { document.getElementById(id).value = ''; });
+  }
+  const render = () => {
+    document.querySelectorAll('[data-kind]').forEach((b) => { b.classList.toggle('on', b.dataset.kind === kind); b.setAttribute('aria-checked', b.dataset.kind === kind); });
+    document.querySelectorAll('[data-src]').forEach((b) => {
+      const off = empty && b.dataset.src !== 'manual';
+      b.classList.toggle('on', b.dataset.src === src); b.setAttribute('aria-checked', b.dataset.src === src);
+      if (off) b.setAttribute('aria-disabled', 'true');
+    });
+    document.querySelectorAll('[data-for-kind]').forEach((el) => { el.hidden = el.dataset.forKind !== kind; });
+    document.querySelectorAll('[data-l-kind]').forEach((el) => { el.hidden = el.dataset.lKind !== kind; });
+    document.querySelectorAll('[data-for-src]').forEach((el) => {
+      el.hidden = empty ? el.dataset.forSrc !== 'manual' && el.dataset.forSrc !== 'noreg' : el.dataset.forSrc !== src;
+    });
+    document.querySelectorAll('[data-t-level]').forEach((el) => {
+      if (!el.dataset.tDef) el.dataset.tDef = el.textContent;
+      el.textContent = kind === 'level' ? el.dataset.tLevel : el.dataset.tDef;
+    });
+    if (!empty) document.getElementById('g-name').value = { accum: 'Машина за 5 млн', rate: 'Посты в Telegram', level: 'Живые аккаунты' }[kind];
+    const live = !empty && src === 'reg' && (kind === 'rate' || kind === 'level') ? kind + '-reg' : 'none';
+    document.querySelectorAll('[data-calc]').forEach((el) => { el.hidden = el.dataset.calc !== live; });
+  };
+  document.querySelectorAll('[data-kind]').forEach((b) => { b.onclick = () => { kind = b.dataset.kind; render(); }; });
+  document.querySelectorAll('[data-src]').forEach((b) => { b.onclick = () => { if (b.getAttribute('aria-disabled') !== 'true') { src = b.dataset.src; render(); } }; });
+  document.querySelectorAll('.seg').forEach((s) => s.querySelectorAll('button').forEach((b) => { b.onclick = () => { s.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }; }));
+  document.querySelectorAll('.tog').forEach((t) => { t.onclick = () => t.classList.toggle('on'); });
+  render();
+})();
+</script>
+</body>
+</html>

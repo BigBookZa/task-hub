@@ -27,3 +27,4 @@ build/compare/
 backend/.pytest_tmp/
 build/*.log
 build/g11-*.json
+build/tmp/

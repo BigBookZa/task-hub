@@ -17,7 +17,7 @@ export async function measure(page: Page) {
       });
     }
     // прокручиваемые области листают только по вертикали
-    document.querySelectorAll<HTMLElement>(".scroll,.st,.lw,.sw,.blist,.det,.tlist,.ed,.side,.bl,.ideas,.tblw,.list-w,.rside,.bw,.fw,.rnew").forEach((el) => {
+    document.querySelectorAll<HTMLElement>(".scroll,.st,.lw,.sw,.blist,.det,.tlist,.ed,.side,.bl,.ideas,.tblw,.list-w,.rside,.bw,.fw,.rnew,.gw,.gform,.calc,.ved,.tl,.chart").forEach((el) => {
       if (el.offsetParent && el.scrollWidth > el.clientWidth + 4) out.push(`${el.className} по ширине: ${el.scrollWidth} > ${el.clientWidth}`);
     });
     return out;

@@ -274,6 +274,10 @@ textarea.inp{resize:vertical;line-height:1.5}
 .conf ol{list-style:none;padding:4px 12px}
 .conf li{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:13.5px;min-height:30px}
 .conf li .lb{flex:1;min-width:0}
+.conf .pwhy{margin:0 12px 10px;padding:8px 10px;border-radius:var(--r);background:var(--sunk);font-size:12.5px;line-height:1.5;color:var(--ink-2)}
+.conf .pwhy b{display:block;font-weight:600;color:var(--ink);margin-bottom:2px}
+.conf .pwhy p{margin:2px 0 0}
+.conf .pwhy span{color:var(--ink);font-weight:500}
 .conf li .inp{flex:1;min-width:0;padding:3px 8px;font-size:13.5px}
 .conf li.off .lb,.conf li.off .inp{color:var(--muted);text-decoration:line-through}
 .conf li em{margin-left:auto;font-style:normal;color:var(--muted);font-size:12px;white-space:nowrap}

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Цель «держать темп» — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/goals4.css">
+<script src="assets/app.js"></script>
+<script src="assets/hstatus.js"></script>
+<style>
+  .gw{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line)}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;padding:20px 24px 32px}
+  .gh2{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
+  .gh2 h2{font-size:24px;font-weight:700;letter-spacing:-.015em}
+  .gh2 .sub2{color:var(--muted);margin-top:2px}
+  .gh2 .val{margin-left:auto;text-align:right}
+  .gh2 .val b{font-size:22px;font-weight:700}
+  .gh2 .val span{color:var(--muted)}
+  .sig{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px;color:var(--muted)}
+  .chart{margin-top:22px;padding:18px 18px 14px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise)}
+  .chart .hd{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+  .chart .hd b{font-weight:600}
+  .chart .hd span{color:var(--muted);font-size:13px}
+  .legend{display:flex;gap:16px;margin-top:12px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+  .legend i{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:6px;vertical-align:1px}
+  .legend i.dash{height:0;border-top:1.5px dashed var(--ink-2);border-radius:0}
+  .month{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center}
+  .month .pcap{grid-column:1}
+  .vh{margin-top:22px;display:flex;align-items:center;gap:8px}
+  .vh b{font-size:15px;font-weight:600}
+  .veh{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:16px;padding:14px 16px;border-bottom:1px solid var(--line);align-items:start}
+  .veh:last-child{border-bottom:0}
+  .veh time{font-weight:600;font-size:13.5px}
+  .veh time small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+  .veh h3{font-size:14.5px;font-weight:600}
+  .veh p{font-size:13px;color:var(--muted);margin-top:2px}
+  .rules{display:flex;flex-direction:column;gap:12px}
+  .goals2{display:flex;flex-direction:column;gap:6px}
+  .gi{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r);text-decoration:none;color:var(--ink);border:1px solid var(--line);background:var(--raise)}
+  .gi.on{border-color:var(--ink)}
+  .gi small{display:block;color:var(--muted);font-size:12px}
+  .gi .r{margin-left:auto}
+  .why{font-size:12.5px;color:var(--ink-2);line-height:1.55}
+  .why b{font-weight:600}
+  .addv{display:flex;gap:8px;align-items:center}
+  .addv .inp{flex:1}
+</style>
+</head>
+<body data-page="goal-rate" data-nav="goals">
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Цели</h1><span class="sub">Гермес планирует день с оглядкой на главную</span><span class="sp"></span><a class="btn pri" href="goal-new.html">+ Цель</a></div>
+
+    <div class="gw"><div class="cols">
+      <div style="min-width:0">
+        <div class="gh2">
+          <div><h2>Посты в Telegram</h2><div class="sub2">не меньше 30 в месяц · с 01.10.2026</div></div>
+          <div class="val"><span>за декабрь</span><br><b class="num">18</b> <span class="num">из 30 постов</span></div>
+        </div>
+        <div class="sig"><span class="chip amb">отстаём на 2 поста</span><span>по плану к 21.12 — 20 · чтобы успеть, нужно 12 постов за 10 дней</span></div>
+
+        <div class="chart">
+          <div class="hd"><b>По месяцам</b><span>выполнено 2 из 3 с 01.10 · октябрь и ноябрь</span></div>
+          <div class="bars" style="height:170px"><div class="goal" style="bottom:calc(30 / 36 * 150px)"><span>30</span></div>
+            <div class="bar miss"><i style="height:calc(12 / 36 * 150px)"></i><b>12</b></div>
+            <div class="bar miss"><i style="height:calc(19 / 36 * 150px)"></i><b>19</b></div>
+            <div class="bar miss"><i style="height:calc(24 / 36 * 150px)"></i><b>24</b></div>
+            <div class="bar"><i style="height:calc(31 / 36 * 150px)"></i><b>31</b></div>
+            <div class="bar"><i style="height:calc(33 / 36 * 150px)"></i><b>33</b></div>
+            <div class="bar cur"><i style="height:calc(18 / 36 * 150px)"></i><b>18</b></div></div>
+          <div class="blab"><span>июль</span><span>август</span><span>сентябрь</span><span>октябрь</span><span>ноябрь</span><span class="cur">декабрь</span></div>
+          <div class="month">
+            <div class="pbar"><span class="f" style="width:60%"></span><span class="pl" style="left:67.7%"></span></div>
+            <span class="chip amb">−2</span>
+            <div class="pcap"><span>декабрь: по факту 18</span><span>по плану к сегодня 20</span><span>цель 30</span></div>
+          </div>
+          <div class="legend"><span><i style="background:var(--teal)"></i>месяц выполнен</span><span><i style="background:var(--line-2)"></i>не выполнен или до 01.10</span><span><i style="background:var(--amb)"></i>текущий месяц</span><span><i class="dash"></i>цель</span></div>
+        </div>
+
+        <div class="vh"><b>Вехи</b><span class="muted">1 · у темпа вехи необязательны</span></div>
+        <section class="panel" style="margin-top:10px">
+          <div class="veh"><time class="num">01.03.2027<small>через 70 дней</small></time>
+            <div><h3>Темп 60 постов в месяц</h3><p>К первому платному посту канал должен выходить дважды в день. Веха «держать темп»: выполнена, когда за месяц наберётся 60.</p></div>
+            <span class="chip">ещё не началось</span></div>
+        </section>
+      </div>
+
+      <aside class="rules">
+        <div class="goals2">
+          <a class="gi" href="goals.html"><div>Машина за 5 млн<small>12.12.2027 · главная</small></div><span class="r chip amb">−9 дн</span></a>
+          <a class="gi on" href="#"><div>Посты в Telegram<small>30 в месяц</small></div><span class="r chip amb">−2</span></a>
+          <a class="gi" href="#"><div>Подушка 600 тыс.<small>01.06.2027</small></div><span class="r chip">по плану</span></a>
+        </div>
+        <section class="panel"><div class="ph"><b>Откуда значение</b><span class="r"><button class="btn sm">Изменить</button></span></div>
+          <div class="pb why">По реестру <a href="accounts.html">«Посты»</a>: число записей на вкладке «Опубликованы», месяц по полю «Дата публикации». Пересчитывается при каждой правке реестра.</div></section>
+        <section class="panel"><div class="ph"><b>Правила расчёта</b><span class="r"><button class="btn sm">+ Правило</button></span></div><div class="pb why">
+          Раскачка канала до 30 постов в месяц: 3 месяца.<br>Один пост готовится 2 дня.</div>
+          <div class="pb" style="border-top:1px solid var(--line);display:flex;gap:8px"><button class="btn">Пересчитать вехи</button><button class="btn ghost">Сделать главной</button></div></section>
+        <section class="panel"><div class="ph"><b>В дайджесте</b></div><div class="pb why">«Посты в Telegram: 18 из 30 за декабрь, отстаём на 2. Чтобы успеть, нужно 12 постов за 10 дней».</div></section>
+      </aside>
+    </div></div>
+  </main>
+</div>
+</body>
+</html>

@@ -146,6 +146,9 @@ def seed_demo(db: Session) -> None:
 
     seed_registries(db, today)
     db.flush()
+    from .seed_goals import seed_goals
+
+    seed_goals(db, today, [p5, p6, p7], party)
 
 
 def main(path: str) -> None:

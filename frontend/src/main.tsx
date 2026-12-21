@@ -7,6 +7,8 @@ import Backlog from "./pages/Backlog";
 import Carry from "./pages/Carry";
 import Chains from "./pages/Chains";
 import Day from "./pages/Day";
+import GoalForm from "./pages/GoalForm";
+import Goals from "./pages/Goals";
 import Journal from "./pages/Journal";
 import RegistryPage from "./pages/Registry";
 import RegistryNew from "./pages/RegistryNew";
@@ -20,8 +22,9 @@ import { getTitleMark, onTitleMark, setTz } from "./util";
 import "./styles/base.css";
 import "./styles/screens.css";
 import "./styles/registries.css";
+import "./styles/goals.css";
 
-const TITLES: [RegExp, string][] = [[/^\/task/, "Задача"], [/^\/carry/, "Переносы"], [/^\/backlog/, "Беклог и идеи"], [/^\/chains/, "Цепочки"],
+const TITLES: [RegExp, string][] = [[/^\/goals\/new/, "Новая цель"], [/^\/goals/, "Цели"], [/^\/task/, "Задача"], [/^\/carry/, "Переносы"], [/^\/backlog/, "Беклог и идеи"], [/^\/chains/, "Цепочки"],
   [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/registries/, "Новый реестр"], [/^\/r\//, "Реестр"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"]];
 const title = () => {
   const t = TITLES.find(([r]) => r.test(location.pathname))?.[1] || "Мой день";
@@ -41,6 +44,11 @@ api.settings().then((s) => setTz(s.tz)).catch(() => undefined).finally(() => {
           <Routes>
             <Route path="/" element={<Day />} />
             <Route path="/task/:id" element={<Task />} />
+            <Route path="/goals" element={<Goals />} />
+            <Route path="/goals/new" element={<GoalForm />} />
+            <Route path="/goals/:id" element={<Goals />} />
+            <Route path="/goals/:id/edit" element={<GoalForm />} />
+            <Route path="/goals/:id/m/:mid" element={<Goals />} />
             <Route path="/carry" element={<Carry />} />
             <Route path="/backlog" element={<Backlog />} />
             <Route path="/chains" element={<Chains />} />

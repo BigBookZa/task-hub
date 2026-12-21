@@ -194,6 +194,7 @@ class Proposal(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     group_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    goal_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)  # карточка на странице цели
 
 
 class ChatThread(Base):
@@ -281,8 +282,75 @@ class RegView(Base):
     pos: Mapped[float] = mapped_column(Float, default=0)
 
 
+# ---------- цели (этап 4) ----------
+
+GOAL_KINDS = ("accum", "rate", "level")
+PERIODS = ("day", "week", "month")
+
+
+class Goal(Base):
+    """Цель. kind: accum — накопить к сроку (deadline, start_value), rate — держать темп за period с since,
+    level — держать уровень. direction: ge — не меньше, le — не больше. source — откуда значение:
+    {type: manual} | {type: reg, registry_id, view_id, measure: count|sum, field_id, date_field_id} |
+    {type: ratio, registry_id, num_view_id, den_view_id, min_den, date_field_id}. state: active | reached | closed."""
+
+    __tablename__ = "goal"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(8), default="accum")
+    target: Mapped[float] = mapped_column(Float, default=0)
+    unit: Mapped[str] = mapped_column(String(40), default="")
+    direction: Mapped[str] = mapped_column(String(2), default="ge")
+    deadline: Mapped[date | None] = mapped_column(Date, nullable=True)
+    start_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    period: Mapped[str | None] = mapped_column(String(6), nullable=True)
+    since: Mapped[date | None] = mapped_column(Date, nullable=True)
+    is_main: Mapped[bool] = mapped_column(Boolean, default=False)
+    state: Mapped[str] = mapped_column(String(10), default="active")
+    source: Mapped[dict] = mapped_column(JSON, default=dict)
+    rules: Mapped[str] = mapped_column(Text, default="")
+    pos: Mapped[float] = mapped_column(Float, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Milestone(Base):
+    """Веха цели. measure — None или {target, direction, source} того же устройства, что у цели.
+    links — [{type: chain|task|template, id, label?}]: template — цепочка, которую ещё не запустили.
+    done — отмечена вручную. why — «Откуда даты». origin — кто завёл: me | hermes."""
+
+    __tablename__ = "milestone"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goal.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    day: Mapped[date] = mapped_column(Date)
+    note: Mapped[str] = mapped_column(Text, default="")
+    why: Mapped[str] = mapped_column(Text, default="")
+    measure: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    links: Mapped[list] = mapped_column(JSON, default=list)
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    origin: Mapped[str] = mapped_column(String(10), default="me")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class GoalValue(Base):
+    """Значение цели или вехи на день. auto=False — внёс пользователь или Гермес (в истории, откатывается);
+    auto=True — ежедневный снимок значения по реестру (вне истории), из него «ниже порога N дней».
+    У темпа значение вручную — за период, в который попадает day."""
+
+    __tablename__ = "goal_value"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goal.id", ondelete="CASCADE"), index=True)
+    milestone_id: Mapped[int | None] = mapped_column(ForeignKey("milestone.id", ondelete="CASCADE"), nullable=True)
+    day: Mapped[date] = mapped_column(Date)
+    value: Mapped[float] = mapped_column(Float)
+    auto: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 TRACKED = {
     m.__tablename__: m
     for m in (Task, Link, Chain, TaskType, HintVersion, ChainTemplate, TemplateStep, ChecklistItem, Comment, Setting,
-              Registry, RegField, Record, RegView)
+              Registry, RegField, Record, RegView, Goal, Milestone, GoalValue)
 }

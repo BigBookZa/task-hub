@@ -1,0 +1,93 @@
+/* Этап 4 «Цели»: форма новой цели, правка вехи, цель «держать темп». Поверх app.css, те же токены. */
+
+[hidden]{display:none!important}
+
+/* ---------- форма новой цели ---------- */
+.gform{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line)}
+.gcols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;padding:20px 24px 32px;align-items:start}
+.gsec{display:flex;flex-direction:column;gap:14px;padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.gsec:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
+.gsec h2{font-size:15px;font-weight:600}
+.gsec h2 span{font-weight:400;color:var(--muted);margin-left:6px}
+.frow{display:grid;gap:12px;align-items:end}
+.frow.c3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+.frow.c2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.frow.c4{grid-template-columns:120px 140px minmax(0,1fr) minmax(0,1fr)}
+.field .seg{align-self:flex-start}
+.field .seg button{padding:6px 12px;font-size:13px;white-space:nowrap}
+.frow.cfit{grid-template-columns:minmax(0,1fr) auto}
+.inp.num{font-variant-numeric:tabular-nums}
+textarea.inp{resize:vertical;line-height:1.5;font-family:Onest,sans-serif}
+.help{font-size:12.5px;color:var(--muted);line-height:1.5}
+
+/* выбор вида и источника: варианты-плашки с одной строкой пояснения */
+.opts{display:grid;gap:8px}
+.opts.c2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.opts.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.opt{display:flex;flex-direction:column;gap:3px;text-align:left;font:inherit;color:var(--ink);background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;cursor:pointer}
+.opt:hover{border-color:var(--line-2)}
+.opt b{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:8px}
+.opt b i{width:14px;height:14px;border-radius:50%;border:1.6px solid var(--line-2);flex:0 0 auto}
+.opt span{font-size:12.5px;color:var(--muted);line-height:1.45;padding-left:22px}
+.opt.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.opt.on b i{border-color:var(--ink);background:radial-gradient(circle,var(--ink) 0 3.5px,transparent 4px)}
+.opt[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.rowtg{display:flex;align-items:center;gap:12px;font-size:13.5px}
+.rowtg span small{display:block;color:var(--muted);font-size:12.5px}
+.rowtg .tog{margin-left:auto}
+.srcbox{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--sunk)}
+.srcbox .inp{background:var(--raise)}
+
+/* правая колонка: как посчитает Task Hub */
+.calc{position:sticky;top:0}
+.calc .pb{display:flex;flex-direction:column;gap:12px}
+.calc .big{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.calc .big span{font-size:13.5px;font-weight:500;color:var(--muted)}
+.pbar{position:relative;height:8px;border-radius:4px;background:var(--sunk);margin-top:2px}
+.pbar .f{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--amb)}
+.pbar .f.ok{background:var(--teal)}
+.pbar .pl{position:absolute;top:-4px;width:2px;height:16px;border-radius:1px;background:var(--ink)}
+.pcap{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.digest{font-size:12.5px;line-height:1.5;color:var(--ink-2);background:var(--sunk);border-radius:var(--r);padding:8px 10px}
+.digest b{font-weight:600}
+
+/* столбики периодов */
+.bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:end;height:150px;position:relative;padding-top:8px}
+.bars .goal{position:absolute;left:0;right:0;border-top:1.5px dashed var(--ink-2);pointer-events:none}
+.bars .goal span{position:absolute;right:0;top:-18px;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;background:var(--raise);padding-left:6px}
+.bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.bar i{display:block;width:100%;max-width:44px;border-radius:4px 4px 2px 2px;background:var(--teal)}
+.bar.miss i{background:var(--line-2)}
+.bar.cur i{background:var(--amb)}
+.bar b{font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.bars.sm{height:96px;gap:6px}
+.bars.sm .bar b{font-size:12px;font-weight:500;color:var(--muted)}
+.blab{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:6px;font-size:12px;color:var(--muted);text-align:center}
+.blab.sm{gap:6px}
+.blab .cur{color:var(--ink);font-weight:600}
+
+/* ---------- правка вехи ---------- */
+.cols.edit{grid-template-columns:minmax(0,1fr) 360px}
+.veh.sel{background:var(--acc-soft)}
+.veh.sel:first-child{border-radius:var(--r-l) var(--r-l) 0 0}
+.ved .ph .x{margin-left:auto}
+.ved .pb{display:flex;flex-direction:column;gap:14px}
+.ved .pb+.pb{border-top:1px solid var(--line)}
+.ved h3{font-size:13.5px;font-weight:600}
+.links2{display:flex;flex-direction:column}
+.lk{display:grid;grid-template-columns:minmax(0,1fr) 44px 28px 24px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.lk:last-child{border-bottom:0}
+.lk .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lk .t small{color:var(--muted);font-size:12.5px;margin-left:4px}
+.lk .pg{height:4px;border-radius:2px;background:var(--line-2);overflow:hidden}
+.lk .pg i{display:block;height:100%;background:var(--teal)}
+.lk .n{font-size:12.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.lk.miss .t{color:var(--amb-text)}
+.lk button{border:0;background:none;color:var(--muted);cursor:pointer;width:24px;height:24px;border-radius:var(--r-s);display:grid;place-items:center}
+.lk button:hover{background:var(--sunk);color:var(--ink)}
+.lk button svg{width:14px;height:14px}
+.now2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.foot2{display:flex;gap:8px;align-items:center}
+.foot2 .sp{flex:1}
+.vempty{padding:28px 16px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.55}
+.vempty .a{display:flex;gap:8px;justify-content:center;margin-top:12px}

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,6 +27,13 @@ EDITABLE_ARGS = ("text", "title", "name")
 
 def _label(tool: str, args: dict) -> str:
     """Подпись действия, если Гермес её не дал."""
+    if tool in ("create_milestone", "update_milestone"):
+        head = str(args.get("name") or "").strip() or ("Веха" if tool == "create_milestone" else "Изменить веху")
+        try:
+            day = date.fromisoformat(str(args.get("day"))).strftime("%d.%m.%Y") if args.get("day") else ""
+        except ValueError:
+            day = str(args.get("day"))
+        return S._title(f"{head} — {day}" if day else head)[:200]
     for k in ("text", "title", "name"):
         if isinstance(args.get(k), str) and args[k].strip():
             return S._title(args[k])[:200]
@@ -33,7 +41,8 @@ def _label(tool: str, args: dict) -> str:
             "move_to_backlog": "Вернуть в беклог", "archive_task": "Убрать в архив", "check_item": "Отметить пункт",
             "link_tasks": "Связать задачи", "resolve_carry": "Разобрать перенос", "create_record": "Добавить запись",
             "update_record": "Изменить запись", "delete_record": "Удалить запись", "mark_paid": "Оплачено",
-            "add_field": "Добавить поле"}.get(tool, tool)
+            "add_field": "Добавить поле", "delete_milestone": "Удалить веху", "update_goal": "Изменить цель",
+            "set_goal_value": f"Записать значение цели: {args.get('value', '')}".strip()}.get(tool, tool)
 
 
 def validate(changes) -> list[dict]:
@@ -61,21 +70,31 @@ def validate(changes) -> list[dict]:
     return out
 
 
-def create(db: Session, title: str, changes, task_id: int | None = None, source: str = "mcp") -> Proposal:
+def create(db: Session, title: str, changes, task_id: int | None = None, source: str = "mcp",
+           goal_id: int | None = None) -> Proposal:
     items = validate(changes)
     if task_id is not None:
         S.get_task(db, task_id)
-    p = Proposal(title=S._title(title)[:200] or "Предложение Гермеса", task_id=task_id, changes=items, source=source)
+    if goal_id is None:
+        # вехи и значения целей без goal_id — карточка всё равно должна попасть на страницу цели
+        goal_id = next((c["args"].get("goal_id") for c in items if isinstance(c["args"].get("goal_id"), int)), None)
+    if goal_id is not None:
+        from .goals import get_goal
+
+        get_goal(db, goal_id)
+    p = Proposal(title=S._title(title)[:200] or "Предложение Гермеса", task_id=task_id, changes=items, source=source,
+                 goal_id=goal_id)
     db.add(p)
     db.flush()
     return p
 
 
 def as_dict(p: Proposal) -> dict:
-    return {"id": p.id, "title": p.title, "task_id": p.task_id, "state": p.state, "source": p.source,
+    return {"id": p.id, "title": p.title, "task_id": p.task_id, "goal_id": p.goal_id, "state": p.state, "source": p.source,
             "created_at": S._dt(p.created_at), "decided_at": S._dt(p.decided_at), "group_id": p.group_id,
             "error": p.error, "changes": [{"label": c["label"], "tool": c["tool"],
                                            "estimate_min": c["args"].get("estimate_min"),
+                                           "why": c["args"].get("why") if isinstance(c["args"].get("why"), str) else None,
                                            "editable": next((k for k in EDITABLE_ARGS if isinstance(c["args"].get(k), str)), None)}
                                           for c in p.changes]}
 

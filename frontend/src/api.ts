@@ -12,6 +12,8 @@ export interface TaskBrief {
   part: Part | null; time: string | null; estimate_min: number | null; tag: string | null;
   type: { id: number; name: string } | null; chain: ChainRef | null; carried_from: string | null; carry_count: number;
   checklist: ChecklistSummary | null; waiting: Waiting[]; created_at: string; done_at: string | null; sort: number;
+  /** Задача ведёт к вехе цели — значок цели в «Моём дне». */
+  goal?: { goal_id: number; goal: string; milestone: string; main: boolean } | null;
 }
 
 export interface Item {
@@ -33,11 +35,60 @@ export interface DayPlan {
   day: string; today: string; items: TaskBrief[]; now_id: number | null;
   counts: Record<"all" | "morning" | "day" | "evening" | "waiting" | "done", number>;
   carry: TaskBrief[]; parts: Record<Part, [string, string]>;
+  goal?: GoalStrip | null; goal_proposals?: Proposal[];
 }
 export interface Counts {
   today: string; day_open: number; backlog: number; ideas: number; archive: number; carry: number; chains: number; templates: number;
   types: number; hermes_today: { today: number; undone_today: number }; proposals: number;
-  registries: { id: number; name: string; icon: string; count: number }[];
+  registries: { id: number; name: string; icon: string; count: number }[]; goals?: number;
+}
+
+// ---------- цели ----------
+export type GoalKind = "accum" | "rate" | "level";
+export type SignalLevel = "ok" | "behind" | "red" | "none" | "low" | "done";
+export interface GoalSignal { level: SignalLevel; text: string; short: string; days?: number; milestone?: string; overdue?: boolean }
+export interface GoalSource {
+  type: "manual" | "reg" | "ratio"; registry_id?: number; view_id?: number | null; measure?: "count" | "sum"; field_id?: number;
+  date_field_id?: number; num_view_id?: number | null; den_view_id?: number | null; min_den?: number;
+}
+export interface GoalBar { start: string; label: string; value: number | null; current: boolean; before: boolean; met: boolean }
+export interface MsLink {
+  type: "chain" | "task" | "template"; id: number; name: string; done: number; total: number; current?: string | null;
+  planned?: boolean; state?: string; template?: string; label?: string;
+}
+export interface MsMeasure {
+  value: number | null; target: number; direction: "ge" | "le"; plan: number; met: boolean; lag: number;
+  source: GoalSource; low?: boolean; text: string;
+}
+export interface Milestone {
+  id: number; name: string; day: string; note: string; why: string; origin: string; measure: MsMeasure | null;
+  links: MsLink[]; done: boolean; done_by: string | null; manual_done: boolean; signal: GoalSignal; start: string; when: string;
+}
+export interface Goal {
+  id: number; name: string; kind: GoalKind; kind_text: string; unit: string; target: number; direction: "ge" | "le";
+  deadline: string | null; start_value: number | null; period: "day" | "week" | "month" | null; since: string | null;
+  is_main: boolean; state: "active" | "reached" | "closed"; source: GoalSource; rules: string; created_at: string;
+  closed_at: string | null; value: number | null; value_text: string; of_text: string; label: string; plan: number;
+  plan_text: string; progress: number; plan_progress: number; signal: GoalSignal; own_signal: GoalSignal;
+  milestone_signal: GoalSignal | null; next_milestone: { id: number; name: string; day: string; signal: GoalSignal } | null;
+  milestones_count: number; milestones_done: number; color: "red" | "amber" | "teal" | "gray"; digest: string; sub: string;
+  need_text?: string; gap_text?: string | null; left_days?: number; timeline?: { start: string; end: string };
+  bars?: GoalBar[]; done_k?: number; done_m?: number; streak?: number; period_title?: string; below_days?: number;
+  milestones?: Milestone[]; source_text?: string; say?: string; values?: { id: number; day: string; value: number; milestone_id: number | null }[];
+  proposals?: { id: number; title: string; items: number; at: string; changes: string[] }[]; error?: string;
+}
+export interface GoalList {
+  goals: Goal[]; main_id: number | null; today: string;
+  archive: { id: number; name: string; state: "reached" | "closed"; closed_at: string | null; kind: GoalKind; target_text: string }[];
+}
+export interface GoalSources {
+  registries: { id: number; name: string; count: number; views: { id: number; name: string }[];
+    numbers: { id: number; name: string; kind: string }[]; dates: { id: number; name: string }[] }[];
+  chains: { id: number; name: string }[]; templates: { id: number; name: string }[]; tasks: { id: number; title: string }[];
+}
+export interface GoalStrip {
+  id: number; name: string; progress: number; color: Goal["color"]; signal: GoalSignal; value_text: string; of_text: string;
+  kind: GoalKind; label?: string; next_milestone: Goal["next_milestone"];
 }
 
 // ---------- свои реестры ----------
@@ -100,9 +151,9 @@ export interface ImportPreview {
 export interface ImportResult { created: number; updated: number; skipped: number; errors: { line: number; error: string }[]; group_id: string | null }
 
 // ---------- чат с Гермесом, «Подтвердить», уведомления, дайджесты ----------
-export interface ProposalChange { label: string; tool: string; estimate_min: number | null; editable: string | null }
+export interface ProposalChange { label: string; tool: string; estimate_min: number | null; editable: string | null; why?: string | null }
 export interface Proposal {
-  id: number; title: string; task_id: number | null; state: "pending" | "accepted" | "rejected"; source: string;
+  id: number; title: string; task_id: number | null; goal_id?: number | null; state: "pending" | "accepted" | "rejected"; source: string;
   created_at: string; decided_at: string | null; group_id: string | null; error: string | null; changes: ProposalChange[];
 }
 export type ChatItem =
@@ -157,7 +208,7 @@ export class ApiError extends Error {
   }
 }
 
-async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
+async function req<T>(method: string, url: string, body?: unknown, quiet = false): Promise<T> {
   const r = await fetch(url, {
     method,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
@@ -165,7 +216,7 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new ApiError(r.status, data);
-  notify();
+  if (!quiet) notify();
   return data as T;
 }
 
@@ -292,6 +343,23 @@ export const api = {
   importPreview: (rid: number, text: string, header?: boolean) => req<ImportPreview>("POST", `/api/registries/${rid}/import/preview`, { text, header }),
   importRun: (rid: number, b: { text: string; header: boolean; mapping: Record<string, number | null>; source?: string }) =>
     req<ImportResult>("POST", `/api/registries/${rid}/import`, b),
+  goals: () => get<GoalList>("/api/goals"),
+  goal: (id: number) => get<Goal>(`/api/goals/${id}`),
+  goalSources: () => get<GoalSources>("/api/goals/sources"),
+  /** Предпросмотр формы — без оповещения экранов: он ничего не меняет. */
+  goalPreview: (b: Record<string, unknown>) => req<Goal>("POST", "/api/goals/preview", b, true),
+  createGoal: (b: Record<string, unknown>) => req<Goal>("POST", "/api/goals", b),
+  patchGoal: (id: number, b: Record<string, unknown>) => req<Goal>("PATCH", `/api/goals/${id}`, b),
+  deleteGoal: (id: number) => req<{ ok: true }>("DELETE", `/api/goals/${id}`),
+  goalMain: (id: number) => req<Goal>("POST", `/api/goals/${id}/main`, {}),
+  goalClose: (id: number, reached: boolean) => req<Goal>("POST", `/api/goals/${id}/close`, { reached }),
+  goalReopen: (id: number) => req<Goal>("POST", `/api/goals/${id}/reopen`, {}),
+  goalValue: (id: number, b: { value: number | string; day?: string; milestone_id?: number; add?: boolean }) =>
+    req<Goal>("POST", `/api/goals/${id}/value`, b),
+  goalReplan: (id: number) => req<{ ok: true; state: string }>("POST", `/api/goals/${id}/replan`, {}),
+  createMilestone: (gid: number, b: Record<string, unknown>) => req<Goal>("POST", `/api/goals/${gid}/milestones`, b),
+  patchMilestone: (id: number, b: Record<string, unknown>) => req<Goal>("PATCH", `/api/milestones/${id}`, b),
+  deleteMilestone: (id: number) => req<Goal>("DELETE", `/api/milestones/${id}`),
   settings: () => get<Settings>("/api/settings"),
   patchSettings: (b: Settings) => req<Settings>("PATCH", "/api/settings", b),
 };

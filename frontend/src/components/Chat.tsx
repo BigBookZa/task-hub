@@ -66,7 +66,7 @@ function Acts({ groups }: { groups: Group[] }) {
   );
 }
 
-function ProposalCard({ p }: { p: Proposal }) {
+export function ProposalCard({ p }: { p: Proposal }) {
   const ui = useUi();
   const [edit, setEdit] = useState(false);
   const [skip, setSkip] = useState<Set<number>>(new Set());
@@ -100,6 +100,10 @@ function ProposalCard({ p }: { p: Proposal }) {
           </li>
         ))}
       </ol>
+      {p.changes.some((c) => c.why) && (
+        <div className="pwhy" data-testid="proposal-why"><b>Откуда даты</b>
+          {p.changes.map((c, i) => c.why ? <p key={i}><span>{c.label}</span> — {c.why}</p> : null)}</div>
+      )}
       {p.error && pending && <div className="perr">Не применилось: {p.error}</div>}
       {pending && (
         <div className="a">

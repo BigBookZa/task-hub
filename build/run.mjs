@@ -1,5 +1,5 @@
 // Проверки этапа 1 для GATES.md. Каждый режим печатает итоговое слово только при полном успехе.
-// node build/run.mjs <backend-tests|mcp-smoke|frontend-build|e2e|no-scroll|hbar|registries|chat|plugin-doctor|design>
+// node build/run.mjs <backend-tests|mcp-smoke|frontend-build|e2e|no-scroll|hbar|registries|goals|chat|plugin-doctor|design|deployed-goals>
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -82,6 +82,9 @@ async function mcpSmoke() {
     const regTools = ["list_registries", "find_records", "get_record", "create_record", "update_record", "mark_paid"];
     const missing = regTools.filter((n) => !names.includes(n));
     if (missing.length) fail("нет инструментов реестров: " + missing.join(", "));
+    const goalTools = ["list_goals", "get_goal", "set_goal_value"];
+    const noGoal = goalTools.filter((n) => !names.includes(n));
+    if (noGoal.length) fail("нет инструментов целей: " + noGoal.join(", "));
     const today = (await (await fetch(`http://127.0.0.1:${port}/api/counts`)).json()).today;
     const made = await (await rpc("tools/call", { name: "create_task", arguments: { title: "Проверка MCP", day: today, part: "morning" } }, auth)).json();
     if (made.result.isError) fail("create_task: " + JSON.stringify(made.result));
@@ -90,7 +93,7 @@ async function mcpSmoke() {
     if (j[0].actor !== "hermes" || j[0].source !== "mcp") fail("в журнале не Гермес: " + JSON.stringify(j[0]));
     const day = await (await fetch(`http://127.0.0.1:${port}/api/day`)).json();
     if (!day.items.some((t) => t.id === task.id)) fail("задачи нет в «Моём дне»");
-    console.log(`tools=${names.length} (реестры: ${regTools.length}) 401 без токена, 200 с токеном, журнал: ${j[0].actor}/${j[0].source} «${j[0].summary}»`);
+    console.log(`tools=${names.length} (реестры: ${regTools.length}, цели: ${goalTools.length}) 401 без токена, 200 с токеном, журнал: ${j[0].actor}/${j[0].source} «${j[0].summary}»`);
     console.log("MCP OK");
   } finally {
     stop(srv);
@@ -143,6 +146,28 @@ function pluginDoctor() {
   console.log("PLUGIN OK");
 }
 
+async function deployedGoals() {
+  // рабочий Task Hub на E:/TaskHub: цели в API, страница /goals отдаётся, MCP-инструменты целей видны по токену из .env
+  const base = "http://127.0.0.1:8780";
+  const g = await fetch(base + "/api/goals");
+  if (g.status !== 200) fail("/api/goals " + g.status);
+  const body = await g.json();
+  if (!Array.isArray(body.goals) || !Array.isArray(body.archive)) fail("/api/goals без goals/archive");
+  const page = await fetch(base + "/goals");
+  const html = await page.text();
+  if (page.status !== 200 || !html.includes('id="root"')) fail("/goals не отдаёт приложение");
+  const env = readFileSync("E:/TaskHub/.env", "utf8");
+  const token = (env.match(/^TASKHUB_MCP_TOKEN=(.+)$/m) || [])[1]?.trim();
+  if (!token) fail("нет TASKHUB_MCP_TOKEN в E:/TaskHub/.env");
+  const r = await fetch(base + "/mcp", { method: "POST", headers: { Accept: "application/json, text/event-stream",
+    "Content-Type": "application/json", "MCP-Protocol-Version": "2025-06-18", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) });
+  const names = (await r.json()).result.tools.map((t) => t.name);
+  for (const n of ["list_goals", "get_goal", "set_goal_value"]) if (!names.includes(n)) fail("на 8780 нет " + n);
+  console.log(`8780: целей ${body.goals.length}, в архиве ${body.archive.length}, инструментов MCP ${names.length}`);
+  console.log("DEPLOYED GOALS OK");
+}
+
 const modes = {
   "backend-tests": backendTests,
   "mcp-smoke": mcpSmoke,
@@ -151,6 +176,8 @@ const modes = {
   "no-scroll": () => playwright("no-scroll", "NO-SCROLL OK"),
   hbar: () => playwright("hbar", "HBAR OK"),
   registries: () => playwright("registries", "REGISTRIES OK"),
+  goals: () => playwright("goals", "GOALS OK"),
+  "deployed-goals": deployedGoals,
   chat: () => playwright("chat", "CHAT OK", "playwright.chat.config.ts"),
   "plugin-doctor": pluginDoctor,
   design,

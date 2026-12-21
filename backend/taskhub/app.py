@@ -14,9 +14,9 @@ from sqlalchemy.orm import Session
 
 from . import clock, services as S
 from .config import Config, load
-from .db import Base, make_engine, make_sessionmaker
+from .db import Base, add_missing_columns, make_engine, make_sessionmaker
 from .history import UndoConflict, UndoError, undo_group
-from .models import (ARCHIVED, BACKLOG, CARRY, Change, Chain, ChainTemplate, ChecklistItem, Proposal, Record, Registry,
+from .models import (ARCHIVED, BACKLOG, CARRY, Change, Chain, ChainTemplate, ChecklistItem, Goal, Proposal, Record, Registry,
                      Task, TaskType)
 
 log = logging.getLogger("taskhub")
@@ -27,6 +27,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     S.DEFAULTS["tz"] = cfg.default_tz
     engine = make_engine(cfg.db_path)
     Base.metadata.create_all(engine)
+    added = add_missing_columns(engine)
+    if added:
+        log.info("added columns: %s", ", ".join(added))
     SM = make_sessionmaker(engine)
 
     from .mcp_server import build_mcp
@@ -41,6 +44,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             return n
 
     def pay_tick() -> None:
+        from .goals import tick as goals_tick
         from .registries import tick
 
         try:
@@ -49,6 +53,12 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 db.commit()
         except Exception:  # напоминание не должно ронять планировщик
             log.exception("payments tick")
+        try:
+            with SM() as db:
+                goals_tick(db)
+                db.commit()
+        except Exception:
+            log.exception("goals tick")
 
     def schedule() -> None:
         sch = scheduler_box.get("s")
@@ -146,6 +156,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             "types": db.scalar(select(func.count()).select_from(TaskType)) or 0,
             "hermes_today": S.journal_stats(db),
             "proposals": db.scalar(select(func.count()).select_from(Proposal).where(Proposal.state == "pending")) or 0,
+            "goals": db.scalar(select(func.count()).select_from(Goal).where(Goal.state == "active")) or 0,
             "registries": [{"id": r.id, "name": r.name, "icon": r.icon, "count": n} for r, n in db.execute(
                 select(Registry, func.count(Record.id)).outerjoin(Record, Record.registry_id == Registry.id)
                 .group_by(Registry.id).order_by(Registry.pos, Registry.id))],
@@ -176,6 +187,10 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     from .registry_routes import register as register_registries
 
     register_registries(app, SM, cfg)
+
+    from .goal_routes import register as register_goals
+
+    register_goals(app, SM, cfg)
     app.state.digests = DigestSync(SM, app.state.hermes)
 
     @app.get("/api/hermes/info")
@@ -198,7 +213,10 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     @app.post("/api/proposals/{pid}/accept")
     def proposal_accept(pid: int, body: dict = Body(default={}), db: Session = Db):
         p = P.accept(db, pid, body.get("skip"), body.get("edits"))
-        return ok(db, P.as_dict(p))
+        out = ok(db, P.as_dict(p))
+        if any(c["tool"] == "create_goal" for c in p.changes):
+            app.state.digests.run_async()
+        return out
 
     @app.post("/api/proposals/{pid}/reject")
     def proposal_reject(pid: int, db: Session = Db):
@@ -250,7 +268,13 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.get("/api/day")
     def day(d: date | None = None, db: Session = Db):
-        return S.day_plan(db, d)
+        from . import goals as G
+
+        out = S.day_plan(db, d)
+        G.mark_items(db, out["items"])
+        out["goal"] = G.strip(db)
+        out["goal_proposals"] = G.proposals_for_day(db)
+        return out
 
     @app.post("/api/carry/resolve-all")
     def carry_all(body: dict = Body(...), db: Session = Db):
@@ -485,7 +509,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         db.commit()
         if {"tz", "carry_at"} & set(body):
             schedule()
-        if {"tz", "digest_morning", "digest_evening", "digest_morning_on", "digest_evening_on"} & set(body):
+        if {"tz", "digest_morning", "digest_evening", "digest_morning_on", "digest_evening_on", "goal_push"} & set(body):
             app.state.digests.run_async()
         return st
 

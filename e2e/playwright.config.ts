@@ -20,6 +20,7 @@ export default defineConfig({
     { name: "hbar", testMatch: /hbar\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "no-scroll", testMatch: /noscroll\.spec\.ts/ },
     { name: "registries", testMatch: /registries\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: "goals", testMatch: /goals\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
   ],
   outputDir: "test-results",
   webServer: {

@@ -182,8 +182,69 @@ def add_field(db, w, registry, name: str, kind: str = "text", values: list | Non
     return {"id": f.id, "registry": reg.name, "name": f.name, "kind": f.kind}
 
 
+# ---------- цели ----------
+
+def _goal_out(db, g) -> dict:
+    from . import goals as G
+
+    e = G.evaluate(db, g, full=False)
+    return {"id": g.id, "name": g.name, "digest": e["digest"]}
+
+
+def create_goal(db, w, name: str, kind: str = "accum", target=None, unit: str = "", direction: str = "ge",
+                deadline=None, start_value=None, period=None, since=None, source=None, rules: str = "",
+                value=None) -> dict:
+    from . import goals as G
+
+    g = G.create_goal(db, w, name=name, kind=kind, target=target, unit=unit, direction=direction, deadline=deadline,
+                      start_value=start_value, period=period, since=since, source=source, rules=rules, value=value)
+    return _goal_out(db, g)
+
+
+def update_goal(db, w, goal_id: int, **fields) -> dict:
+    from . import goals as G
+
+    fields = {k: v for k, v in fields.items() if v is not None}
+    if not fields:
+        raise S.ServiceError("Нечего менять")
+    return _goal_out(db, G.update_goal(db, w, goal_id, **fields))
+
+
+def set_goal_value(db, w, goal_id: int, value, day=None, milestone_id=None, add: bool = False) -> dict:
+    from . import goals as G
+
+    G.set_value(db, w, goal_id, value, day, milestone_id, add)
+    return _goal_out(db, G.get_goal(db, goal_id))
+
+
+def create_milestone(db, w, goal_id: int, name: str, day, note: str = "", why: str = "", measure=None,
+                     links=None) -> dict:
+    from . import goals as G
+
+    m = G.create_milestone(db, w, goal_id, name, day, note, why, measure, links)
+    return {"id": m.id, "name": m.name, "day": m.day.isoformat()}
+
+
+def update_milestone(db, w, milestone_id: int, **fields) -> dict:
+    from . import goals as G
+
+    fields = {k: v for k, v in fields.items() if v is not None}
+    if not fields:
+        raise S.ServiceError("Нечего менять")
+    m = G.update_milestone(db, w, milestone_id, **fields)
+    return {"id": m.id, "name": m.name, "day": m.day.isoformat(), "done": m.done}
+
+
+def delete_milestone(db, w, milestone_id: int) -> dict:
+    from . import goals as G
+
+    G.delete_milestone(db, w, milestone_id)
+    return {"deleted": milestone_id}
+
+
 OPS: dict[str, Callable[..., dict]] = {f.__name__: f for f in (
     create_task, update_task, complete_task, reopen_task, plan_task, move_to_backlog, archive_task, resolve_carry,
     add_checklist_item, check_item, add_done_note, add_comment, link_tasks, run_template,
     create_record, update_record, delete_record, mark_paid, create_registry, add_field,
+    create_goal, update_goal, set_goal_value, create_milestone, update_milestone, delete_milestone,
 )}

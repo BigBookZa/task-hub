@@ -33,7 +33,14 @@ get_record. Одну запись можно изменить самому (crea
 из журнала. Больше одной записи за раз, удаление записей, новый реестр или поле — только через propose_changes
 (действия create_record, update_record, delete_record, mark_paid, create_registry, add_field). Пользователь
 сказал «оплатил VPS» — найдите запись в реестре с оплатами и вызовите mark_paid: дата сдвинется на следующий
-период. Паролей, кодов и cookie в реестрах нет и не должно быть — не записывайте их."""
+период. Паролей, кодов и cookie в реестрах нет и не должно быть — не записывайте их.
+
+Цели пользователя (list_goals, get_goal): накопить к сроку, держать темп за период или держать уровень. «Успеваем /
+отстаём» считает Task Hub — берите его слова, не пересчитывайте. Пользователь назвал значение («за декабрь 18
+постов», «пришло 80 тысяч») — set_goal_value (add=true, если это прибавка к накопленному). У цели по реестру
+значение считается само — не вносите. Новая цель, вехи, их даты и привязки — только через propose_changes с goal_id
+(create_goal, update_goal, create_milestone, update_milestone, delete_milestone); у вехи заполняйте why — какое
+правило дало дату. Собирая день, ставьте выше задачи с отметкой goal (ведут к вехе), прежде всего главной цели."""
 
 
 class TokenGate:
@@ -78,7 +85,15 @@ def build_mcp(SM, cfg):
     @mcp.tool(description="План дня: задачи по частям дня, что ждёт, что готово, и список переносов. day — ГГГГ-ММ-ДД, "
                           "по умолчанию сегодня в часовом поясе пользователя.")
     def day_plan(day: str | None = None) -> dict:
-        return run("day_plan", lambda db, w: S.day_plan(db, S._day(day)))
+        def f(db, w):
+            from . import goals as G
+
+            out = S.day_plan(db, S._day(day))
+            G.mark_items(db, out["items"])
+            out["main_goal"] = G.strip(db)
+            return out
+
+        return run("day_plan", f)
 
     @mcp.tool(description="Список задач. state: backlog | planned | done | carry | archived; kind: task | idea; "
                           "q — поиск по названию.")
@@ -243,6 +258,42 @@ def build_mcp(SM, cfg):
     def mark_paid(record_id: int) -> dict:
         return run("mark_paid", lambda db, w: O.mark_paid(db, w, record_id))
 
+    # ---------- цели ----------
+
+    @mcp.tool(description="Цели пользователя: значение, «успеваем / отстаём» (считает Task Hub), ближайшая веха, "
+                          "строка для дайджеста. Главная цель — is_main.")
+    def list_goals() -> dict:
+        def f(db, w):
+            from . import goals as G
+
+            res = G.listing(db)
+            keep = ("id", "name", "kind_text", "is_main", "value_text", "of_text", "label", "signal", "next_milestone",
+                    "digest", "unit", "target", "deadline", "period")
+            return {"goals": [{k: g.get(k) for k in keep} for g in res["goals"]],
+                    "archive": [{"id": a["id"], "name": a["name"], "state": a["state"]} for a in res["archive"]]}
+
+        return run("list_goals", f)
+
+    @mcp.tool(description="Цель целиком: вид, срок, откуда значение, правила расчёта, вехи с мерой, датами, «Откуда "
+                          "даты» и привязанными цепочками, столбики темпа, внесённые значения, ждущие предложения.")
+    def get_goal(goal_id: int) -> dict:
+        def f(db, w):
+            from . import goals as G
+
+            g = G.get_goal(db, goal_id)
+            e = G.evaluate(db, g)
+            e["values"] = G.values_history(db, g.id, 12)
+            return e
+
+        return run("get_goal", f)
+
+    @mcp.tool(description="Внести значение цели или вехи с ручной мерой. value — число; add=true — прибавить к "
+                          "текущему (для «пришло ещё 80 тысяч»). У темпа значение — за период, в который попадает day "
+                          "(по умолчанию сегодня). Пользователь сможет откатить.")
+    def set_goal_value(goal_id: int, value: float, day: str | None = None, milestone_id: int | None = None,
+                       add: bool = False) -> dict:
+        return run("set_goal_value", lambda db, w: O.set_goal_value(db, w, goal_id, value, day, milestone_id, add))
+
     # ---------- «Подтвердить» и дайджест ----------
 
     @mcp.tool(description="Предложить изменения на «Подтвердить»: ничего не меняет, пока пользователь не нажмёт "
@@ -252,13 +303,17 @@ def build_mcp(SM, cfg):
                           "run_template, reopen_task; реестры: create_record {registry, values}, update_record "
                           "{record_id, values}, delete_record {record_id}, mark_paid {record_id}, create_registry "
                           "{name, fields: [{name, kind, values?, registry?}]}, add_field {registry, name, kind, "
-                          "values?, target?}), args — его аргументы, label — короткая подпись пункта "
+                          "values?, target?}; цели: create_goal {name, kind: accum|rate|level, target, unit, direction: ge|le, "
+                          "deadline?, start_value?, period: day|week|month?, since?, source?, rules?}, update_goal "
+                          "{goal_id, …}, set_goal_value {goal_id, value, add?}, create_milestone {goal_id, name, day, "
+                          "note?, why, measure? {target, direction, source}, links? [{type: chain|task|template, id}]}, "
+                          "update_milestone {milestone_id, …}, delete_milestone {milestone_id}), args — его аргументы, label — короткая подпись пункта "
                           "по-русски («Завести 8 почт»). На созданное раньше в том же списке ссылайтесь строкой "
                           "\"$N\" (N — номер пункта с нуля), например task_id=\"$0\". task_id — задача, к которой "
-                          "относится предложение (карточка появится в её чате).")
-    def propose_changes(title: str, changes: list[dict], task_id: int | None = None) -> dict:
+                          "относится предложение (карточка появится в её чате); goal_id — цель (карточка на странице цели).")
+    def propose_changes(title: str, changes: list[dict], task_id: int | None = None, goal_id: int | None = None) -> dict:
         def f(db, w):
-            p = P.create(db, title, changes, task_id, source=w.source)
+            p = P.create(db, title, changes, task_id, source=w.source, goal_id=goal_id)
             return {"proposal_id": p.id, "state": "ждёт «Подтвердить»", "items": len(p.changes)}
 
         return run("propose_changes", f)
