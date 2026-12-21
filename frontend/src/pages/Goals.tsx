@@ -6,7 +6,7 @@ import { api, type Goal, type GoalSignal, type GoalSources, type GoalSource, typ
 import { askHermes, ProposalCard } from "../components/Chat";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
-import { Empty, useData, useUi } from "../components/ui";
+import { Dialog, Empty, useData, useUi } from "../components/ui";
 import { addDays, diffDays, shortDay } from "../util";
 
 const MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
@@ -279,9 +279,32 @@ function GoalList({ list, current }: { list: { goals: Goal[]; archive: { id: num
       )}
       {arch && list.archive.map((a) => (
         <div key={a.id} className="gi arch"><div>{a.name}<small>{a.state === "reached" ? "достигнута" : "не достигнута"} · {a.target_text}</small></div>
-          <button className="r btn sm ghost" onClick={() => api.goalReopen(a.id).then(() => ui.toast(`«${a.name}» снова в работе`, { undoLast: true })).catch(ui.fail)}>Вернуть</button></div>
+          <span className="r" style={{ display: "flex", gap: 4 }}>
+            <button className="btn sm ghost" onClick={() => api.goalReopen(a.id).then(() => ui.toast(`«${a.name}» снова в работе`, { undoLast: true })).catch(ui.fail)}>Вернуть</button>
+            <DeleteGoal id={a.id} name={a.name} /></span></div>
       ))}
     </div>
+  );
+}
+
+// Удалить цель: с подтверждением; «Отменить» и журнал возвращают цель с вехами и значениями
+function DeleteGoal({ id, name, after }: { id: number; name: string; after?: () => void }) {
+  const ui = useUi();
+  const [ask, setAsk] = useState(false);
+  return (
+    <>
+      <button className="btn sm ghost danger" onClick={() => setAsk(true)}>Удалить</button>
+      {ask && (
+        <Dialog title={`Удалить цель «${name}»?`} onClose={() => setAsk(false)}
+          foot={<><button className="btn" onClick={() => setAsk(false)}>Не удалять</button>
+            <button className="btn pri" onClick={async () => {
+              try { await api.deleteGoal(id); setAsk(false); ui.toast(`Цель «${name}» удалена`, { undoLast: true }); after?.(); } catch (e) { ui.fail(e); }
+            }}>Удалить</button></>}>
+          <p>Удалятся вехи и все записанные значения, несогласованные карточки Гермеса по цели будут отклонены. Если цель просто
+            больше не нужна, но её историю стоит сохранить, — «Закрыть: не достигнута», она уйдёт в архив. «Отменить» или журнал вернут цель с вехами и значениями.</p>
+        </Dialog>
+      )}
+    </>
   );
 }
 
@@ -332,6 +355,7 @@ function GoalSide({ g }: { g: Goal }) {
       <div className="pacts">
         <button className="btn sm" onClick={() => close(true)}>Достигнута</button>
         <button className="btn sm ghost" onClick={() => close(false)}>Закрыть: не достигнута</button>
+        <DeleteGoal id={g.id} name={g.name} after={() => nav("/goals")} />
       </div>
     </>
   );

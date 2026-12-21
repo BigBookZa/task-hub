@@ -142,6 +142,19 @@ test("цели: темп по реестру → накопить вручную
   expect(g.state).toBe("active");
   const posts = await (await request.get(`/api/goals/${postsId}`)).json();
   expect(posts.is_main).toBe(false);
+
+  // 9. «Удалить» с подтверждением → цели нет; «Отменить» возвращает её с вехой
+  await page.goto(`/goals/${carId}`);
+  await page.getByRole("button", { name: "Удалить", exact: true }).click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg).toContainText("Удалить цель «Машина за 5 млн»?");
+  await dlg.getByRole("button", { name: "Удалить", exact: true }).click();
+  await expect(page).toHaveURL(/\/goals$/);
+  await expect(page.getByTestId("goal-list").getByRole("link", { name: /Машина/ })).toHaveCount(0);
+  await toastUndo(page, "удалена").click();
+  await expect(page.getByTestId("goal-list").getByRole("link", { name: /Машина/ })).toBeVisible();
+  const back = await (await request.get(`/api/goals/${carId}`)).json();
+  expect(back.milestones.map((m: { name: string }) => m.name)).toContain("100 живых аккаунтов");
 });
 
 test("цели: карточка Гермеса на странице цели — дата и «Откуда даты», «Подтвердить» сдвигает веху", async ({ page, request }) => {
