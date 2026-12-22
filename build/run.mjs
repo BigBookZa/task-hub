@@ -1,5 +1,5 @@
 // Проверки этапа 1 для GATES.md. Каждый режим печатает итоговое слово только при полном успехе.
-// node build/run.mjs <backend-tests|mcp-smoke|frontend-build|e2e|no-scroll|hbar|registries|goals|chat|plugin-doctor|design|deployed-goals|kb|deployed-kb>
+// node build/run.mjs <backend-tests|mcp-smoke|frontend-build|e2e|no-scroll|hbar|registries|goals|chat|plugin-doctor|design|deployed-goals|kb|deployed-kb|deployed-chat>
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, existsSync, readFileSync, readdirSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -82,7 +82,7 @@ async function mcpSmoke() {
     const regTools = ["list_registries", "find_records", "get_record", "create_record", "update_record", "mark_paid"];
     const missing = regTools.filter((n) => !names.includes(n));
     if (missing.length) fail("нет инструментов реестров: " + missing.join(", "));
-    const goalTools = ["list_goals", "get_goal", "set_goal_value"];
+    const goalTools = ["list_goals", "get_goal", "set_goal_value", "set_milestone_done"];
     const noGoal = goalTools.filter((n) => !names.includes(n));
     if (noGoal.length) fail("нет инструментов целей: " + noGoal.join(", "));
     const kbTools = ["search_articles", "get_article", "propose_article_edit", "comment_article"];
@@ -218,6 +218,58 @@ async function deployedKb() {
   console.log("DEPLOYED KB OK");
 }
 
+async function deployedChat() {
+  // рабочий Task Hub на E:/TaskHub после этапа 6: чаты по областям, прошлые разговоры, предпросмотр цели «по вехам»
+  // без записи в базу, MCP-инструмент set_milestone_done, таблица chat_thread пересобрана без UNIQUE(task_id)
+  const base = "http://127.0.0.1:8780";
+  const j = async (p, init) => {
+    const r = await fetch(base + p, init);
+    if (r.status !== 200) fail(`${p} ${r.status} ${(await r.text()).slice(0, 200)}`);
+    return r.json();
+  };
+  const counts = async () => {
+    const g = await j("/api/goals");
+    let th = 0;
+    for (const s of ["day", "goals", "kb", "registries", "pipeline"]) th += (await j(`/api/chat/threads?scope=${s}`)).threads.length;
+    return { goals: g.goals.length + g.archive.length, th };
+  };
+  const before = await counts();
+  const scopes = {};
+  for (const s of ["day", "goals", "kb", "registries", "pipeline"]) {
+    const c = await j(`/api/chat?scope=${s}`);
+    if (c.scope?.scope !== s || !c.scope.label) fail(`/api/chat?scope=${s}: нет подписи области`);
+    if (!Array.isArray(c.items) || typeof c.read_only !== "boolean") fail(`/api/chat?scope=${s}: нет items/read_only`);
+    scopes[s] = c.scope.label;
+  }
+  const bad = await fetch(base + "/api/chat?scope=" + encodeURIComponent("нет:1"));
+  if (bad.status !== 400) fail("неверная область чата даёт " + bad.status + ", а не 400");
+  const d = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
+  const pv = await j("/api/goals/preview", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Проба развёртывания", kind: "result", milestones: [{ name: "Первая веха", day: d }] }) });
+  if (!/из 1 вех/.test(pv.of_text || "") || !/Первая веха/.test(pv.digest || "")) fail("предпросмотр цели «по вехам»: " + JSON.stringify(pv).slice(0, 300));
+  for (const p of ["/goals", "/kb", "/"]) {
+    const page = await fetch(base + p);
+    if (page.status !== 200 || !(await page.text()).includes('id="root"')) fail(p + " не отдаёт приложение");
+  }
+  const env = readFileSync("E:/TaskHub/.env", "utf8");
+  const token = (env.match(/^TASKHUB_MCP_TOKEN=(.+)$/m) || [])[1]?.trim();
+  if (!token) fail("нет TASKHUB_MCP_TOKEN в E:/TaskHub/.env");
+  const r = await fetch(base + "/mcp", { method: "POST", headers: { Accept: "application/json, text/event-stream",
+    "Content-Type": "application/json", "MCP-Protocol-Version": "2025-06-18", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) });
+  const names = (await r.json()).result.tools.map((t) => t.name);
+  if (!names.includes("set_milestone_done")) fail("на 8780 нет set_milestone_done");
+  const sq = run(PY, ["-c", "import sqlite3,sys;c=sqlite3.connect('file:E:/TaskHub/data/taskhub.sqlite3?mode=ro',uri=True);"
+    + "s=c.execute(\"select sql from sqlite_master where name='chat_thread'\").fetchone()[0];"
+    + "cols=[r[1] for r in c.execute('pragma table_info(chat_thread)')];"
+    + "print('SQL', 'UNIQUE (task_id)' in s, 'scope' in cols, 'spans' in cols, c.execute('select count(*) from chat_thread where scope is null').fetchone()[0])"], { cwd: ROOT });
+  if (!/SQL False True True 0/.test(sq.out)) fail("chat_thread на 8780: " + sq.out.trim());
+  const after = await counts();
+  if (JSON.stringify(after) !== JSON.stringify(before)) fail(`проверка изменила данные: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+  console.log(`8780: области ${Object.values(scopes).join(", ")}; целей ${before.goals}, разговоров в разделах ${before.th} — до и после одинаково; инструментов MCP ${names.length}`);
+  console.log("DEPLOYED CHAT OK");
+}
+
 const modes = {
   "backend-tests": backendTests,
   "mcp-smoke": mcpSmoke,
@@ -230,6 +282,7 @@ const modes = {
   "deployed-goals": deployedGoals,
   kb: () => playwright("kb", "KB OK"),
   "deployed-kb": deployedKb,
+  "deployed-chat": deployedChat,
   chat: () => playwright("chat", "CHAT OK", "playwright.chat.config.ts"),
   "plugin-doctor": pluginDoctor,
   design,

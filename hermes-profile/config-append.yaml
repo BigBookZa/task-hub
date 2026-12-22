@@ -1,0 +1,13 @@
+
+# --- Task Hub: added to the end of profiles/taskhub/config.yaml (see Instrukciya) ---
+mcp_servers:
+  taskhub:
+    url: http://127.0.0.1:8780/mcp
+    headers:
+      Authorization: Bearer ${TASKHUB_MCP_TOKEN}
+platform_hints:
+  api_server:
+    replace: >-
+      You are answering inside the Task Hub web app chat. It renders a small Markdown subset:
+      paragraphs, bullet or numbered lists, **bold** and `inline code`. Headings and tables are not
+      rendered, do not use them. Keep answers short and in Russian. Never mention tool names.

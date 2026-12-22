@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Чат дня и прошлые разговоры — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/chat6.css">
+<script src="assets/app.js"></script>
+<script src="assets/hstatus.js"></script>
+<style>
+  .goal{display:flex;align-items:center;gap:10px;margin:0 24px 10px;padding:7px 12px;border-radius:var(--r);border:1px solid var(--line);color:var(--ink-2);text-decoration:none;font-size:13px;white-space:nowrap;overflow:hidden}
+  .goal b{color:var(--ink);font-weight:600}
+  .goal .gp{width:80px;height:5px;border-radius:3px;background:var(--sunk);overflow:hidden;flex:0 0 auto}
+  .goal .gp i{display:block;height:100%;background:var(--teal)}
+  .goal .go{margin-left:auto;color:var(--acc-text);font-weight:500}
+  .views{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:20;display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--ink);box-shadow:0 6px 20px rgba(20,23,28,.25)}
+  .views a{color:#fff;opacity:.72;text-decoration:none;font-size:12.5px;padding:6px 10px;border-radius:8px}
+  .views a.on{opacity:1;background:rgba(255,255,255,.14)}
+</style>
+</head>
+<body data-page="day">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+
+  <main class="main">
+    <div class="top">
+      <h1>Мой день</h1><span class="sub">вт, 22 декабря</span><span class="sp"></span>
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Найти или спросить Гермеса<kbd>Ctrl K</kbd></div>
+      <button class="btn">+ Задача</button><button class="btn pri">Собрать день</button>
+    </div>
+    <div style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <a class="goal" href="goals.html"><svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><b>Машина за 5 млн</b><span class="gp"><i style="width:4%"></i></span><span>веха «100 аккаунтов» · 01.02</span><span class="chip amb">отстаём на 9 дней</span><span class="go">к цели →</span></a>
+      <div class="now">
+        <div><small>Сейчас · П-07, шаг 2 из 5</small><b>Подготовить 20 аккаунтов</b></div>
+        <div class="acts"><button class="btn teal">Готово</button><a class="btn" href="task.html">Разбить с Гермесом</a></div>
+        <div class="segs" title="12 из 20"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="tabs" style="margin-top:14px"><button class="on">Все<span>6</span></button><button>Утро<span>2</span></button><button>День<span>2</span></button><button>Вечер<span>2</span></button><button>Ждут<span>1</span></button><button>Готово<span>1</span></button></div>
+      <div class="scroll"><div class="list">
+        <div class="gh">Утро · 08–12</div>
+        <a class="row x" href="task.html"><i class="ic done"></i><span class="t">Проверить пачку прокси (50 шт.)</span><span class="chip">П-07 · 1/5</span><span class="tm num">09:42</span></a>
+        <a class="row sel" href="task.html"><i class="ic prog"></i><span class="t">Подготовить 20 аккаунтов</span><span class="chip">П-07 · 2/5</span><span class="tm num">12/20</span></a>
+        <div class="gh">День · 12–18</div>
+        <a class="row" href="task.html"><i class="ic blk"></i><span class="t">Зарегистрировать 20 аккаунтов<span class="w">ждёт</span></span><span class="chip">П-07 · 3/5</span><span class="tm num">13:00</span></a>
+        <a class="row" href="task.html"><i class="ic"></i><span class="t">Отправить партию на прогрев</span><span class="chip">П-06 · 4/5</span><span class="tm num">15:00</span></a>
+        <div class="gh">Вечер · 18–23</div>
+        <a class="row" href="payments.html"><i class="ic"></i><span class="t">Оплатить VPS — 1 290 ₽</span><span class="chip">Оплаты</span><span class="tm num">23.12</span></a>
+        <a class="row" href="task.html"><i class="ic"></i><span class="t">Запустить постинг</span><span class="chip">П-05 · 5/5</span><span class="tm num">20:00</span></a>
+      </div></div>
+    </div>
+  </main>
+
+  <aside class="aside">
+    <div class="ah"><i class="av">Г</i><div><b>Гермес</b><span class="scope">Общий чат · <b>вт, 22 декабря</b></span></div><a class="r btn sm ghost" href="journal.html">Журнал</a></div>
+
+    <!-- строка чата: прошлые разговоры и новый -->
+    <div class="cbar">
+      <button class="btn sm ghost" id="past-btn" aria-haspopup="true"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Прошлые разговоры<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="btn sm ghost" id="new-btn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новый разговор</button>
+
+      <div class="pop" data-view="list" role="menu">
+        <div class="pg">Общий чат: каждое утро новый</div>
+        <a class="cur" href="?view=list"><b>Сегодня, вт 22 декабря</b><span>«Что у меня сегодня?»</span><em>4 сообщ.</em></a>
+        <a href="?view=past"><b>Вчера, пн 21 декабря</b><span>«Собери день на завтра»</span><em>14 сообщ.</em></a>
+        <a href="?view=past"><b>вс, 20 декабря</b><span>«Оплатил VPS»</span><em>3 сообщ.</em></a>
+        <a href="?view=past"><b>сб, 19 декабря</b><span>«Перенеси прогрев П-06 на понедельник»</span><em>6 сообщ.</em></a>
+        <a href="?view=past"><b>пт, 18 декабря</b><span>«Что отстаёт по целям?»</span><em>9 сообщ.</em></a>
+        <div class="pf">Гермес видит только текущий разговор. Старый найдёт, если попросить: «что мы вчера решили про П-08».</div>
+      </div>
+    </div>
+
+    <!-- сегодня -->
+    <div class="st" data-view="list">
+      <div class="u"><small>08:12</small>Что у меня сегодня?</div>
+      <div class="say"><small>08:12</small>Шесть задач. Главное — П-07: подготовить 20 аккаунтов, готово 12. В 13:00 регистрация, она ждёт аккаунты. Вечером оплата VPS, 1 290 ₽.</div>
+      <div class="acts2"><div><i class="ok"></i>Перенёс «Экспресс-справка по SIM» на завтра<a href="#">Откатить</a></div></div>
+      <div class="say">Справку убрал на завтра: сегодня не влезала.</div>
+    </div>
+    <div class="comp" data-view="list"><div class="ph2">Написать Гермесу…</div><div class="rw"><span class="chip">@ задача</span><span class="chip">/ команда</span><span class="send"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;stroke-width:2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div>
+
+    <!-- прошлый разговор: только чтение -->
+    <div class="st old" data-view="past">
+      <div class="ro"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Пн, 21 декабря · только чтение<a href="?view=list">К текущему →</a></div>
+      <div class="u"><small>18:40</small>Собери день на завтра</div>
+      <div class="say"><small>18:41</small>На вторник 7 задач, одна не влезает. Предложил перенести экспресс-справку — подтвердили в 18:42.</div>
+      <div class="acts2"><div><i class="ok"></i>Поставил 6 задач на вт, 22.12<a href="journal.html">в журнале</a></div></div>
+      <div class="u"><small>18:50</small>Оплату VPS поставь на вечер</div>
+      <div class="acts2"><div><i class="ok"></i>«Оплатить VPS» — на вечер 22.12<a href="journal.html">в журнале</a></div></div>
+    </div>
+    <div class="comp roc" data-view="past"><p>Это прошлый разговор: сюда не пишут. Чтобы продолжить тему, напишите в текущем, например «вернёмся к вчерашнему плану» — Гермес найдёт этот разговор.</p><a class="btn sm" href="?view=list">К текущему разговору</a></div>
+
+    <!-- новый разговор -->
+    <div class="st" data-view="new">
+      <div class="fresh-empty"><b>Новый разговор</b>Прошлые темы сюда не переходят. Задачи, цели и справочник Гермес берёт из Task Hub, а разговор начинается с чистого листа.
+        <div class="sugg"><span class="chip">Что у меня сегодня?</span><span class="chip">Собери день</span><span class="chip">Что отстаёт по целям?</span></div></div>
+    </div>
+    <div class="comp" data-view="new"><div class="ph2">Написать Гермесу…</div><div class="rw"><span class="chip">@ задача</span><span class="chip">/ команда</span><span class="send"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;stroke-width:2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div>
+  </aside>
+</div>
+
+<nav class="views" aria-label="Состояние макета">
+  <a href="?view=list">Прошлые разговоры</a><a href="?view=past">Прошлый: только чтение</a><a href="?view=new">Новый разговор</a>
+</nav>
+<script>
+(() => {
+  const v = new URLSearchParams(location.search).get('view') || 'list';
+  document.querySelectorAll('[data-view]').forEach((el) => { el.style.display = el.dataset.view === v ? '' : 'none'; });
+  document.querySelectorAll('.views a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '?view=' + v));
+  document.getElementById('past-btn').classList.toggle('open', v === 'list');
+  if (v === 'new') document.getElementById('new-btn').disabled = true;
+  if (v === 'past') document.querySelector('.ah .scope').innerHTML = 'Общий чат · <b>пн, 21 декабря</b>';
+  document.getElementById('past-btn').onclick = () => { location.search = v === 'list' ? '?view=past' : '?view=list'; };
+  document.getElementById('new-btn').onclick = () => { location.search = '?view=new'; };
+})();
+</script>
+</body>
+</html>

@@ -331,7 +331,7 @@ function ItemRow({ t, it }: { t: TaskFull; it: Item }) {
           ? <button className="chip acc" onClick={() => call(() => api.patchItem(it.id, { assignee: "me" }))} title="Забрать себе"><i className="av xs">Г</i>у Гермеса</button>
           : !it.done && (give
             ? <span className="give" role="group" aria-label="Отдать пункт Гермесу">Отдать Гермесу?
-                <button className="btn sm acc" onClick={() => { setGive(false); call(async () => { await api.toHermes(it.id); window.dispatchEvent(new CustomEvent("th-chat", { detail: { taskId: t.id } })); ui.toast("Пункт у Гермеса — ответ в чате справа"); }); }}>Подтвердить</button>
+                <button className="btn sm acc" onClick={() => { setGive(false); call(async () => { await api.toHermes(it.id); window.dispatchEvent(new CustomEvent("th-chat", { detail: { scope: `task:${t.id}` } })); ui.toast("Пункт у Гермеса — ответ в чате справа"); }); }}>Подтвердить</button>
                 <button className="btn sm ghost" onClick={() => setGive(false)}>Отмена</button></span>
             : <button className="btn sm ghost hb" onClick={() => setGive(true)} title="Гермес возьмёт пункт после «Подтвердить»">Гермесу</button>)}
         <button className="btn sm ghost x" onClick={() => setNote(it.done_note || "")} title="Что сделано">Что сделано</button>

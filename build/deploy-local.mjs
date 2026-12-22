@@ -119,7 +119,7 @@ step("автозапуск: " + join(startup, "TaskHub.vbs"));
 
 execFileSync("wscript", [join(DEST, "start.vbs")]);
 let ok = false;
-for (let i = 0; i < 40 && !ok; i++) {
+for (let i = 0; i < 120 && !ok; i++) {
   await new Promise((r) => setTimeout(r, 500));
   ok = await fetch(base + "/api/health").then((r) => r.ok).catch(() => false);
 }

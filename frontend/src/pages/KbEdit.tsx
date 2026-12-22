@@ -169,7 +169,7 @@ function Editor({ art, initBody, initNote, pid, kind: kind0 }: {
             <p>Гермес может написать первую версию по выполненным задачам. Она придёт карточкой в «Подтвердить», в справочник попадёт после вашего «Принять».</p>
             <div className="say2">«Напиши {kind === "quick" ? "экспресс-справку" : "инструкцию"} «{title.trim() || "…"}» по выполненным задачам»</div>
             <button className="btn sm" style={{ alignSelf: "flex-start" }} disabled={!title.trim()}
-              onClick={() => api.chatSend(undefined, `Напиши черновик ${kind === "quick" ? "экспресс-справки" : "инструкции"} для справочника «${title.trim()}»${section.trim() ? ` (раздел «${section.trim()}»)` : ""} по выполненным задачам и пришли через propose_changes действием create_article.`)
+              onClick={() => api.chatSend("kb", `Напиши черновик ${kind === "quick" ? "экспресс-справки" : "инструкции"} для справочника «${title.trim()}»${section.trim() ? ` (раздел «${section.trim()}»)` : ""} по выполненным задачам и пришли через propose_changes действием create_article.`)
                 .then(() => ui.toast("Гермес пишет черновик — придёт в «Подтвердить»"), ui.fail)}>Попросить черновик</button>
           </div></section>
         )}

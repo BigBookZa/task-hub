@@ -56,6 +56,8 @@ class Job:
     last_work: str = ""
     last_change: str = ""
     session_id: str = ""  # последнее действие, которое что-то меняло, — для «Готово»
+    chat_label: str = ""  # в каком чате Task Hub идёт ход: «общий чат», «чат цели «…»»
+    chat_link: str = ""
 
 
 class Activity:
@@ -73,18 +75,22 @@ class Activity:
         # сессии чата Task Hub: session_id -> {task_id, run_id}; дело такой сессии — «в чате задачи», его можно остановить
         self._bind: dict[str, dict] = {}
 
-    def bind(self, session_id: str, task_id: int | None, run_id: str | None = None) -> None:
+    def bind(self, session_id: str, task_id: int | None, run_id: str | None = None, chat: dict | None = None) -> None:
         with self._lock:
             b = self._bind.setdefault(session_id, {})
             b["task_id"] = task_id
             if run_id:
                 b["run_id"] = run_id
+            if chat:
+                b["chat"] = chat
             for job in self._jobs.values():
                 if job.session_id == session_id and job.ended is None:
                     job.source = "chat"
                     job.task_id = task_id or job.task_id
                     if run_id:
                         job.run_id = run_id
+                    if b.get("chat"):
+                        job.chat_label, job.chat_link = b["chat"].get("label", ""), b["chat"].get("link", "")
             self.version += 1
 
     # ---------- события ----------
@@ -116,6 +122,8 @@ class Activity:
                     job.task_id = b["task_id"]
                 if b.get("run_id"):
                     job.run_id = b["run_id"]
+                if b.get("chat"):
+                    job.chat_label, job.chat_link = b["chat"].get("label", ""), b["chat"].get("link", "")
             if isinstance(ev.get("task_id"), int):
                 job.task_id = ev["task_id"]
             if kind == "start":
@@ -296,6 +304,14 @@ TASKHUB_WORDS = {
     "create_record": "Добавляет запись в {registry}",
     "update_record": "Меняет запись {record}",
     "mark_paid": "Отмечает «Оплачено» у {record}",
+    "list_goals": "Смотрит цели",
+    "get_goal": "Смотрит цель",
+    "set_goal_value": "Записывает значение цели",
+    "set_milestone_done": "Отмечает веху цели",
+    "search_articles": "Ищет в справочнике",
+    "get_article": "Читает статью справочника",
+    "propose_article_edit": "Готовит правку статьи",
+    "comment_article": "Пишет комментарий к статье",
 }
 
 # встроенные инструменты Hermes — по началу имени

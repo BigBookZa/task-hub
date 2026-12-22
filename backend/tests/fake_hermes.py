@@ -25,7 +25,7 @@ import httpx
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, StreamingResponse
-from starlette.routing import Route
+from starlette.routing import Mount, Route
 
 KEY = os.environ.get("FAKE_HERMES_KEY", "fake-key")
 HOOK_SECRET = os.environ.get("FAKE_HOOK_SECRET", "fake-hook-secret")
@@ -305,7 +305,7 @@ async def test_state(req: Request):
                          "sessions": list(STATE["sessions"])})
 
 
-app = Starlette(routes=[
+ROUTES = [
     Route("/health", health), Route("/v1/capabilities", capabilities),
     Route("/api/sessions", sessions_create, methods=["POST"]),
     Route("/api/sessions/{sid}/messages", session_messages),
@@ -316,4 +316,6 @@ app = Starlette(routes=[
     Route("/api/jobs/{jid}", job_one, methods=["GET", "PATCH", "DELETE"]),
     Route("/webhooks/{route}", webhook, methods=["POST"]),
     Route("/_test/state", test_state, methods=["GET", "POST"]),
-])
+]
+# профиль Hermes под одним шлюзом: /p/<профиль>/… — те же адреса (как multiplexed gateway Hermes 1.0.8)
+app = Starlette(routes=ROUTES + [Mount("/p/{profile}", routes=ROUTES)])

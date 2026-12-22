@@ -2,7 +2,7 @@
 «Подушка» (уровень). Даты — от сегодняшнего дня."""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -68,4 +68,16 @@ def seed_goals(db: Session, today: date, chains: list[Chain], party: ChainTempla
     cushion = G.create_goal(db, me, name="Подушка не ниже 200 тыс.", kind="level", target=200_000, unit="₽")
     for i, v in ((5, 230_000), (4, 226_000), (3, 214_000), (2, 196_000), (1, 191_000), (0, 188_500)):
         db.add(GoalValue(goal_id=cushion.id, day=today - timedelta(days=i), value=v))
+    db.flush()
+
+    # этап 6: не число, а итог — «результат по вехам» (макет goal-result)
+    eng = G.create_goal(db, me, name="Английский до B1", kind="result", deadline=today + timedelta(days=253),
+                        rules="Два урока в неделю, 45 минут\nЗапас к каждой вехе: 3 недели",
+                        milestones=[{"name": "A1: базовый курс, 12 уроков", "day": today - timedelta(days=37)},
+                                    {"name": "Тест A2 от 70 баллов", "day": today - timedelta(days=2)},
+                                    {"name": "B1: грамматика, 20 уроков", "day": today + timedelta(days=100)},
+                                    {"name": "Разговорный клуб: 10 встреч", "day": today + timedelta(days=191)},
+                                    {"name": "Тест B1 от 70 баллов", "day": today + timedelta(days=253)}])
+    for m in G.milestones_of(db, eng.id)[:2]:
+        m.done, m.done_at = True, datetime.combine(m.day, datetime.min.time())
     db.flush()

@@ -28,13 +28,13 @@ test("строка состояния Гермеса", async ({ page, request })
   await page.goto("/");
   await expect(bar(page)).toHaveClass(/k-off/);
   await expect(bar(page)).toContainText("Гермес не подключён");
-  await expect(page.locator(".aside .ah span").first()).toHaveText("не подключён");
+  await expect(page.getByTestId("chat-scope")).toContainText("не подключён");
 
   // на связи, дел нет: тихая строка, экран не прыгает (полоса той же высоты)
   const h0 = await bar(page).boundingBox();
   await ev(request, { type: "hello" });
   await expect(bar(page)).toContainText("Гермес свободен");
-  await expect(page.locator(".aside .ah span").first()).toHaveText("в сети");
+  await expect(page.getByTestId("chat-scope")).not.toContainText("не подключён");
   expect((await bar(page).boundingBox())!.height).toBe(h0!.height);
 
   // думает → выполняет: человеческие слова и имя задачи, без имени инструмента

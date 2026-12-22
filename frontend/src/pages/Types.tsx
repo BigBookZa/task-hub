@@ -23,7 +23,7 @@ export default function Types() {
     return [t.estimate_min ? dur(t.estimate_min) : "без оценки", n ? `в ${n} ${n === 1 ? "шаблоне" : "шаблонах"}` : "", t.single_tasks ? `${t.single_tasks} разовых` : ""].filter(Boolean).join(" · ");
   };
   return (
-    <Shell aside="none">
+    <Shell fold hermes={{ scope: "pipeline" }}>
       <div className="scr-types fill">
         <div className="top"><h1>Шаблоны</h1><span className="sp" />
           <button className="btn" disabled title="Гермес соберёт тип по описанию — когда будет подключён">Описать Гермесу</button>

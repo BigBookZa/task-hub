@@ -100,7 +100,8 @@ def register(app: FastAPI, SM, cfg) -> A.Activity:
                     "id": j.id, "state": j.state, "source": j.source, "what": A.text_for(j, title),
                     "task_id": j.task_id if title else None, "task_title": title,
                     "started_at": A._iso(j.started), "state_at": A._iso(j.state_at),
-                    "link": f"/task/{j.task_id}" if title else None, "can_stop": can, "stop_note": note,
+                    "link": f"/task/{j.task_id}" if title else (j.chat_link or None), "can_stop": can, "stop_note": note,
+                    "chat_label": j.chat_label or None,
                     "groups": groups_of(db, j),
                 })
             last = S.journal(db, actor="hermes", days=30, limit=1)

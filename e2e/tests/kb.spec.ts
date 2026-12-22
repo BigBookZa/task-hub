@@ -27,6 +27,13 @@ async function pasteScreenshot(page: Page) {
   });
 }
 
+/** Этап 6: история версий — вкладка панели статьи рядом с «Гермес» и «Комментарии». */
+async function vers(page: Page) {
+  const tab = page.getByRole("tab", { name: /^История версий/ });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  return page.getByTestId("versions");
+}
+
 async function mcp(api: APIRequestContext, name: string, args: Record<string, unknown>) {
   const headers = { Accept: "application/json, text/event-stream", "Content-Type": "application/json",
     "MCP-Protocol-Version": "2025-06-18", Authorization: "Bearer e2e" };
@@ -74,7 +81,7 @@ test("справочник: статья со скриншотом → верс�
   await expect(art).toContainText("версия 1");
   await expect(art.locator(".mdv img")).toHaveAttribute("src", src);
   await expect(page.locator(".kbl")).toContainText("Конвейер");
-  await expect(page.getByTestId("versions").locator("li")).toHaveCount(1);
+  await expect((await vers(page)).locator("li")).toHaveCount(1);
 
   // 3. Правка → v2 с подписью
   await art.getByRole("link", { name: "Править" }).click();
@@ -84,20 +91,20 @@ test("справочник: статья со скриншотом → верс�
   await page.getByLabel("Что изменили").fill("шаг про мёртвые прокси");
   await page.getByRole("button", { name: "Сохранить версию 2" }).click();
   await expect(page).toHaveURL(new RegExp(`/kb/${aid}$`));
-  await expect(page.getByTestId("versions").locator("li")).toHaveCount(2);
-  await expect(page.getByTestId("versions").locator("li").first()).toContainText("вы: шаг про мёртвые прокси");
+  await expect((await vers(page)).locator("li")).toHaveCount(2);
+  await expect((await vers(page)).locator("li").first()).toContainText("вы: шаг про мёртвые прокси");
   await expect(art).toContainText("Мёртвые прокси вернуть продавцу");
 
   // 4. «Сравнить» → вставка видна → «Вернуть v1» = v3
-  await page.getByTestId("versions").getByRole("link", { name: "Сравнить" }).first().click();
+  await (await vers(page)).getByRole("link", { name: "Сравнить" }).first().click();
   await expect(page).toHaveURL(new RegExp(`/kb/${aid}/compare\\?a=1&b=2`));
   await expect(page.getByTestId("cmp-stat")).toContainText("+ 1 вставка");
   await expect(page.getByTestId("kb-compare").locator("ins").first()).toContainText("Мёртвые прокси");
   await page.getByRole("button", { name: "Вернуть v1" }).click();
   await expect(page.locator(".toast").filter({ hasText: "Текст v1 вернулся версией 3" })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/kb/${aid}$`));
-  await expect(page.getByTestId("versions").locator("li")).toHaveCount(3);
-  await expect(page.getByTestId("versions").locator("li").first()).toContainText("вернул v1");
+  await expect((await vers(page)).locator("li")).toHaveCount(3);
+  await expect((await vers(page)).locator("li").first()).toContainText("вернул v1");
   await expect(art).not.toContainText("Мёртвые прокси");
 
   // 5. Статья у задачи: «+ привязать статью» → чип → «Используется в» на статье
@@ -153,9 +160,10 @@ test("справочник: статья со скриншотом → верс�
   await page.locator(".cm").filter({ hasText: "Чекер врёт на IPv6" }).getByRole("button", { name: "В статью" }).click();
   await expect(page.locator(".toast").filter({ hasText: "Комментарий добавлен в статью" })).toBeVisible();
   await page.goto(`/kb/${aid}`);
+  await page.getByRole("tablist", { name: "Панель статьи" }).getByRole("tab", { name: /Комментарии/ }).click();
   await expect(page.locator(".kcm")).toContainText("Чекер врёт на IPv6");
   await expect(page.locator(".kcm")).toContainText("из задачи");
-  await page.getByRole("tab", { name: /Комментарии/ }).click();
+  await page.locator(".tabs").getByRole("tab", { name: /Комментарии/ }).click();
   await expect(page.getByTestId("kb-comments")).toContainText("Чекер врёт на IPv6");
 
   // 9. Удалить статью → ссылки уходят → «Отменить» возвращает статью и ссылки
@@ -183,15 +191,17 @@ test("справочник, демо: правка Гермеса «Принят
   const list = await (await request.get("/api/kb")).json();
   const sim = list.guide.find((a: { title: string }) => a.title.includes("SIM"));
   await page.goto(`/kb/${sim.id}`);
-  const card = page.getByTestId("kb-edit-card");
+  // карточка правки — в чате статьи (вкладка «Гермес»), решённые остаются в ленте разговора
+  const card = page.getByTestId("kb-edit-card").filter({ has: page.getByRole("button", { name: "Принять" }) });
+  await expect(page.getByRole("tab", { name: /^Гермес/ }).locator(".dot")).toHaveCount(1);
   await expect(card).toHaveCount(1);
   await expect(card.locator("del")).toContainText("3");
   await expect(card.locator("ins")).toContainText("5");
   const v0 = sim.version;
   await card.getByRole("button", { name: "Принять" }).click();
   await expect(page.locator(".toast").filter({ hasText: "Правка принята" })).toBeVisible();
-  await expect(page.getByTestId("versions").locator("li").first()).toContainText(`v${v0 + 1}`);
-  await expect(page.getByTestId("versions").locator("li").first()).toContainText("Гермес, вы приняли");
+  await expect((await vers(page)).locator("li").first()).toContainText(`v${v0 + 1}`);
+  await expect((await vers(page)).locator("li").first()).toContainText("Гермес, вы приняли");
   await expect(page.getByTestId("article")).toContainText("5 минут");
   await expect(page.getByTestId("article")).toContainText("принято вами");
   await expect(page.locator(".nav .navpend")).toHaveCount(0);
@@ -209,8 +219,10 @@ test("справочник, демо: правка Гермеса «Принят
   await expect(page.getByLabel("Текст статьи")).toHaveValue(/7 минут/);
   await page.getByRole("button", { name: `Сохранить версию ${v0 + 2}` }).click();
   await expect(page).toHaveURL(new RegExp(`/kb/${sim.id}$`));
-  await expect(page.getByTestId("versions").locator("li").first()).toContainText(`v${v0 + 2}`);
-  await expect(page.getByTestId("kb-edit-card")).toHaveCount(0);
+  await expect((await vers(page)).locator("li").first()).toContainText(`v${v0 + 2}`);
+  await page.getByRole("tab", { name: /^Гермес/ }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId("kb-edit-card").filter({ hasText: `учтено в версии ${v0 + 2}` })).toHaveCount(1);
   const props = await (await request.get("/api/proposals?state=accepted")).json();
   const mine = props.find((x: { article_id: number; outcome: string | null }) => x.article_id === sim.id && x.outcome);
   expect(mine?.outcome).toBe(`учтено в версии ${v0 + 2} вашей правкой`);

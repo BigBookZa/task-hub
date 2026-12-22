@@ -45,7 +45,7 @@ export default function Settings() {
     setV((x) => ({ ...x, ...b }));
     try { const r = await api.patchSettings(b); if (b.tz) setTz(r.tz); } catch (e) { ui.fail(e); }
   };
-  if (!v) return <Shell aside="none"><div className="top"><h1>Настройки</h1></div></Shell>;
+  if (!v) return <Shell fold><div className="top"><h1>Настройки</h1></div></Shell>;
   const zones = ZONES.includes(v.tz) ? ZONES : [v.tz, ...ZONES];
   const tm = (k: string) => <Time value={v[k]} label={k} onSave={(x) => save({ [k]: x })} />;
   const sel = (k: string, opts: [string | number, string][]) => (
@@ -59,7 +59,7 @@ export default function Settings() {
   const p = v.parts as Record<Part, [string, string]>;
 
   return (
-    <Shell aside="none">
+    <Shell fold>
       <div className="scr-settings fill">
         <div className="top"><h1>Настройки</h1><span className="sub">сохраняются сразу</span></div>
         <div className="sw"><div className="cols">

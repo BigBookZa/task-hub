@@ -193,11 +193,12 @@ def _goal_out(db, g) -> dict:
 
 def create_goal(db, w, name: str, kind: str = "accum", target=None, unit: str = "", direction: str = "ge",
                 deadline=None, start_value=None, period=None, since=None, source=None, rules: str = "",
-                value=None) -> dict:
+                value=None, milestones=None) -> dict:
     from . import goals as G
 
     g = G.create_goal(db, w, name=name, kind=kind, target=target, unit=unit, direction=direction, deadline=deadline,
-                      start_value=start_value, period=period, since=since, source=source, rules=rules, value=value)
+                      start_value=start_value, period=period, since=since, source=source, rules=rules, value=value,
+                      milestones=milestones)
     return _goal_out(db, g)
 
 
@@ -215,6 +216,14 @@ def set_goal_value(db, w, goal_id: int, value, day=None, milestone_id=None, add:
 
     G.set_value(db, w, goal_id, value, day, milestone_id, add)
     return _goal_out(db, G.get_goal(db, goal_id))
+
+
+def set_milestone_done(db, w, milestone_id: int, done: bool = True) -> dict:
+    from . import goals as G
+    from .models import Milestone
+
+    m = G.update_milestone(db, w, milestone_id, done=bool(done))
+    return _goal_out(db, G.get_goal(db, db.get(Milestone, m.id).goal_id))
 
 
 def create_milestone(db, w, goal_id: int, name: str, day, note: str = "", why: str = "", measure=None,

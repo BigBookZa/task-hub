@@ -97,7 +97,7 @@ test("цели: темп по реестру → накопить вручную
   const row = page.locator(".veh").filter({ hasText: "100 живых аккаунтов" });
   await expect(row).toContainText("Сейчас 35 из 100");
   await expect(row.locator(".chip")).toContainText(/−\d+ дн/);
-  await expect(page.locator(".tl .ms.m-lag")).toHaveCount(1);
+  await expect(page.locator(".gtl .ms.m-lag")).toHaveCount(1);
 
   // 5. «Мой день»: полоса главной цели и значок цели у задачи, которая ведёт к вехе
   await page.getByRole("link", { name: /Мой день/ }).click();
@@ -170,4 +170,44 @@ test("цели: карточка Гермеса на странице цели �
   await expect(page.locator(".gprop .conf")).toHaveCount(0);
   const after = (await (await request.get(`/api/goals/${car.id}`)).json()).milestones.find((m: { name: string }) => m.name === "100 живых аккаунтов в работе").day;
   expect(after > before).toBe(true);
+});
+
+test("цель «результат по вехам»: форма с вехами без срока → лесенка «0 из 3» → галочка даёт «1 из 3» и строку журнала", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: false } });
+  await page.goto("/goals/new");
+  await page.getByRole("radio", { name: /Результат по вехам/ }).click();
+  await page.getByLabel("Название").fill("Английский до B1");
+  await expect(page.getByText("Откуда значение")).toHaveCount(0); // числа нет — и источника тоже
+  const rows = page.getByTestId("ms-rows");
+  await rows.getByLabel("Веха 1", { exact: true }).fill("A1: базовый курс");
+  await rows.getByLabel("Дата вехи 1").fill("2027-01-20");
+  await rows.getByLabel("Веха 2", { exact: true }).fill("Тест A2");
+  await rows.getByLabel("Дата вехи 2").fill("2027-04-01");
+  await rows.getByRole("button", { name: "+ Веха" }).click();
+  await rows.getByLabel("Веха 3", { exact: true }).fill("Тест B1");
+  await rows.getByLabel("Дата вехи 3").fill("2027-09-01");
+  await page.getByRole("switch", { name: "Разложить на вехи с Гермесом" }).click();
+  const prev = page.getByTestId("goal-preview");
+  await expect(prev).toContainText("из 3 вех пройдено");
+  await expect(prev).toContainText("«Английский до B1»: 0 из 3 вех, следующая — A1: базовый курс к 20.01.");
+  await page.getByRole("button", { name: "Создать цель" }).click();
+  await expect(page).toHaveURL(/\/goals\/\d+$/);
+  const id = gid(page);
+  await expect(page.locator(".gh2 .val")).toContainText("из 3 вех");
+  await expect(page.locator(".gh2 .sub2")).toHaveText("без срока — по вехам");
+  const ladder = page.getByTestId("ladder");
+  await expect(ladder.locator(".rung")).toHaveCount(3);
+  await expect(ladder.locator(".rung.done")).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Отметить веху «A1: базовый курс» пройденной" }).click();
+  await expect(page.locator(".toast").filter({ hasText: "Веха «A1: базовый курс» пройдена" })).toBeVisible();
+  await expect(ladder.locator(".rung.done")).toHaveCount(1);
+  await expect(page.locator(".gh2 .val b")).toHaveText("1");
+  await expect(page.getByTestId("goal-digest")).toContainText("1 из 3 вех, следующая — Тест A2 к 01.04.");
+  const j = (await (await request.get("/api/journal")).json())[0];
+  expect(j.summary).toBe("Веха «A1: базовый курс» выполнена");
+  const g = await (await request.get(`/api/goals/${id}`)).json();
+  expect([g.kind, g.milestones_done, g.deadline]).toEqual(["result", 1, null]);
+  // «Отменить» снимает отметку
+  await toastUndo(page, "пройдена").click();
+  await expect(ladder.locator(".rung.done")).toHaveCount(0);
 });

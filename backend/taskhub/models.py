@@ -202,14 +202,25 @@ class Proposal(Base):
 
 
 class ChatThread(Base):
-    """Чат с Гермесом в Task Hub = сессия Hermes. task_id пустой — общий чат панели."""
+    """Разговор с Гермесом в Task Hub = сессия Hermes. scope — какой это чат: day (общий чат дня), goals, kb,
+    registries, pipeline (разделы), task:N, goal:N, article:N, registry:N (объекты). day — дата общего чата дня.
+    Разговор закрыт (closed_at) кнопкой «Новый разговор» или когда начался следующий: у дня — новая дата, у раздела
+    и объекта — 7 дней тишины. spans — [[начало, конец], …] ходов в UTC: по ним в ленту попадают его действия.
+    base — адрес API Hermes, в котором живёт сессия: разговоры другого профиля не показываются."""
 
     __tablename__ = "chat_thread"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    task_id: Mapped[int | None] = mapped_column(ForeignKey("task.id", ondelete="CASCADE"), nullable=True, unique=True)
+    task_id: Mapped[int | None] = mapped_column(ForeignKey("task.id", ondelete="CASCADE"), nullable=True, index=True)
     session_id: Mapped[str] = mapped_column(String(120), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    scope: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    day: Mapped[date | None] = mapped_column(Date, nullable=True)
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    msgs: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    spans: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    base: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
 
 class Notice(Base):
@@ -288,12 +299,13 @@ class RegView(Base):
 
 # ---------- цели (этап 4) ----------
 
-GOAL_KINDS = ("accum", "rate", "level")
+GOAL_KINDS = ("accum", "rate", "level", "result")
 PERIODS = ("day", "week", "month")
 
 
 class Goal(Base):
     """Цель. kind: accum — накопить к сроку (deadline, start_value), rate — держать темп за period с since,
+    result — результат по вехам (прогресс — доля отмеченных вех, deadline необязателен),
     level — держать уровень. direction: ge — не меньше, le — не больше. source — откуда значение:
     {type: manual} | {type: reg, registry_id, view_id, measure: count|sum, field_id, date_field_id} |
     {type: ratio, registry_id, num_view_id, den_view_id, min_den, date_field_id}. state: active | reached | closed."""

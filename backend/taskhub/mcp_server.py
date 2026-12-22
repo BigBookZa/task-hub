@@ -39,10 +39,12 @@ get_record. Одну запись можно изменить самому (crea
 сказал «оплатил VPS» — найдите запись в реестре с оплатами и вызовите mark_paid: дата сдвинется на следующий
 период. Паролей, кодов и cookie в реестрах нет и не должно быть — не записывайте их.
 
-Цели пользователя (list_goals, get_goal): накопить к сроку, держать темп за период или держать уровень. «Успеваем /
-отстаём» считает Task Hub — берите его слова, не пересчитывайте. Пользователь назвал значение («за декабрь 18
-постов», «пришло 80 тысяч») — set_goal_value (add=true, если это прибавка к накопленному). У цели по реестру
-значение считается само — не вносите. Новая цель, вехи, их даты и привязки — только через propose_changes с goal_id
+Цели пользователя (list_goals, get_goal): накопить к сроку, держать темп за период, держать уровень или результат
+по вехам (не число, а итог: «английский до B1»; прогресс — доля отмеченных вех). «Успеваем / отстаём» считает Task
+Hub — берите его слова, не пересчитывайте. Пользователь назвал значение («за декабрь 18 постов», «пришло 80 тысяч»)
+— set_goal_value (add=true, если это прибавка к накопленному). Пользователь сказал, что прошёл веху («сдал тест
+A2») — найдите её в get_goal и отметьте set_milestone_done. У цели по реестру значение считается само — не вносите.
+Цель, которая на деле одно действие («сварить кофе»), предложите завести задачей. Новая цель, вехи, их даты и привязки — только через propose_changes с goal_id
 (create_goal, update_goal, create_milestone, update_milestone, delete_milestone); у вехи заполняйте why — какое
 правило дало дату. Собирая день, ставьте выше задачи с отметкой goal (ведут к вехе), прежде всего главной цели.
 
@@ -306,6 +308,12 @@ def build_mcp(SM, cfg):
                        add: bool = False) -> dict:
         return run("set_goal_value", lambda db, w: O.set_goal_value(db, w, goal_id, value, day, milestone_id, add))
 
+    @mcp.tool(description="Отметить веху цели пройденной (done=false — снять отметку): «сдал тест A2», «прошёл курс». "
+                          "milestone_id — из get_goal. У цели «результат по вехам» это и есть прогресс. Пользователь "
+                          "сможет откатить.")
+    def set_milestone_done(milestone_id: int, done: bool = True) -> dict:
+        return run("set_milestone_done", lambda db, w: O.set_milestone_done(db, w, milestone_id, done))
+
     # ---------- справочник ----------
 
     @mcp.tool(description="Найти статьи справочника по словам в названии и тексте (без учёта регистра). kind: guide "
@@ -364,8 +372,9 @@ def build_mcp(SM, cfg):
                           "run_template, reopen_task; реестры: create_record {registry, values}, update_record "
                           "{record_id, values}, delete_record {record_id}, mark_paid {record_id}, create_registry "
                           "{name, fields: [{name, kind, values?, registry?}]}, add_field {registry, name, kind, "
-                          "values?, target?}; цели: create_goal {name, kind: accum|rate|level, target, unit, direction: ge|le, "
-                          "deadline?, start_value?, period: day|week|month?, since?, source?, rules?}, update_goal "
+                          "values?, target?}; цели: create_goal {name, kind: accum|rate|level|result, target, unit, direction: ge|le, "
+                          "deadline?, start_value?, period: day|week|month?, since?, source?, rules?, milestones?: "
+                          "[{name, day}] — у result вместо target}, update_goal "
                           "{goal_id, …}, set_goal_value {goal_id, value, add?}, create_milestone {goal_id, name, day, "
                           "note?, why, measure? {target, direction, source}, links? [{type: chain|task|template, id}]}, "
                           "update_milestone {milestone_id, …}, delete_milestone {milestone_id}; справочник: create_article {title, "

@@ -2,11 +2,13 @@
 // внутри раздела), статья, справа — правки Гермеса, история версий и комментарии (макет kb).
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, type Article, type ArticleBrief, type ArticleKind, type KbList } from "../api";
-import { ArticleEditCard, dm } from "../components/kb";
+import { api, type Article, type ArticleBrief, type ArticleKind, type ChatScope, type KbList } from "../api";
+import { Chat } from "../components/Chat";
+import { useHermes } from "../components/HermesBar";
+import { dm } from "../components/kb";
 import { Icon } from "../components/Icon";
 import { Markdown, type MdCtx } from "../components/md";
-import { Shell } from "../components/Shell";
+import { ScopeLabel, Shell } from "../components/Shell";
 import { Dialog, Empty, useData, useUi } from "../components/ui";
 import { plural } from "../util";
 
@@ -92,7 +94,7 @@ export default function Kb() {
   );
 
   return (
-    <Shell side={side}>
+    <Shell side={side} hermes={{ scope: "kb" }}>
       <KbTop q={q} setQ={setQ} kind={tab === "quick" ? "quick" : "guide"} />
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === "guide"} className={tab === "guide" ? "on" : ""} onClick={() => setTab("guide")}>Инструкции{list && list.guide.length ? <span>{list.guide.length}</span> : null}</button>
@@ -189,21 +191,34 @@ function ArticleView({ a, ctx }: { a: Article; ctx: MdCtx }) {
   );
 }
 
+/** Панель статьи: вкладки «Гермес» (чат этой статьи, правки приходят карточкой «было/стало»), «История версий»,
+ * «Комментарии». Точка у «Гермеса» — правка ждёт решения. */
 function ArticleSide({ a }: { a: Article }) {
   const ui = useUi();
+  const connected = !!useHermes()?.connected;
   const [text, setText] = useState("");
+  const [tab, setTab] = useState<"chat" | "ver" | "cm">("chat");
+  const [info, setInfo] = useState<ChatScope | null>(null);
   const send = async () => {
     const t = text.trim();
     if (!t) return;
     setText("");
     try { await api.commentArticle(a.id, { text: t }); } catch (e) { setText(t); ui.fail(e); }
   };
+  const tabBtn = (k: typeof tab, label: ReactNode) => (
+    <button role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
+  );
   return (
     <aside className="aside" aria-label="Гермес и история статьи">
-      <div className="ah"><i className="av">Г</i><div><b>Гермес</b><span>по статье «{a.title}»</span></div></div>
+      <div className="ah"><i className="av">Г</i><div style={{ minWidth: 0 }}><b>Гермес</b><ScopeLabel info={info ?? { scope: `article:${a.id}`, label: "Статья", name: a.title, link: "", task_id: null, bar: "" }} connected={connected} /></div></div>
+      <div className="ptabs" role="tablist" aria-label="Панель статьи">
+        {tabBtn("chat", <>Гермес{a.proposals.length > 0 && <i className="dot" title="Правка ждёт вашего решения" />}</>)}
+        {tabBtn("ver", <>История версий<span>{a.versions.length}</span></>)}
+        {tabBtn("cm", <>Комментарии{a.comments.length ? <span>{a.comments.length}</span> : null}</>)}
+      </div>
+      {tab === "chat" ? <Chat scope={`article:${a.id}`} connected={connected} onInfo={setInfo} /> : (
       <div className="kbside">
-        {a.proposals.map((p) => <ArticleEditCard key={p.id} p={p} />)}
-        <section className="panel"><div className="ph"><b>История версий</b><span className="muted">{a.versions.length}</span></div>
+        {tab === "ver" && <section className="panel"><div className="ph"><b>История версий</b><span className="muted">{a.versions.length}</span></div>
           <div className="pb" style={{ paddingTop: 4, paddingBottom: 4 }}>
             <ul className="ver" data-testid="versions">
               {a.versions.map((v, i) => (
@@ -212,8 +227,8 @@ function ArticleSide({ a }: { a: Article }) {
                     : <Link className="lnk" to={`/kb/${a.id}/compare?a=${v.version}&b=${a.version}`}>Сравнить</Link>}
                 </li>
               ))}
-            </ul></div></section>
-        <section className="panel"><div className="ph"><b>Комментарии</b><span className="muted">{a.comments.length || ""}</span></div>
+            </ul></div></section>}
+        {tab === "cm" && <section className="panel"><div className="ph"><b>Комментарии</b><span className="muted">{a.comments.length || ""}</span></div>
           <div className="pb kcm">
             {a.comments.map((c) => (
               <div key={c.id} className="one">«{c.text}» <small>· {c.author === "hermes" ? "Гермес" : "вы"}
@@ -222,8 +237,8 @@ function ArticleSide({ a }: { a: Article }) {
             ))}
             <input className="inp" placeholder="Комментарий к статье…" aria-label="Комментарий к статье" value={text}
               onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} />
-          </div></section>
-      </div>
+          </div></section>}
+      </div>)}
     </aside>
   );
 }

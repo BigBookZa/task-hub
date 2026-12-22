@@ -68,7 +68,7 @@ export interface KbHit extends ArticleBrief { score: number; in_title: boolean; 
 export interface KbOptions { tasks: { id: number; label: string }[]; types: { id: number; label: string }[]; steps: { id: number; label: string }[]; registries: { id: number; label: string }[] }
 
 // ---------- цели ----------
-export type GoalKind = "accum" | "rate" | "level";
+export type GoalKind = "accum" | "rate" | "level" | "result";
 export type SignalLevel = "ok" | "behind" | "red" | "none" | "low" | "done";
 export interface GoalSignal { level: SignalLevel; text: string; short: string; days?: number; milestone?: string; overdue?: boolean }
 export interface GoalSource {
@@ -190,7 +190,14 @@ export type ChatItem =
   | { kind: "act"; at: string; group: Group }
   | { kind: "proposal"; at: string; proposal: Proposal }
   | { kind: "notice"; at: string; text: string; sent_at: string | null; error: string | null; due_at: string | null };
-export interface ChatState { configured: boolean; error: string | null; items: ChatItem[]; busy: boolean; pending: string | null }
+/** Какой это чат: общий чат дня, раздел или объект. label — «Общий чат», «Цели», «Цель»; name — дата или имя. */
+export interface ChatScope { scope: string; label: string; name: string | null; link: string; task_id: number | null; bar: string }
+/** Разговор = сессия Hermes; прошлые — только для чтения. msgs — сообщений (null — разговор до этапа 6). */
+export interface ChatThreadInfo { id: number; label: string; title: string; msgs: number | null; day: string | null; created_at: string; last_at: string | null; current: boolean }
+export interface ChatState {
+  configured: boolean; error: string | null; items: ChatItem[]; busy: boolean; pending: string | null;
+  scope: ChatScope; thread: ChatThreadInfo | null; read_only: boolean; past: boolean;
+}
 /** События хода из /api/chat/stream. */
 export type RunEvent =
   | { t: "start"; run_id: string } | { t: "delta"; text: string } | { t: "tool"; id: string; text: string }
@@ -283,7 +290,7 @@ export type HermesState = "think" | "write" | "work" | "wait" | "error" | "done"
 export interface HermesJob {
   id: string; state: HermesState; source: "chat" | "telegram" | "schedule" | "api" | "cli"; what: string;
   task_id: number | null; task_title: string | null; started_at: string; state_at: string; link: string | null;
-  can_stop: boolean; stop_note: string; groups: string[];
+  can_stop: boolean; stop_note: string; groups: string[]; chat_label?: string | null;
 }
 export interface HermesStatus {
   connected: boolean; now: string; jobs: HermesJob[]; seen_at: string | null;
@@ -295,11 +302,13 @@ export const api = {
   hermesStop: (id: string) => req<{ ok: boolean }>("POST", `/api/hermes/jobs/${encodeURIComponent(id)}/stop`, {}),
   hermesDismiss: (id: string) => req<{ ok: boolean }>("POST", `/api/hermes/jobs/${encodeURIComponent(id)}/dismiss`, {}),
   hermesInfo: () => get<HermesInfo>("/api/hermes/info"),
-  chat: (taskId?: number) => get<ChatState>("/api/chat" + qs({ task_id: taskId })),
-  chatSend: (taskId: number | undefined, text: string) => req<{ ok: true }>("POST", "/api/chat", { task_id: taskId ?? null, text }),
-  chatStop: (taskId?: number) => req<{ ok: true }>("POST", "/api/chat/stop", { task_id: taskId ?? null }),
-  chatApproval: (taskId: number | undefined, choice: string) => req<{ ok: true }>("POST", "/api/chat/approval", { task_id: taskId ?? null, choice }),
-  chatStreamUrl: (taskId?: number) => "/api/chat/stream" + qs({ task_id: taskId }),
+  chat: (scope: string, thread?: number) => get<ChatState>("/api/chat" + qs({ scope, thread })),
+  chatThreads: (scope: string) => get<{ scope: string; threads: ChatThreadInfo[] }>("/api/chat/threads" + qs({ scope })),
+  chatNew: (scope: string) => req<{ ok: true; closed: number | null }>("POST", "/api/chat/new", { scope }),
+  chatSend: (scope: string, text: string) => req<{ ok: true }>("POST", "/api/chat", { scope, text }),
+  chatStop: (scope: string) => req<{ ok: true }>("POST", "/api/chat/stop", { scope }),
+  chatApproval: (scope: string, choice: string) => req<{ ok: true }>("POST", "/api/chat/approval", { scope, choice }),
+  chatStreamUrl: (scope: string) => "/api/chat/stream" + qs({ scope }),
   proposals: (p: { state?: string; task_id?: number } = {}) => get<Proposal[]>("/api/proposals" + qs(p)),
   accept: (id: number, skip: number[] = [], edits: Record<number, string> = {}) => req<Proposal>("POST", `/api/proposals/${id}/accept`, { skip, edits }),
   reject: (id: number) => req<Proposal>("POST", `/api/proposals/${id}/reject`, {}),

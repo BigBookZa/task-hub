@@ -35,7 +35,7 @@ export default function Journal() {
   const nothing = rows && rows.length === 0 && who === "hs" && !source;
 
   return (
-    <Shell aside="none">
+    <Shell fold>
       <div className="scr-journal fill">
         <div className="top"><h1>Журнал Гермеса</h1><span className="sub">всё, что Гермес сделал сам, и как это отменить</span><span className="sp" />
           <label className="search"><Icon n="search" /><input placeholder="Задача, слово" value={q} onChange={(e) => setQ(e.target.value)} /></label></div>

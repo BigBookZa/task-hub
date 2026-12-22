@@ -26,7 +26,7 @@ export default function Templates() {
   const sel = list?.find((t) => t.id === Number(params.id)) || list?.[0];
 
   return (
-    <Shell aside="none">
+    <Shell fold hermes={{ scope: "pipeline" }}>
       <div className="scr-tpl fill">
         <div className="top"><h1>Шаблоны</h1><span className="sp" />
           <button className="btn" disabled title="Гермес соберёт шаблон по описанию — когда будет подключён">Описать Гермесу</button>

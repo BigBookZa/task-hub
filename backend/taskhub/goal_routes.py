@@ -120,7 +120,7 @@ def register(app: FastAPI, SM, cfg) -> None:
             text = G.replan_prompt(db, g)
         if not app.state.hermes.configured:
             return JSONResponse({"error": "Гермес не подключён к Task Hub"}, status_code=409)
-        state = await app.state.chat_enqueue(None, text)
+        state = await app.state.chat_enqueue(f"goal:{gid}", text)
         if state == "failed":
             return JSONResponse({"error": "Гермес не ответил — попробуйте ещё раз"}, status_code=502)
         return {"ok": True, "state": state}

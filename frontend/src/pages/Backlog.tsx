@@ -39,7 +39,7 @@ export default function Backlog() {
   const bl = sorted(backlog), id = sorted(ideas);
   const showIdeas = tab !== "archive";
   return (
-    <Shell aside="none">
+    <Shell fold>
       <div className="scr-backlog fill">
         <div className="top">
           <h1>Беклог и идеи</h1><span className="sp" />

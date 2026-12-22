@@ -42,15 +42,15 @@ export default function RegistryNew() {
     const text = ask.trim();
     if (!text) return;
     try {
-      await api.chatSend(undefined, `Заведи реестр: ${text}. Предложи название и поля через propose_changes (create_registry), сам не создавай.`);
-      window.dispatchEvent(new Event("th-chat"));
+      await api.chatSend("registries", `Заведи реестр: ${text}. Предложи название и поля через propose_changes (create_registry), сам не создавай.`);
+      window.dispatchEvent(new CustomEvent("th-chat", { detail: { scope: "registries" } }));
       setAsk("");
       ui.toast("Гермес готовит поля — карточка «Подтвердить» появится справа");
     } catch (e) { ui.fail(e); }
   };
   const has = (meta?.items.length || 0) > 0;
   return (
-    <Shell>
+    <Shell hermes={{ scope: "registries" }}>
       <div className="top"><h1>{has ? "Новый реестр" : "Реестры"}</h1>
         <span className="sub">{has ? "заготовка, свой или описать Гермесу" : "свои таблицы: аккаунты, прокси, оплаты и что угодно ещё"}</span></div>
       <div className="scroll"><div className="rnew">

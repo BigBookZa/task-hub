@@ -266,7 +266,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             task_id, text = it.task_id, it.text
         if not app.state.hermes.configured:
             raise HTTPException(409, "Гермес не подключён к Task Hub")
-        run = await app.state.chat_start(task_id, f"Возьми пункт чек-листа «{text}» (item_id={item_id}): сделай, что "
+        run = await app.state.chat_start(f"task:{task_id}", f"Возьми пункт чек-листа «{text}» (item_id={item_id}): сделай, что "
                                                   "можешь сам, отметь его и запиши «Что сделано». Если нужно моё "
                                                   "решение — спроси.")
         with SM() as db:

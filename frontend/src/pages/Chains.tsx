@@ -31,7 +31,7 @@ export default function Chains() {
   const none = active && arch && active.length === 0 && arch.length === 0;
 
   return (
-    <Shell aside="none">
+    <Shell fold hermes={{ scope: "pipeline" }}>
       <div className="scr-chains fill">
         <div className="top">
           <h1>Цепочки</h1>{!none && <span className="sub">связанные задачи, показанные шагами</span>}<span className="sp" />

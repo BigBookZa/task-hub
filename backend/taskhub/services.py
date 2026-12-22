@@ -1019,8 +1019,15 @@ def archive_chain(db: Session, who: Who, chain_id: int, archived: bool = True) -
 # ---------------- журнал ----------------
 
 def journal(db: Session, actor: str | None = None, source: str | None = None, task_id: int | None = None,
-            days: int | None = None, limit: int = 100) -> list[dict]:
+            days: int | None = None, limit: int = 100, since: datetime | None = None, until: datetime | None = None,
+            sources: tuple[str, ...] | None = None) -> list[dict]:
     st = select(Change.group_id, func.max(Change.id).label("last")).group_by(Change.group_id)
+    if since:
+        st = st.where(Change.at >= since)
+    if until:
+        st = st.where(Change.at <= until)
+    if sources:
+        st = st.where(Change.source.in_(sources))
     if actor:
         st = st.where(Change.actor == actor)
     if source:

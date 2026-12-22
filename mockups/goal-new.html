@@ -8,6 +8,11 @@
 <link rel="stylesheet" href="assets/goals4.css">
 <script src="assets/app.js"></script>
 <script src="assets/hstatus.js"></script>
+<style>
+  .mlist{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+  .mrow{display:grid;grid-template-columns:22px minmax(0,1fr) 130px;gap:8px;align-items:center}
+  .mrow .mn{color:var(--muted);font-size:12.5px;text-align:right}
+</style>
 </head>
 <body data-page="goal-new" data-nav="goals">
 <div class="app no-aside">
@@ -23,10 +28,11 @@
           <div class="field"><label for="g-name">Название</label>
             <input id="g-name" class="inp" data-v-data="Посты в Telegram" placeholder="Например, «Машина за 5 млн» или «Посты в Telegram»"></div>
           <div class="field"><span class="help" style="font-size:12.5px">Вид цели</span>
-            <div class="opts c3" role="radiogroup" aria-label="Вид цели">
+            <div class="opts c2" role="radiogroup" aria-label="Вид цели">
               <button type="button" class="opt" role="radio" data-kind="accum"><b><i></i>Накопить к сроку</b><span>Значение идёт к цели к дате: 5 млн ₽ к 12.12.2027, долг 300 тыс. → 0 к 01.06.</span></button>
               <button type="button" class="opt" role="radio" data-kind="rate"><b><i></i>Держать темп</b><span>Каждый период с нуля: 30 постов в месяц, 300 тыс. ₽ в месяц.</span></button>
               <button type="button" class="opt" role="radio" data-kind="level"><b><i></i>Держать уровень</b><span>Всегда не ниже порога, без срока: подушка 200 тыс., 80 живых аккаунтов.</span></button>
+              <button type="button" class="opt" role="radio" data-kind="result"><b><i></i>Результат по вехам</b><span>Не число, а итог: английский до B1, пройти кулинарный курс. Прогресс — сколько вех пройдено.</span></button>
             </div></div>
 
           <div class="frow c4" data-for-kind="accum">
@@ -56,10 +62,15 @@
             <p class="help">До этой даты темп не считается и в дайджест не попадает: удобно, когда постинг начнётся только с первой партии.</p>
           </div>
 
+          <div class="frow c2" data-for-kind="result">
+            <div class="field"><label for="x-d">Срок <span class="muted">(необязательно)</span></label><input id="x-d" class="inp num" data-v-data="01.09.2027" placeholder="дд.мм.гггг"></div>
+            <p class="help">Цель достигнута, когда отмечена последняя веха. Отстаём — когда прошла дата следующей вехи, а она не отмечена. Одно действие вроде «сварить кофе» лучше завести задачей.</p>
+          </div>
+
           <label class="rowtg"><span>Главная цель<small id="main-hint">Полоса на «Моём дне» и приоритет при «Собрать день». Сейчас главная — «Машина за 5 млн».</small></span><span class="tog" id="main-tog"></span></label>
         </section>
 
-        <section class="gsec">
+        <section class="gsec" data-hide-kind="result">
           <h2>Откуда значение</h2>
           <div class="opts c3" role="radiogroup" aria-label="Откуда значение">
             <button type="button" class="opt" role="radio" data-src="manual"><b><i></i>Вношу я или Гермес</b><span>«За декабрь 28 постов» на странице цели или в чате.</span></button>
@@ -105,7 +116,14 @@
         </section>
 
         <section class="gsec">
-          <h2>Вехи и правила<span>необязательно</span></h2>
+          <h2>Вехи и правила<span data-hide-kind="result">необязательно</span></h2>
+          <div class="mlist" data-for-kind="result">
+            <div class="mrow"><span class="mn num">1</span><input class="inp" value="A1: базовый курс, 12 уроков" aria-label="Веха 1"><input class="inp num" value="15.11.2026" aria-label="Дата вехи 1"></div>
+            <div class="mrow"><span class="mn num">2</span><input class="inp" value="Тест A2 от 70 баллов" aria-label="Веха 2"><input class="inp num" value="20.12.2026" aria-label="Дата вехи 2"></div>
+            <div class="mrow"><span class="mn num">3</span><input class="inp" placeholder="Следующая веха" aria-label="Веха 3"><input class="inp num" placeholder="дд.мм.гггг" aria-label="Дата вехи 3"></div>
+            <div><button type="button" class="btn sm">+ Веха</button></div>
+            <p class="help">Хотя бы одна веха. Не знаете, на что разбить, — включите «Разложить на вехи с Гермесом» ниже.</p>
+          </div>
           <div class="field"><label for="g-rules">Правила расчёта, по строке</label>
             <textarea id="g-rules" class="inp" rows="3" data-v-data="Раскачка канала до 30 постов в месяц: 3 месяца
 Один пост готовится 2 дня" placeholder="Раскачка от первого поста до дохода: не меньше 6 месяцев
@@ -151,6 +169,14 @@
               <p class="help" style="margin-top:8px">Значение на конец каждого дня. Ниже порога с 19.12: три бана подряд в партии П-06.</p></div>
             <div class="digest"><b>В утреннем дайджесте:</b> «Живых аккаунтов 76 при пороге 80, третий день ниже. Не хватает 4».</div>
           </div>
+          <div class="pb" data-calc="result">
+            <div><div class="big">2 <span>из 5 вех пройдено</span></div>
+              <div class="pbar" style="margin-top:10px"><span class="f" style="width:40%;background:var(--teal)"></span></div>
+              <div class="pcap"><span>A1 и тест A2</span><span>следующая к 01.04</span></div></div>
+            <div><span class="chip teal">успеваем</span></div>
+            <p class="help">Отмечать вехи — галочкой на странице цели или словами Гермесу: «сдал тест A2». Задачи к ближайшей вехе идут на «Моём дне» выше остальных.</p>
+            <div class="digest"><b>В утреннем дайджесте:</b> «Английский до B1: 2 из 5 вех, следующая — B1: грамматика к 01.04».</div>
+          </div>
           <div class="pb" data-calc="none">
             <p class="help">Заполните цель и откуда брать значение: здесь появится, как Task Hub её посчитает, что будет в полосе «Моего дня» и в утреннем дайджесте.</p>
             <p class="help">Значение вносится вручную, пока нет реестров. Статус «успеваем / отстаём» считается по прямой от сегодня до срока.</p>
@@ -190,8 +216,10 @@
       if (!el.dataset.tDef) el.dataset.tDef = el.textContent;
       el.textContent = kind === 'level' ? el.dataset.tLevel : el.dataset.tDef;
     });
-    if (!empty) document.getElementById('g-name').value = { accum: 'Машина за 5 млн', rate: 'Посты в Telegram', level: 'Живые аккаунты' }[kind];
-    const live = !empty && src === 'reg' && (kind === 'rate' || kind === 'level') ? kind + '-reg' : 'none';
+    if (!empty) document.getElementById('g-name').value = { accum: 'Машина за 5 млн', rate: 'Посты в Telegram', level: 'Живые аккаунты', result: 'Английский до B1' }[kind];
+    if (!empty) document.getElementById('g-rules').value = kind === 'result' ? 'Два урока в неделю, 45 минут\nЗапас к каждой вехе: 3 недели' : document.getElementById('g-rules').dataset.vData;
+    document.querySelectorAll('[data-hide-kind]').forEach((el) => { el.hidden = el.dataset.hideKind === kind; });
+    const live = kind === 'result' && !empty ? 'result' : !empty && src === 'reg' && (kind === 'rate' || kind === 'level') ? kind + '-reg' : 'none';
     document.querySelectorAll('[data-calc]').forEach((el) => { el.hidden = el.dataset.calc !== live; });
   };
   document.querySelectorAll('[data-kind]').forEach((b) => { b.onclick = () => { kind = b.dataset.kind; render(); }; });

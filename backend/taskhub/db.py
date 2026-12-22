@@ -69,8 +69,16 @@ def use_autoincrement() -> None:
         t.dialect_options["sqlite"]["autoincrement"] = True
 
 
+def _uniques(sql: str) -> set[str]:
+    """Ограничения UNIQUE (…) из текста CREATE TABLE — без кавычек и пробелов."""
+    import re
+
+    return {re.sub(r'[\s"`]', "", m) for m in re.findall(r"UNIQUE\s*\(([^)]*)\)", sql or "", re.I)}
+
+
 def rebuild_for_autoincrement(engine: Engine) -> list[str]:
-    """Старые таблицы без AUTOINCREMENT пересобираются с теми же данными и номерами (12 шагов из документации SQLite:
+    """Старые таблицы без AUTOINCREMENT или с лишним UNIQUE (у задачи стало несколько разговоров) пересобираются
+    с теми же данными и номерами (12 шагов из документации SQLite:
     внешние ключи выключены на время, в одной транзакции, в конце foreign_key_check). Счётчик продолжается с max(id)."""
     import re
 
@@ -81,7 +89,9 @@ def rebuild_for_autoincrement(engine: Engine) -> list[str]:
     try:
         cur = raw.cursor()
         sql_of = dict(cur.execute("SELECT name, sql FROM sqlite_master WHERE type='table'").fetchall())
-        todo = [t for t in _autoinc_tables() if t.name in sql_of and "AUTOINCREMENT" not in (sql_of[t.name] or "").upper()]
+        todo = [t for t in _autoinc_tables() if t.name in sql_of and (
+            "AUTOINCREMENT" not in (sql_of[t.name] or "").upper()
+            or _uniques(sql_of[t.name]) != _uniques(str(CreateTable(t).compile(dialect=engine.dialect))))]
         if not todo:
             return done
         cur.execute("PRAGMA foreign_keys=OFF")

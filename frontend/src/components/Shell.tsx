@@ -1,7 +1,8 @@
-// Оболочка: навигация слева, рабочая область, панель Гермеса справа (сворачивается: кнопка, клавиша H).
+// Оболочка: навигация слева, рабочая область, панель Гермеса справа (сворачивается: кнопка, клавиша H). В панели —
+// чат области страницы: общий чат дня, раздел или объект (задача, цель, статья, реестр).
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { api } from "../api";
+import { api, type ChatScope } from "../api";
 import { Chat } from "./Chat";
 import { useHermes } from "./HermesBar";
 import { Icon } from "./Icon";
@@ -53,41 +54,57 @@ function Nav() {
   );
 }
 
-/** Панель Гермеса: чат (общий или этой задачи) с его действиями, «Откатить» и «Подтвердить». В шапке — только связь:
- * что он делает прямо сейчас, видно в строке сверху. */
-function Hermes({ taskId, taskTitle, loading, onFold }: { taskId?: number; taskTitle?: string; loading?: boolean; onFold: () => void }) {
+/** Подпись чата в шапке панели: «Общий чат · вт, 22 декабря», «Цель · Английский до B1». */
+export function ScopeLabel({ info, connected }: { info: ChatScope | null; connected: boolean }) {
+  return (
+    <span className="scope" data-testid="chat-scope" title={info ? `${info.label}${info.name ? " · " + info.name : ""}` : undefined}>
+      {info ? <>{info.label}{info.name ? <>{" · "}<b>{info.name}</b></> : null}</> : "…"}{connected ? "" : " · не подключён"}
+    </span>
+  );
+}
+
+/** Панель Гермеса: чат области с его действиями, «Откатить» и «Подтвердить». В шапке — какой это чат; что он делает
+ * прямо сейчас, видно в строке сверху. */
+function Hermes({ scope, loading, onFold }: { scope: string; loading?: boolean; onFold: () => void }) {
   const connected = !!useHermes()?.connected;
+  const [info, setInfo] = useState<ChatScope | null>(null);
+  useEffect(() => setInfo(null), [scope]);
   return (
     <aside className="aside" aria-label="Гермес">
       <div className="ah">
         <i className="av">Г</i>
-        <div><b>Гермес</b><span>{taskId ? (connected ? "по этой задаче" : "по этой задаче · не подключён") : connected ? "в сети" : "не подключён"}</span></div>
-        {!taskId && <Link className="r btn sm ghost" to="/journal">Журнал</Link>}
+        <div style={{ minWidth: 0 }}><b>Гермес</b><ScopeLabel info={info} connected={connected} /></div>
+        {!scope.startsWith("task:") && <Link className="r btn sm ghost" to="/journal">Журнал</Link>}
         <button className="btn sm ghost hcol" onClick={onFold} title="Свернуть панель (H)" aria-label="Свернуть панель Гермеса"><Icon n="fold" /></button>
       </div>
       {/* пока задача грузится, чата нет: иначе сообщение ушло бы в общий чат */}
-      {loading ? <div className="st" /> : <Chat taskId={taskId} taskTitle={taskTitle} connected={connected} />}
+      {loading ? <div className="st" /> : <Chat scope={scope} connected={connected} onInfo={setInfo} />}
     </aside>
   );
 }
 
-export function Shell({ children, aside = "normal", hermes, side }: {
-  children: ReactNode; aside?: "normal" | "wide" | "none"; hermes?: { taskId?: number; today?: string; taskTitle?: string; loading?: boolean };
+export function Shell({ children, aside = "normal", hermes, side, fold }: {
+  children: ReactNode; aside?: "normal" | "wide" | "none";
+  /** scope — чат панели: day (по умолчанию), goals, kb, registries, pipeline, task:N, goal:N, article:N, registry:N. */
+  hermes?: { scope?: string; taskId?: number; today?: string; taskTitle?: string; loading?: boolean };
   /** Своя правая колонка вместо Гермеса — карточка записи на страницах реестров. */
   side?: ReactNode;
+  /** Широкие экраны (таблицы, списки): панель Гермеса по умолчанию свёрнута в полоску, выбор помнится отдельно. */
+  fold?: boolean;
 }) {
-  const [off, setOff] = useState(() => localStorage.getItem("th-herm") === "off");
+  const key = fold ? "th-herm-wide" : "th-herm";
+  const [off, setOff] = useState(() => { const v = localStorage.getItem(key); return v ? v === "off" : !!fold; });
   const [c] = useData(api.counts);
   // сообщение Гермесу с кнопки на экране — панель разворачивается, чтобы был виден ответ
   useEffect(() => {
-    const open = () => setOff((v) => { if (v) localStorage.setItem("th-herm", "on"); return false; });
+    const open = () => setOff((v) => { if (v) localStorage.setItem(key, "on"); return false; });
     window.addEventListener("th-chat", open);
     return () => window.removeEventListener("th-chat", open);
-  }, []);
+  }, [key]);
   const toggle = useCallback(() => setOff((v) => {
-    localStorage.setItem("th-herm", v ? "on" : "off");
+    localStorage.setItem(key, v ? "on" : "off");
     return !v;
-  }), []);
+  }), [key]);
   useEffect(() => {
     if (aside === "none" || side) return;
     const k = (e: KeyboardEvent) => {
@@ -107,7 +124,7 @@ export function Shell({ children, aside = "normal", hermes, side }: {
       {aside !== "none" && !side && (off ? (
         <aside className="aside"><button className="hstrip" onClick={toggle} title={c?.proposals ? `Ждут подтверждения: ${c.proposals}. Развернуть Гермеса (H)` : "Развернуть Гермеса (H)"} aria-label="Развернуть панель Гермеса"><i className="av sm">Г</i>{c?.proposals ? <b className="num" aria-label={`ждут подтверждения: ${c.proposals}`}>{c.proposals}</b> : null}<Icon n="unfold" /></button></aside>
       ) : (
-        <Hermes taskId={hermes?.taskId} taskTitle={hermes?.taskTitle} loading={hermes?.loading} onFold={toggle} />
+        <Hermes scope={hermes?.scope || (hermes?.taskId ? `task:${hermes.taskId}` : "day")} loading={hermes?.loading} onFold={toggle} />
       ))}
     </div>
   );

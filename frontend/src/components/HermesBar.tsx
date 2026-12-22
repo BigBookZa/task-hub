@@ -43,7 +43,7 @@ const WHO: Record<HermesJob["state"], [string, string]> = {
   think: ["Гермес думает", "Думает"], write: ["Гермес пишет ответ", "Пишет ответ"], work: ["Гермес выполняет", "Выполняет"],
   wait: ["Гермес ждёт вас", "Ждёт вас"], error: ["Гермес не смог", "Не смог"], done: ["Готово", "Готово"],
 };
-const SRC: Record<HermesJob["source"], string> = { chat: "чат задачи", telegram: "Telegram", schedule: "по расписанию", api: "API", cli: "терминал" };
+const SRC: Record<HermesJob["source"], string> = { chat: "чат", telegram: "Telegram", schedule: "по расписанию", api: "API", cli: "терминал" };
 const DONE_SEC = 15;
 
 function elapsed(fromIso: string, nowMs: number) {
@@ -77,8 +77,9 @@ function Row({ j, now }: { j: HermesJob; now: number }) {
   const ui = useUi();
   const [busy, setBusy] = useState(false);
   const live = j.state !== "done" && j.state !== "error";
-  const meta = j.state === "done" ? `${SRC[j.source]} · только что` : j.state === "error" ? `${SRC[j.source]} · ${hm(j.state_at)}`
-    : `${SRC[j.source]} · ${elapsed(j.state === "wait" ? j.state_at : j.started_at, now)}`;
+  const src = j.source === "chat" ? (j.chat_label || (j.task_id ? "чат задачи" : "общий чат")) : SRC[j.source];
+  const meta = j.state === "done" ? `${src} · только что` : j.state === "error" ? `${src} · ${hm(j.state_at)}`
+    : `${src} · ${elapsed(j.state === "wait" ? j.state_at : j.started_at, now)}`;
   const left = Math.max(0, DONE_SEC - Math.round((now - Date.parse(j.state_at)) / 1000));
   const stop = async () => {
     setBusy(true);

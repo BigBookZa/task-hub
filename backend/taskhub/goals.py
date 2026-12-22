@@ -18,7 +18,8 @@ from . import services as S
 from .models import (DONE, GOAL_KINDS, PERIODS, Chain, ChainTemplate, Goal, GoalValue, Milestone, Proposal, RegField,
                      RegView, Task, utcnow)
 
-KIND_RU = {"accum": "накопить к сроку", "rate": "держать темп", "level": "держать уровень"}
+KIND_RU = {"accum": "накопить к сроку", "rate": "держать темп", "level": "держать уровень",
+           "result": "результат по вехам"}
 DIR_RU = {"ge": "не меньше", "le": "не больше"}
 PERIOD_RU = {"day": "день", "week": "неделю", "month": "месяц"}
 MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь",
@@ -397,6 +398,57 @@ def _eval_level(ctx: Ctx, g: Goal) -> dict:
     }
 
 
+def vehi(n: int) -> str:
+    """«1 вехи», «2 вех»: родительный после «из»."""
+    return "вехи" if n % 10 == 1 and n % 100 != 11 else "вех"
+
+
+def vehi_n(n: int) -> str:
+    """«1 веха», «3 вехи», «5 вех» — после числа."""
+    if n % 10 == 1 and n % 100 != 11:
+        return "веха"
+    return "вехи" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "вех"
+
+
+def _eval_result(ctx: Ctx, g: Goal, ms: list[dict]) -> dict:
+    """Результат по вехам: прогресс — доля отмеченных вех; «отстаём» — дата следующей вехи прошла, а она не отмечена."""
+    today = ctx.today
+    total, done = len(ms), sum(1 for m in ms if m["done"])
+    nxt = next((m for m in ms if not m["done"]), None)
+    if total == 0:
+        sig = _sig("none", "вех ещё нет", "нет вех")
+    elif done == total:
+        sig = _sig("done", "достигнута")
+    elif g.deadline and today > g.deadline:
+        sig = _sig("red", "срок прошёл", "срок прошёл", late=True)
+    else:
+        lag = (today - date.fromisoformat(nxt["day"])).days
+        sig = _lag_signal(lag, "успеваем") if lag > 0 else _sig("ok", "успеваем", "успеваем", days=0)
+        if lag > 0:
+            sig = {**sig, "text": f"веха «{nxt['name']}» просрочена на {lag} {days_word(lag)}", "milestone": nxt["name"]}
+    days = [date.fromisoformat(m["day"]) for m in ms]
+    start = goal_start(g)
+    end = g.deadline or (max(days) if days else today)
+    planned = sum(1 for d in days if d <= today)
+    out = {
+        "value": done, "value_text": fmt_num(done), "of_text": f"из {total} {vehi(total)}", "label": "пройдено",
+        "plan": planned, "plan_text": fmt_num(planned), "progress": done / total if total else 0.0,
+        "plan_progress": planned / total if total else 0.0, "signal": sig,
+        "sub": (f"срок {ru_date(g.deadline, True)} · " + (f"осталось {(g.deadline - today).days} "
+                                                          f"{days_word((g.deadline - today).days)}"
+                                                          if g.deadline >= today else "срок прошёл"))
+        if g.deadline else "без срока — по вехам",
+        "timeline": {"start": start.isoformat(), "end": end.isoformat()},
+        "left_days": (g.deadline - today).days if g.deadline else None,
+    }
+    if nxt:
+        left = (date.fromisoformat(nxt["day"]) - today).days
+        out["need_text"] = (f"следующая веха «{nxt['name']}» к {ru_date(date.fromisoformat(nxt['day']), True)}, "
+                            + (f"через {left} {days_word(left)}" if left > 0 else "сегодня" if left == 0
+                               else f"{-left} {days_word(-left)} назад"))
+    return out
+
+
 # ---------------- вехи ----------------
 
 def _chain_progress(db: Session, ch: Chain) -> tuple[int, int, str | None]:
@@ -535,17 +587,23 @@ def _worst(signals: list[dict]) -> dict | None:
     return best
 
 
-def evaluate(db: Session, g: Goal, today: date | None = None, ctx: Ctx | None = None, full: bool = True) -> dict:
+def evaluate(db: Session, g: Goal, today: date | None = None, ctx: Ctx | None = None, full: bool = True,
+             draft_ms: list[dict] | None = None) -> dict:
     today = today or S.today(db)
     ctx = ctx or Ctx(db, today)
-    ev = {"accum": _eval_accum, "rate": _eval_rate, "level": _eval_level}[g.kind](ctx, g)
-    own = ev["signal"]
     ms_out = []
     if g.id is not None:
         prev = goal_start(g)
         for m in milestones_of(db, g.id):
             ms_out.append(eval_milestone(ctx, g, m, prev))
             prev = m.day
+    elif g.kind == "result":
+        ms_out = draft_ms or []
+    if g.kind == "result":
+        ev = _eval_result(ctx, g, ms_out)
+    else:
+        ev = {"accum": _eval_accum, "rate": _eval_rate, "level": _eval_level}[g.kind](ctx, g)
+    own = ev["signal"]
     active_ms = [m for m in ms_out if m["signal"]["level"] in ("behind", "red")]
     ms_sig = None
     if active_ms:
@@ -554,7 +612,8 @@ def evaluate(db: Session, g: Goal, today: date | None = None, ctx: Ctx | None = 
         ms_sig = {**w, "text": (f"веха «{mm['name']}» просрочена" if w.get("overdue") else w["text"]),
                   "milestone": mm["name"]}
     sig = own
-    if own["level"] != "done" and ms_sig and LEVEL[ms_sig["level"]] > LEVEL.get(own["level"], 0):
+    # у результата по вехам статус и так считается по вехам: просроченная веха дальше следующей его не перекрывает
+    if g.kind != "result" and own["level"] != "done" and ms_sig and LEVEL[ms_sig["level"]] > LEVEL.get(own["level"], 0):
         sig = ms_sig
     nxt = next((m for m in ms_out if not m["done"]), None)
     out = {
@@ -573,7 +632,7 @@ def evaluate(db: Session, g: Goal, today: date | None = None, ctx: Ctx | None = 
     out["say"] = say_example(g, today)
     if full:
         out["milestones"] = ms_out
-        out["source_text"] = source_text(db, g)
+        out["source_text"] = source_text(db, g) if g.kind != "result" else "Прогресс — сколько вех отмечено."
         out["proposals"] = [{"id": p.id, "title": p.title, "items": len(p.changes or []),
                              "at": S._dt(p.created_at), "changes": [c.get("label") for c in p.changes or []][:12]}
                             for p in db.scalars(select(Proposal).where(Proposal.goal_id == g.id,
@@ -585,6 +644,21 @@ def evaluate(db: Session, g: Goal, today: date | None = None, ctx: Ctx | None = 
 def digest_text(e: dict) -> str:
     """Строка цели для дайджеста и для Гермеса."""
     name, sig = f"«{e['name']}»", e["signal"]
+    if e["kind"] == "result":
+        n, total = e.get("value") or 0, e.get("milestones_count") or 0
+        if e["state"] == "reached" or sig["level"] == "done":
+            return f"{name}: достигнута — все {total} {vehi_n(total)} пройдены." if total else f"{name}: достигнута."
+        if not total:
+            return f"{name}: вех ещё нет — разложите цель на вехи."
+        s = f"{name}: {n} из {total} {vehi(total)}"
+        nm = e.get("next_milestone")
+        if sig["level"] in ("behind", "red"):
+            s += f", {sig['text']}."
+        elif nm:
+            s += f", следующая — {nm['name']} к {ru_date(date.fromisoformat(nm['day']))}."
+        else:
+            s += "."
+        return s
     if e["state"] == "reached" or sig["level"] == "done":
         return f"{name}: достигнута — {e['value_text']} {e['of_text']}."
     if e["kind"] == "accum":
@@ -689,7 +763,12 @@ def digest_lines(db: Session, today: date) -> list[str]:
     lines = []
     for g in db.scalars(select(Goal).where(Goal.state == "reached", Goal.closed_at >= datetime.combine(
             today - timedelta(days=1), datetime.min.time()))):
-        lines.append(f"Поздравляю: цель «{g.name}» достигнута — {fmt(g.target, g.unit)}. Она ушла в архив целей.")
+        if g.kind == "result":
+            n = len(milestones_of(db, g.id))
+            what = f"все {n} {vehi_n(n)} пройдены" if n else "отмечено"
+        else:
+            what = fmt(g.target, g.unit)
+        lines.append(f"Поздравляю: цель «{g.name}» достигнута — {what}. Она ушла в архив целей.")
     for g in active_goals(db):
         e = evaluate(db, g, today, ctx, full=False)
         if g.is_main or e["signal"]["level"] in ("behind", "red", "low"):
@@ -783,9 +862,17 @@ def _clean_goal(db: Session, data: dict, cur: Goal | None = None) -> dict:
         out["name"] = S._title(data.get("name"))[:200]
     kind = data.get("kind", cur.kind if cur else "accum")
     if kind not in GOAL_KINDS:
-        raise S.ServiceError("Вид цели: accum (накопить к сроку), rate (держать темп) или level (держать уровень)")
+        raise S.ServiceError("Вид цели: accum (накопить к сроку), rate (держать темп), level (держать уровень) или "
+                             "result (результат по вехам)")
     out["kind"] = kind
-    if "target" in data or cur is None:
+    if kind == "result":
+        # не число, а итог: цель — вехи, значение не вносится
+        if cur is None or (cur and cur.kind != "result"):
+            out.update(target=0.0, unit="", direction="ge", start_value=None, period=None, since=None)
+        data = {k: v for k, v in data.items() if k not in ("target", "unit", "direction", "start_value", "period",
+                                                            "since", "source")}
+        out["source"] = {"type": "manual"}
+    if kind != "result" and ("target" in data or cur is None):
         out["target"] = _num(data.get("target"), "Цель")
     if "unit" in data:
         out["unit"] = str(data.get("unit") or "").strip()[:40]
@@ -801,7 +888,7 @@ def _clean_goal(db: Session, data: dict, cur: Goal | None = None) -> dict:
         out["since"] = S._day(data["since"])
     if "rules" in data:
         out["rules"] = str(data.get("rules") or "").strip()[:4000]
-    if "source" in data:
+    if "source" in data and kind != "result":
         out["source"] = clean_source(db, data["source"], kind)
     merged = {k: getattr(cur, k) for k in GOAL_FIELDS} if cur else {}
     merged.update(out)
@@ -818,9 +905,31 @@ def _clean_goal(db: Session, data: dict, cur: Goal | None = None) -> dict:
     return out
 
 
+def _clean_draft_ms(items) -> list[dict]:
+    """Вехи из формы «+ Цель»: [{name, day}] — пустые строки пропускаются, у непустой нужна дата."""
+    if items in (None, ""):
+        return []
+    if not isinstance(items, list):
+        raise S.ServiceError("milestones — список вех {name, day}")
+    out = []
+    for i, it in enumerate(items, 1):
+        it = it if isinstance(it, dict) else {"name": it}
+        name = str(it.get("name") or "").strip()
+        if not name and not it.get("day"):
+            continue
+        if not name:
+            raise S.ServiceError(f"У вехи {i} нет названия")
+        d = S._day(it.get("day"))
+        if d is None:
+            raise S.ServiceError(f"У вехи «{name}» нужна дата")
+        out.append({"name": name[:200], "day": d})
+    return out
+
+
 def create_goal(db: Session, who: S.Who, **data) -> Goal:
     value = data.pop("value", None)
     main = data.pop("is_main", None)
+    draft = _clean_draft_ms(data.pop("milestones", None))
     vals = _clean_goal(db, data)
     vals.setdefault("direction", "ge")
     vals.setdefault("unit", "")
@@ -833,8 +942,10 @@ def create_goal(db: Session, who: S.Who, **data) -> Goal:
         db.flush()
         if main or not has_main:
             _make_main(db, g)
-        if value not in (None, "") and vals["source"]["type"] == "manual":
+        if value not in (None, "") and vals["source"]["type"] == "manual" and g.kind != "result":
             db.add(GoalValue(goal_id=g.id, day=S.today(db), value=_num(value, "Значение")))
+        for m in sorted(draft, key=lambda x: x["day"]):
+            db.add(Milestone(goal_id=g.id, name=m["name"], day=m["day"], origin="hermes" if who.actor == "hermes" else "me"))
         db.flush()
     return g
 
@@ -843,6 +954,7 @@ def update_goal(db: Session, who: S.Who, gid: int, **data) -> Goal:
     g = get_goal(db, gid)
     main = data.pop("is_main", None)
     data.pop("value", None)
+    data.pop("milestones", None)  # вехи существующей цели правятся по одной
     if "kind" in data and data["kind"] != g.kind and "source" not in data:
         data["source"] = g.source
     vals = _clean_goal(db, data, g)
@@ -945,6 +1057,8 @@ def set_value(db: Session, who: S.Who, gid: int, value, day=None, milestone_id: 
             raise S.ServiceError("У вехи нет меры — значение не нужно")
         if src.get("type") != "manual":
             raise S.ServiceError("Мера вехи считается по реестру — вносить значение не нужно")
+    elif g.kind == "result":
+        raise S.ServiceError(f"У цели «{g.name}» нет числа: она идёт по вехам — отметьте пройденную веху")
     elif (g.source or {}).get("type") in ("reg", "ratio"):
         reg = db.get(R.Registry, g.source.get("registry_id") or 0)
         raise S.ServiceError(f"Значение цели «{g.name}» считается по реестру «{reg.name if reg else '?'}» — "
@@ -1091,6 +1205,10 @@ def preview(db: Session, data: dict) -> dict:
     draft = {k: v for k, v in (data or {}).items() if k in GOAL_FIELDS}
     draft["name"] = draft.get("name") or "Новая цель"
     try:
+        dms = _clean_draft_ms((data or {}).get("milestones"))
+    except S.ServiceError as e:
+        return {"error": e.message}
+    try:
         vals = _clean_goal(db, draft)
     except S.ServiceError as e:
         return {"error": e.message}
@@ -1109,8 +1227,12 @@ def preview(db: Session, data: dict) -> dict:
         g.id, g.created_at, g.is_main = base.id, base.created_at, base.is_main
         db.expunge(base)
     try:
-        out = evaluate(db, g, full=False)
-        out["source_text"] = source_text(db, g)
+        # вехи из формы: у новой цели «результат по вехам» прогресс и дайджест считаются по ним
+        out = evaluate(db, g, full=False, draft_ms=[
+            {"id": None, "name": m["name"], "day": m["day"].isoformat(), "done": False,
+             "signal": _sig("none", "")} for m in sorted(dms, key=lambda x: x["day"])])
+        out["source_text"] = source_text(db, g) if g.kind != "result" else (
+            "Вехи отмечаете вы галочкой на странице цели или Гермес по вашим словам: «сдал тест A2».")
     finally:
         if base is not None:
             db.rollback()
@@ -1161,7 +1283,7 @@ def tick(db: Session) -> dict:
                 elif row.value != v:
                     row.value = v
                 db.flush()
-        if g.kind == "accum":
+        if g.kind in ("accum", "result"):
             e = evaluate(db, g, today, ctx, full=False)
             if e["signal"]["level"] == "done":
                 close_goal(db, S.SYSTEM, g.id, reached=True)

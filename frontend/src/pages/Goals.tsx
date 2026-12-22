@@ -1,5 +1,6 @@
-// «Цели»: страница цели (шкала накопления, столбики темпа и уровня, значение вручную, вехи), справа — список целей,
-// откуда значение, правила и строка дайджеста; по щелчку на вехе справа открывается её правка.
+// «Цели»: страница цели (шкала накопления, столбики темпа и уровня, лесенка «результата по вехам», значение вручную,
+// вехи), справа — список целей, откуда значение, правила и строка дайджеста; по щелчку на вехе справа открывается её
+// правка. Панель Гермеса — чат этой цели; когда она открыта, колонка справа уходит под цель.
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, type Goal, type GoalSignal, type GoalSources, type GoalSource, type Milestone, type MsLink } from "../api";
@@ -26,13 +27,13 @@ export default function Goals() {
   const gid = id ? Number(id) : list?.main_id ?? list?.goals[0]?.id;
   const [goal, reloadGoal] = useData(() => (gid ? api.goal(gid) : Promise.resolve(undefined)), [gid]);
 
-  if (!list) return <Shell aside="none"><div className="top"><h1>Цели</h1></div></Shell>;
+  if (!list) return <Shell hermes={{ scope: "goals", loading: true }}><div className="top"><h1>Цели</h1></div></Shell>;
   if (!list.goals.length && !list.archive.length) return <GoalsEmpty />;
 
   const g = goal && goal.id === gid ? goal : undefined;
   const editing = mid !== undefined;
   return (
-    <Shell aside="none">
+    <Shell aside={editing ? "none" : "normal"} hermes={{ scope: gid ? `goal:${gid}` : "goals" }}>
       <div className="top"><h1>Цели</h1><span className="sub">Гермес планирует день с оглядкой на главную</span><span className="sp" />
         <Link className="btn pri" to="/goals/new">+ Цель</Link></div>
       <div className="gw">
@@ -42,8 +43,12 @@ export default function Goals() {
             <aside className="rules"><GoalList list={list} current={undefined} /></aside></div>
         ) : (
           <div className={"gcols2" + (editing ? " edit" : "")}>
-            <div style={{ minWidth: 0 }}>{g && <GoalMain g={g} today={list.today} selMs={editing ? Number(mid) || -1 : null}
-              onMs={(m) => nav(`/goals/${g.id}/m/${m}`)} />}</div>
+            <div style={{ minWidth: 0 }}>
+              <nav className="gl" aria-label="Цели">{list.goals.map((x) => (
+                <Link key={x.id} className={x.id === gid ? "on" : ""} to={`/goals/${x.id}`}>{x.name}{x.is_main && <small>· главная</small>}
+                  <span className={sigChip(x.signal)}>{x.signal.short}</span></Link>))}</nav>
+              {g && <GoalMain g={g} today={list.today} selMs={editing ? Number(mid) || -1 : null}
+                onMs={(m) => nav(`/goals/${g.id}/m/${m}`)} />}</div>
             <aside className="rules">
               {g && editing
                 ? <MilestoneEditor key={mid} g={g} mid={mid === "new" ? null : Number(mid)} today={list.today}
@@ -60,13 +65,13 @@ export default function Goals() {
 function GoalsEmpty() {
   const ui = useUi();
   return (
-    <Shell>
+    <Shell hermes={{ scope: "goals" }}>
       <div className="top"><h1>Цели</h1></div>
       <div className="scroll" style={{ display: "flex" }}>
         <Empty icon="goals" title="Целей пока нет"
           text="Цель — измеримый итог: накопить к сроку, держать темп (30 постов в месяц) или держать уровень (подушка не ниже 200 тысяч). Гермес разложит её на вехи по вашим правилам и будет ставить выше задачи, которые ведут к ближайшей вехе.">
           <Link className="btn pri" to="/goals/new">+ Цель</Link>
-          <button className="btn" onClick={() => askHermes(undefined, "Хочу завести цель. Спроси, что за цель, к какому сроку и как считать, и принеси её на «Подтвердить».").catch(ui.fail)}>Описать Гермесу</button>
+          <button className="btn" onClick={() => askHermes("goals", "Хочу завести цель. Спроси, что за цель, к какому сроку и как считать, и принеси её на «Подтвердить».").catch(ui.fail)}>Описать Гермесу</button>
         </Empty>
       </div>
     </Shell>
@@ -95,16 +100,18 @@ function GoalMain({ g, today, selMs, onMs }: { g: Goal; today: string; selMs: nu
         <span>{sigLine(g, today)}</span>
       </div>
       {g.kind === "accum" && <Timeline g={g} today={today} onMs={onMs} />}
-      {g.kind !== "accum" && g.bars && <Bars g={g} />}
-      {g.source.type === "manual" && <ValueEntry g={g} />}
+      {g.kind === "result" && <Ladder g={g} />}
+      {g.kind !== "accum" && g.kind !== "result" && g.bars && <Bars g={g} />}
+      {g.source.type === "manual" && g.kind !== "result" && <ValueEntry g={g} />}
       {mine.length > 0 && <div className="gprop">{mine.map((p) => <ProposalCard key={p.id} p={p} />)}</div>}
       <div className="vh"><b>Вехи</b><span className="muted">{ms.length ? `${ms.length}${g.milestones_done ? ` · выполнено ${g.milestones_done}` : ""}${ms.some((m) => m.origin === "hermes") ? " · есть предложенные Гермесом" : ""}`
-        : g.kind === "accum" ? "пока нет" : "у темпа и уровня вехи необязательны"}</span>
+        : g.kind === "accum" ? "пока нет" : g.kind === "result" ? "пока нет — по ним считается прогресс" : "у темпа и уровня вехи необязательны"}</span>
         <span className="r"><button className="btn sm" onClick={() => onMs("new")}>+ Веха</button></span></div>
       <section className="panel" style={{ marginTop: 10 }}>
         {ms.length === 0 ? (
           <div className="vempty">Вех пока нет. Гермес разложит цель от срока назад по правилам расчёта и принесёт карточку «Подтвердить», или добавьте веху сами.</div>
-        ) : ms.map((m) => <MsRow key={m.id} m={m} sel={selMs === m.id} onClick={() => onMs(m.id)} />)}
+        ) : ms.map((m, i) => <MsRow key={m.id} m={m} sel={selMs === m.id} onClick={() => onMs(m.id)} check={g.kind === "result"}
+          next={g.kind === "result" && g.next_milestone?.id === m.id} last={g.kind === "result" && i === ms.length - 1} />)}
       </section>
     </>
   );
@@ -121,11 +128,20 @@ function sigLine(g: Goal, today: string) {
   return parts.join(" · ");
 }
 
-function MsRow({ m, sel, onClick }: { m: Milestone; sel: boolean; onClick: () => void }) {
+function MsRow({ m, sel, onClick, check, next, last }: { m: Milestone; sel: boolean; onClick: () => void; check?: boolean; next?: boolean; last?: boolean }) {
+  const ui = useUi();
+  const tick = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    api.patchMilestone(m.id, { done: !m.manual_done })
+      .then(() => ui.toast(m.manual_done ? `Веха «${m.name}»: отметка снята` : `Веха «${m.name}» пройдена`, { undoLast: true })).catch(ui.fail);
+  };
   return (
-    <div className={"veh" + (sel ? " sel" : "") + (m.done ? " done" : "")} onClick={onClick} data-ms={m.id}
+    <div className={"veh" + (check ? " chk" : "") + (sel ? " sel" : "") + (m.done ? " done" : "")} onClick={onClick} data-ms={m.id}
       role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onClick()}>
-      <time className="num">{ruDate(m.day)}<small>{m.done ? "выполнена" : m.when}</small></time>
+      {check && <button type="button" className="cbx" role="checkbox" aria-checked={m.done} disabled={m.done && !m.manual_done}
+        aria-label={m.done ? `Снять отметку с вехи «${m.name}»` : `Отметить веху «${m.name}» пройденной`} onClick={tick}
+        title={m.done && !m.manual_done ? "Выполнена по мере или цепочкам" : undefined} />}
+      <time className="num">{ruDate(m.day)}<small>{m.done ? (check ? "пройдена" : "выполнена") : last && check ? "последняя веха" : m.when}</small></time>
       <div style={{ minWidth: 0 }}>
         <h3>{m.name}</h3>
         {(m.note || m.measure) && <p>{m.measure ? m.measure.text : ""}{m.measure && m.note ? ". " : ""}{m.note}</p>}
@@ -141,7 +157,35 @@ function MsRow({ m, sel, onClick }: { m: Milestone; sel: boolean; onClick: () =>
           </div>
         )}
       </div>
-      <span className={sigChip(m.signal)}>{m.signal.short}</span>
+      {check ? (next && !m.done ? <span className={m.signal.level === "red" ? "chip red" : "chip"}>{m.signal.level === "red" ? m.signal.short : "следующая"}</span>
+        : m.done ? <span /> : <span className={sigChip(m.signal)}>{m.signal.short}</span>)
+        : <span className={sigChip(m.signal)}>{m.signal.short}</span>}
+    </div>
+  );
+}
+
+/** Лесенка «результата по вехам»: ступенька на веху, пройденные — зелёные, следующая — с обводкой. */
+function Ladder({ g }: { g: Goal }) {
+  const ms = g.milestones || [];
+  if (!ms.length) return null;
+  const doneN = ms.filter((m) => m.done).length;
+  const lastDone = ms.reduce((k, m, i) => (m.done ? i : k), -1);
+  return (
+    <div className="ladder" data-testid="ladder">
+      <div className="rungs" style={{ gridTemplateColumns: `repeat(${ms.length}, minmax(0, 1fr))` }}>
+        <span className="done-line" style={{ width: `${(Math.max(lastDone, 0) / ms.length) * 100}%` }} />
+        {ms.map((m, i) => {
+          const next = g.next_milestone?.id === m.id;
+          const late = !m.done && m.signal.level === "red";
+          return (
+            <div key={m.id} className={"rung" + (m.done ? " done" : late ? " late" : next ? " next" : "") + (i === ms.length - 1 ? " end" : "")}>
+              <i /><b title={m.name}>{m.name}</b>
+              <span>{m.done ? "пройдена" : late ? `просрочена · ${ruDate(m.day, false)}` : `к ${ruDate(m.day)}`}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="lcap">Пройдено {doneN} из {ms.length}. Прогресс — доля пройденных вех. Отстаём, когда дата следующей вехи прошла, а она не отмечена.</div>
     </div>
   );
 }
@@ -167,7 +211,7 @@ function Timeline({ g, today, onMs }: { g: Goal; today: string; onMs: (m: number
   const ms = g.milestones || [];
   const behind = g.signal.level === "behind" || g.signal.level === "red";
   return (
-    <div className="tl" data-testid="timeline">
+    <div className="gtl" data-testid="timeline">
       <div className="track">
         <div className="rail" />
         <div className="plan" style={{ width: `${g.plan_progress * 100}%` }} />
@@ -269,7 +313,7 @@ function GoalList({ list, current }: { list: { goals: Goal[]; archive: { id: num
     <div className="goals2" data-testid="goal-list">
       {list.goals.map((x) => (
         <Link key={x.id} className={"gi" + (x.id === current ? " on" : "")} to={`/goals/${x.id}`}>
-          <div>{x.name}<small>{x.kind === "accum" ? ruDate(x.deadline) : x.kind === "rate" ? `${num(x.target)} в ${x.period === "day" ? "день" : x.period === "week" ? "неделю" : "месяц"}` : `порог ${num(x.target)}`}{x.is_main ? " · главная" : ""}</small></div>
+          <div>{x.name}<small>{x.kind === "result" ? `${x.milestones_done} из ${x.milestones_count} вех${x.deadline ? " · " + ruDate(x.deadline) : ""}` : x.kind === "accum" ? ruDate(x.deadline) : x.kind === "rate" ? `${num(x.target)} в ${x.period === "day" ? "день" : x.period === "week" ? "неделю" : "месяц"}` : `порог ${num(x.target)}`}{x.is_main ? " · главная" : ""}</small></div>
           <span className={"r " + sigChip(x.signal)}>{x.signal.short}</span>
         </Link>
       ))}
@@ -323,8 +367,10 @@ function GoalSide({ g }: { g: Goal }) {
     .then(() => { ui.toast(reached ? `«${g.name}» — достигнута, в архиве` : `«${g.name}» закрыта`, { undoLast: true }); nav("/goals"); }).catch(ui.fail);
   return (
     <>
-      <section className="panel"><div className="ph"><b>Откуда значение</b><span className="r"><Link className="btn sm" to={`/goals/${g.id}/edit`}>Изменить</Link></span></div>
-        <div className="pb why">{g.source_text}</div></section>
+      {g.kind !== "result" && (
+        <section className="panel"><div className="ph"><b>Откуда значение</b><span className="r"><Link className="btn sm" to={`/goals/${g.id}/edit`}>Изменить</Link></span></div>
+          <div className="pb why">{g.source_text}</div></section>
+      )}
       <section className="panel"><div className="ph"><b>Правила расчёта</b>
         {rules === null && <span className="r"><button className="btn sm" onClick={() => setRules(g.rules || "")}>{lines.length ? "Изменить" : "+ Правило"}</button></span>}</div>
         <div className="pb" style={{ paddingTop: rules === null && lines.length ? 2 : 12, paddingBottom: rules === null && lines.length ? 2 : 12 }}>

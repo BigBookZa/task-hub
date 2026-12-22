@@ -35,7 +35,7 @@ test("чат задачи: ответ потоком, предложение, «
   await fresh(request);
   const t = await task(request, "Подготовить 20 аккаунтов");
   await page.goto(`/task/${t.id}`);
-  await expect(panel(page).locator(".ah")).toContainText("по этой задаче");
+  await expect(panel(page).getByTestId("chat-scope")).toContainText("Задача · Подготовить 20 аккаунтов");
 
   // обычное сообщение: пузырь «я», строка действия словами, ответ потоком
   await send(page, "на двух старых почта не подтвердилась");
@@ -96,7 +96,7 @@ test("«Остановить»: из панели и из строки сост�
   await fresh(request);
   const t = await task(request, "Сверить расходы на прокси");
   await page.goto(`/task/${t.id}`);
-  await expect(panel(page).locator(".ah")).toContainText("по этой задаче");
+  await expect(panel(page).getByTestId("chat-scope")).toContainText("Задача · Сверить расходы на прокси");
   await send(page, "расскажи долго про прокси");
   await expect(panel(page).locator(".say").last()).toContainText("слово3", { timeout: 15_000 });
   // строка состояния знает, что это чат этой задачи, и даёт «Остановить»
@@ -124,7 +124,7 @@ test("«Остановить»: из панели и из строки сост�
 test("общий чат: разрешение, сбой, «Собрать день»", async ({ page, request }) => {
   await fresh(request);
   await page.goto("/");
-  await expect(panel(page).locator(".ah")).toContainText("в сети");
+  await expect(panel(page).getByTestId("chat-scope")).toContainText("Общий чат · ");
 
   await send(page, "разреши почистить папку");
   const ask = panel(page).locator(".conf.ask");
@@ -217,4 +217,86 @@ test("без прокрутки: экран задачи с длинным ча�
     await page.screenshot({ path: `test-results/shots/chat-${size.width}.png` });
   }
   expect(bad, bad.join("\n")).toEqual([]);
+});
+
+// Этап 6: чат = область страницы; «Новый разговор», «Прошлые разговоры» (только чтение), чат цели и статьи
+async function mcp(api: APIRequestContext, name: string, args: Record<string, unknown>) {
+  const headers = { Accept: "application/json, text/event-stream", "Content-Type": "application/json",
+    "MCP-Protocol-Version": "2025-06-18", Authorization: "Bearer e2e" };
+  await api.post("/mcp", { headers, data: { jsonrpc: "2.0", id: 1, method: "initialize",
+    params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } } } });
+  const r = await (await api.post("/mcp", { headers, data: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name, arguments: args } } })).json();
+  expect(r.result.isError, JSON.stringify(r.result)).toBeFalsy();
+  return JSON.parse(r.result.content[0].text);
+}
+
+test("чаты по разделам: подпись, «Новый разговор», прошлый только для чтения, чат цели и статьи", async ({ page, request }) => {
+  await fresh(request);
+  // общий чат дня: подпись с датой, разговор → «Новый разговор» → пусто с подсказками
+  await page.goto("/");
+  await expect(panel(page).getByTestId("chat-scope")).toContainText(/Общий чат · (пн|вт|ср|чт|пт|сб|вс), \d+ /);
+  await send(page, "что у меня сегодня?");
+  await expect(panel(page).locator(".say").last()).toContainText("Принял: что у меня сегодня?.", { timeout: 15_000 });
+  await idle(page);
+  await panel(page).getByRole("button", { name: "Новый разговор" }).click();
+  const freshBox = panel(page).getByTestId("chat-fresh");
+  await expect(freshBox).toContainText("Новый разговор");
+  await expect(freshBox.getByRole("button", { name: "Собери день" })).toBeVisible();
+  await expect(panel(page).locator(".u")).toHaveCount(0);
+  // «Прошлые разговоры» → вчерашний… сегодняшний закрытый → только чтение, писать некуда
+  await panel(page).getByRole("button", { name: "Прошлые разговоры" }).click();
+  const past = panel(page).getByTestId("past-list");
+  await expect(past).toContainText("Общий чат: каждое утро новый");
+  await expect(past).toContainText("«что у меня сегодня?»");
+  for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(200);
+    expect(await measure(page), `список прошлых разговоров ${size.width}`).toEqual([]);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await past.getByRole("menuitem").filter({ hasText: "что у меня сегодня?" }).click();
+  await expect(panel(page).getByTestId("chat-readonly")).toContainText("только чтение");
+  await expect(panel(page).locator(".u")).toContainText("что у меня сегодня?");
+  await expect(box(page)).toHaveCount(0);
+  await expect(panel(page).getByTestId("chat-roc")).toContainText("сюда не пишут");
+  expect(await measure(page), "прошлый разговор").toEqual([]);
+  await panel(page).getByRole("button", { name: "К текущему разговору" }).click();
+  await expect(box(page)).toBeVisible();
+  await expect(panel(page).locator(".u")).toHaveCount(0);
+
+  // чат цели: своя подпись и своя лента — в общий чат его сообщения не попадают
+  const g = await (await request.post("/api/goals", { data: { name: "Английский до B1", kind: "result",
+    milestones: [{ name: "Тест A2", day: "2027-01-20" }, { name: "Тест B1", day: "2027-09-01" }] } })).json();
+  await page.goto(`/goals/${g.id}`);
+  await expect(panel(page).getByTestId("chat-scope")).toHaveText("Цель · Английский до B1");
+  await expect(box(page)).toHaveAttribute("placeholder", "Написать про эту цель…");
+  await send(page, "как успеть к сентябрю?");
+  await expect(panel(page).locator(".say").last()).toContainText("Принял: как успеть к сентябрю?.", { timeout: 15_000 });
+  await idle(page);
+  await page.goto("/");
+  await expect(panel(page).getByTestId("chat-scope")).toContainText("Общий чат");
+  await expect(panel(page).getByTestId("chat-stream")).not.toContainText("как успеть к сентябрю?");
+  await page.goto("/goals");
+  await expect(panel(page).getByTestId("chat-scope")).toContainText("Цель · ");
+
+  // статья: вкладки панели, правка Гермеса карточкой в чате статьи
+  const a = await (await request.post("/api/kb/articles", { data: { title: "Регистрация через SIM", kind: "guide", section: "Аккаунты",
+    body: "1. Взять номер.\n2. Если код не пришёл за 3 минуты, отмените номер." } })).json();
+  await mcp(request, "propose_article_edit", { article_id: a.id, why: "коды приходят на 4-й минуте",
+    edits: [{ find: "3 минуты", replace: "5 минут" }] });
+  await page.goto(`/kb/${a.id}`);
+  const side = page.locator("aside.aside[aria-label='Гермес и история статьи']");
+  await expect(side.getByTestId("chat-scope")).toContainText("Статья · Регистрация через SIM");
+  await expect(side.getByRole("tab", { name: /^Гермес/ }).locator(".dot")).toHaveCount(1);
+  await expect(side.getByTestId("kb-edit-card")).toContainText("коды приходят на 4-й минуте");
+  await expect(side.getByLabel("Сообщение Гермесу")).toHaveAttribute("placeholder", "Попросить Гермеса про эту статью…");
+  await side.getByRole("tab", { name: /^История версий/ }).click();
+  await expect(side.getByTestId("versions").locator("li")).toHaveCount(1);
+  await side.getByRole("tab", { name: /^Комментарии/ }).click();
+  await expect(side.getByLabel("Комментарий к статье")).toBeVisible();
+  for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(200);
+    expect(await measure(page), `статья с вкладками ${size.width}`).toEqual([]);
+  }
 });

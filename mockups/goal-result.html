@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Цель «Английский до B1» — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/chat6.css">
+<script src="assets/app.js"></script>
+<script src="assets/hstatus.js"></script>
+<style>
+  .gw{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line)}
+  .gc{padding:20px 24px 32px;max-width:860px}
+  .gl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .gl a{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r);border:1px solid var(--line);background:var(--raise);text-decoration:none;color:var(--ink);font-size:13px}
+  .gl a.on{border-color:var(--ink)}
+  .gl a small{color:var(--muted)}
+  .gh2{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
+  .gh2 h2{font-size:24px;font-weight:700;letter-spacing:-.015em}
+  .gh2 .sub2{color:var(--muted);margin-top:2px}
+  .gh2 .val{margin-left:auto;text-align:right}
+  .gh2 .val b{font-size:22px;font-weight:700}
+  .gh2 .val span{color:var(--muted)}
+  .sig{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px;color:var(--muted)}
+
+  /* лесенка вех */
+  .ladder{margin-top:20px;padding:18px 18px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise)}
+  .rungs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:relative}
+  .rungs:before{content:"";position:absolute;left:9px;right:9px;top:8px;height:4px;border-radius:2px;background:var(--sunk)}
+  .rungs .done-line{position:absolute;left:9px;top:8px;height:4px;border-radius:2px;background:var(--teal);width:20%}
+  .rung{position:relative;display:flex;flex-direction:column;gap:6px;padding-right:10px}
+  .rung i{width:20px;height:20px;border-radius:50%;background:var(--surface);border:2.5px solid var(--line-2);position:relative;z-index:1;display:grid;place-items:center}
+  .rung.done i{background:var(--teal);border-color:var(--teal)}
+  .rung.done i:after{content:"";width:7px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+  .rung.next i{border-color:var(--ink)}
+  .rung.end i{border-color:var(--ink);background:var(--ink)}
+  .rung b{font-size:13px;font-weight:600;line-height:1.3}
+  .rung span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .rung.next span{color:var(--ink-2);font-weight:500}
+  .lcap{margin-top:12px;font-size:12.5px;color:var(--muted)}
+
+  .vh{margin-top:22px;display:flex;align-items:center;gap:8px}
+  .vh b{font-size:15px;font-weight:600}
+  .vh .r{margin-left:auto}
+  .veh{display:grid;grid-template-columns:22px 96px minmax(0,1fr) auto;gap:14px;padding:13px 16px;border-bottom:1px solid var(--line);align-items:start}
+  .veh:last-child{border-bottom:0}
+  .veh .cb{width:18px;height:18px;margin-top:1px;border-radius:5px;border:1.6px solid var(--line-2);background:var(--surface);cursor:pointer}
+  .veh.done .cb{background:var(--teal);border-color:var(--teal);display:grid;place-items:center}
+  .veh.done .cb:after{content:"";width:7px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+  .veh time{font-weight:600;font-size:13.5px}
+  .veh time small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+  .veh h3{font-size:14.5px;font-weight:600}
+  .veh.done h3{color:var(--ink-2)}
+  .veh p{font-size:13px;color:var(--muted);margin-top:2px}
+  .ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .ch a{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 9px;border-radius:8px;background:var(--sunk);color:var(--ink);text-decoration:none}
+  .how{margin-top:16px;font-size:12.5px;color:var(--muted);line-height:1.55;max-width:70ch}
+</style>
+</head>
+<body data-page="goals">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Цели</h1><span class="sp"></span><button class="btn">Описать Гермесу</button><button class="btn pri">+ Цель</button></div>
+
+    <div class="gw"><div class="gc">
+      <div class="gl">
+        <a href="goals.html">Машина за 5 млн <small>· главная</small> <span class="chip amb">−9 дн</span></a>
+        <a class="on" href="#">Английский до B1 <span class="chip teal">успеваем</span></a>
+        <a href="#">Кулинарный курс <span class="chip">1 из 8</span></a>
+      </div>
+
+      <div class="gh2">
+        <div><span class="chip">результат по вехам</span><h2 style="margin-top:6px">Английский до B1</h2><div class="sub2">срок 01.09.2027 · осталось 253 дня</div></div>
+        <div class="val"><span>пройдено</span><br><b class="num">2</b> <span class="num">из 5 вех</span></div>
+      </div>
+      <div class="sig"><span class="chip teal">успеваем</span><span>следующая веха «B1: грамматика» к 01.04.2027, через 100 дней</span></div>
+
+      <div class="ladder">
+        <div class="rungs"><span class="done-line"></span>
+          <div class="rung done"><i></i><b>A1: базовый курс</b><span>пройдена 10.11</span></div>
+          <div class="rung done"><i></i><b>Тест A2 от 70 баллов</b><span>пройдена 21.12</span></div>
+          <div class="rung next"><i></i><b>B1: грамматика</b><span>к 01.04.2027</span></div>
+          <div class="rung"><i></i><b>Разговорный клуб: 10 встреч</b><span>к 01.07.2027</span></div>
+          <div class="rung end"><i></i><b>Тест B1 от 70 баллов</b><span>01.09.2027</span></div>
+        </div>
+        <div class="lcap">Прогресс — доля пройденных вех. Отстаём, когда дата следующей вехи прошла, а она не отмечена.</div>
+      </div>
+
+      <div class="vh"><b>Вехи</b><span class="muted">5 · предложил Гермес, утвердили вы 22.12</span><span class="r"><button class="btn sm">+ Веха</button></span></div>
+      <section class="panel" style="margin-top:10px">
+        <div class="veh done"><span class="cb" role="checkbox" aria-checked="true" aria-label="Веха пройдена"></span><time class="num">15.11.2026<small>пройдена 10.11</small></time>
+          <div><h3>A1: базовый курс, 12 уроков</h3><p>Отметил Гермес по вашим словам «прошёл последний урок A1».</p></div><span></span></div>
+        <div class="veh done"><span class="cb" role="checkbox" aria-checked="true" aria-label="Веха пройдена"></span><time class="num">20.12.2026<small>пройдена 21.12</small></time>
+          <div><h3>Тест A2 от 70 баллов</h3><p>Сдан на 78.</p></div><span></span></div>
+        <div class="veh"><span class="cb" role="checkbox" aria-checked="false" aria-label="Отметить веху пройденной"></span><time class="num">01.04.2027<small>через 100 дней</small></time>
+          <div><h3>B1: грамматика, 20 уроков</h3><p>Два урока в неделю — к 01.04 с запасом в 3 недели.</p>
+            <div class="ch"><a href="chains.html">Урок английского · пн и чт</a></div></div>
+          <span class="chip">следующая</span></div>
+        <div class="veh"><span class="cb" role="checkbox" aria-checked="false" aria-label="Отметить веху пройденной"></span><time class="num">01.07.2027<small>через 191 день</small></time>
+          <div><h3>Разговорный клуб: 10 встреч</h3><p>Раз в неделю с апреля.</p></div><span class="chip">ещё не началось</span></div>
+        <div class="veh"><span class="cb" role="checkbox" aria-checked="false" aria-label="Отметить веху пройденной"></span><time class="num">01.09.2027<small>срок цели</small></time>
+          <div><h3>Тест B1 от 70 баллов</h3><p>Последняя веха: отметите её — цель достигнута.</p></div><span></span></div>
+      </section>
+      <p class="how">В утреннем дайджесте: «Английский до B1: 2 из 5 вех, следующая — B1: грамматика к 01.04». На «Моём дне» уроки к ближайшей вехе идут выше остальных.</p>
+    </div></div>
+  </main>
+
+  <aside class="aside">
+    <div class="ah"><i class="av">Г</i><div><b>Гермес</b><span class="scope">Цель · <b>Английский до B1</b></span></div><a class="r btn sm ghost" href="journal.html">Журнал</a></div>
+    <div class="cbar">
+      <button class="btn sm ghost"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Прошлые разговоры<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="btn sm ghost"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новый разговор</button>
+    </div>
+    <div class="st">
+      <div class="u"><small>вчера, 19:20</small>Сдал тест A2 на 78</div>
+      <div class="acts2"><div><i class="ok"></i>Отметил веху «Тест A2 от 70 баллов» пройденной<a href="#">Откатить</a></div></div>
+      <div class="say"><small>19:20</small>Две вехи из пяти. Дальше «B1: грамматика» к 01.04 — при двух уроках в неделю успеваете с запасом.</div>
+      <div class="u"><small>09:02</small>Можно уроки по понедельникам и четвергам утром?</div>
+      <div class="say"><small>09:03</small>Предлагаю цепочку на 20 уроков:</div>
+      <div class="conf"><div class="h">Цепочка «Урок английского» <span>нужно подтверждение</span></div>
+        <ol><li><i class="cb"></i>пн и чт, утро, 45 мин<em>с 24.12</em></li><li><i class="cb"></i>20 уроков, последний 19.03<em>к вехе 01.04</em></li></ol>
+        <div class="a"><button class="btn acc">Подтвердить</button><button class="btn">Изменить</button><button class="btn">Не надо</button></div></div>
+    </div>
+    <div class="comp"><div class="ph2">Написать про эту цель…</div><div class="rw"><span class="chip">@ задача</span><span class="chip">/ команда</span><span class="send"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;stroke-width:2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div>
+  </aside>
+</div>
+</body>
+</html>

@@ -1,5 +1,6 @@
 // Форма «+ Цель» и правка цели: вид, число и единица, срок или период, откуда значение (вручную, по реестру, доля),
-// правила. Справа — как посчитает Task Hub: предпросмотр с сервера на каждое изменение.
+// правила; у «результата по вехам» — вместо числа список вех. Справа — как посчитает Task Hub: предпросмотр с сервера
+// на каждое изменение.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, type Goal, type GoalKind } from "../api";
@@ -44,6 +45,7 @@ export default function GoalForm() {
   const [replan, setReplan] = useState(true);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Goal | null>(null);
+  const [rows, setRows] = useState<{ name: string; day: string }[]>([{ name: "", day: "" }, { name: "", day: "" }]);
   const loaded = useRef(false);
 
   // правка: один раз заполнить поля из цели
@@ -75,7 +77,12 @@ export default function GoalForm() {
     if (reg && !dateField && reg.dates.length === 1 && kind === "rate" && !loaded.current) setDateField(String(reg.dates[0].id));
   }, [reg, kind, dateField]);
 
+  const filled = rows.filter((r) => r.name.trim() || r.day);
   const body = useMemo(() => {
+    if (kind === "result") {
+      return { name: name.trim(), kind, rules, deadline: deadline || null,
+        ...(editId ? {} : { milestones: rows.filter((r) => r.name.trim() || r.day).map((r) => ({ name: r.name.trim(), day: r.day })) }) };
+    }
     const source = srcType === "manual" ? { type: "manual" }
       : srcType === "reg" ? {
         type: "reg", registry_id: regId, view_id: viewId ? Number(viewId) : null,
@@ -92,18 +99,18 @@ export default function GoalForm() {
       ...(kind === "rate" ? { period, since: since || null } : {}),
       source,
     };
-  }, [name, kind, target, unit, dir, rules, deadline, startValue, period, since, srcType, regId, viewId, measure, dateField, numView, denView, minDen]);
+  }, [name, kind, target, unit, dir, rules, deadline, startValue, period, since, srcType, regId, viewId, measure, dateField, numView, denView, minDen, rows, editId]);
 
   // предпросмотр: с задержкой, только последний ответ
   useEffect(() => {
-    if (!target.trim()) { setPreview(null); return; }
+    if (kind !== "result" && !target.trim()) { setPreview(null); return; }
     let alive = true;
     const t = window.setTimeout(() => {
       api.goalPreview({ ...body, ...(editId ? { id: editId } : {}), ...(srcType === "manual" && value.trim() ? { value: clean(value) } : {}) })
         .then((p) => alive && setPreview(p)).catch(() => alive && setPreview(null));
     }, 250);
     return () => { alive = false; window.clearTimeout(t); };
-  }, [body, value, srcType, target, editId]);
+  }, [body, value, srcType, target, editId, kind]);
 
   const submit = async () => {
     setBusy(true);
@@ -117,7 +124,7 @@ export default function GoalForm() {
       } else {
         const g = await api.createGoal({ ...body, is_main: main || first, ...(srcType === "manual" && value.trim() ? { value: clean(value) } : {}) });
         ui.toast(`Цель «${g.name}» создана`, { undoLast: true });
-        if (replan && rules.trim()) api.goalReplan(g.id).then(() => ui.toast("Гермес раскладывает цель на вехи — карточка «Подтвердить» появится на странице цели")).catch(() => undefined);
+        if (replan && (rules.trim() || (kind === "result" && !filled.length))) api.goalReplan(g.id).then(() => ui.toast("Гермес раскладывает цель на вехи — карточка «Подтвердить» появится на странице цели")).catch(() => undefined);
         nav(`/goals/${g.id}`);
       }
     } catch (e) {
@@ -127,7 +134,10 @@ export default function GoalForm() {
     }
   };
 
-  const ready = name.trim() && target.trim() && (kind !== "accum" || deadline) && (srcType === "manual" || regId) && (srcType !== "ratio" || numView);
+  const rowsOk = filled.every((r) => r.name.trim() && r.day);
+  const ready = kind === "result"
+    ? name.trim() && rowsOk && (!!editId || filled.length > 0 || replan)
+    : name.trim() && target.trim() && (kind !== "accum" || deadline) && (srcType === "manual" || regId) && (srcType !== "ratio" || numView);
   const kindOpt = (k: GoalKind, t: string, d: string) => (
     <button type="button" className={"opt" + (kind === k ? " on" : "")} role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>
       <b><i />{t}</b><span>{d}</span></button>
@@ -158,10 +168,11 @@ export default function GoalForm() {
             <div className="field"><label htmlFor="g-name">Название</label>
               <input id="g-name" className="inp" value={name} autoFocus={!editId} placeholder="Например, «Машина за 5 млн» или «Посты в Telegram»" onChange={(e) => setName(e.target.value)} /></div>
             <div className="field"><span>Вид цели</span>
-              <div className="opts c3" role="radiogroup" aria-label="Вид цели">
+              <div className="opts c2" role="radiogroup" aria-label="Вид цели">
                 {kindOpt("accum", "Накопить к сроку", "Значение идёт к цели к дате: 5 млн ₽ к 12.12.2027, долг 300 тыс. → 0 к 01.06.")}
                 {kindOpt("rate", "Держать темп", "Каждый период с нуля: 30 постов в месяц, 300 тыс. ₽ в месяц.")}
                 {kindOpt("level", "Держать уровень", "Всегда не ниже порога, без срока: подушка 200 тыс., 80 живых аккаунтов.")}
+                {kindOpt("result", "Результат по вехам", "Не число, а итог: английский до B1, пройти кулинарный курс. Прогресс — сколько вех пройдено.")}
               </div></div>
             {kind === "accum" && <>
               <div className="frow c4">
@@ -197,13 +208,19 @@ export default function GoalForm() {
                 <p className="help">Без срока и вех: каждый день сравнивается текущее значение с порогом.</p>
               </div>
             )}
+            {kind === "result" && (
+              <div className="frow c2">
+                <div className="field"><label htmlFor="x-d">Срок <span className="muted">(необязательно)</span></label><input id="x-d" className="inp num" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} /></div>
+                <p className="help">Цель достигнута, когда отмечена последняя веха. Отстаём — когда прошла дата следующей вехи, а она не отмечена. Одно действие вроде «сварить кофе» лучше завести задачей.</p>
+              </div>
+            )}
             <label className="rowtg"><span>Главная цель<small>{first ? "Полоса на «Моём дне» и приоритет при «Собрать день». Первая цель становится главной сама."
               : `Полоса на «Моём дне» и приоритет при «Собрать день».${list?.main_id && list.main_id !== editId ? ` Сейчас главная — «${list.goals.find((x) => x.id === list.main_id)?.name}».` : ""}`}</small></span>
               <button type="button" className={"tog" + (main || first ? " on" : "")} role="switch" aria-checked={main || first} aria-label="Главная цель"
                 disabled={first || (!!editId && !!goal?.is_main)} onClick={() => setMain(!main)} /></label>
           </section>
 
-          <section className="gsec">
+          {kind !== "result" && <section className="gsec">
             <h2>Откуда значение</h2>
             <div className="opts c3" role="radiogroup" aria-label="Откуда значение">
               {srcOpt("manual", "Вношу я или Гермес", "«За декабрь 28 постов» на странице цели или в чате.")}
@@ -256,10 +273,26 @@ export default function GoalForm() {
                 <div><Link className="btn sm" to="/registries/new">+ Реестр</Link></div>
               </div>
             )}
-          </section>
+          </section>}
 
           <section className="gsec">
-            <h2>Вехи и правила<span>необязательно</span></h2>
+            <h2>Вехи и правила{kind !== "result" && <span>необязательно</span>}</h2>
+            {kind === "result" && !editId && (
+              <div className="mlist" data-testid="ms-rows">
+                {rows.map((r, i) => (
+                  <div key={i} className="gmrow">
+                    <span className="mn num">{i + 1}</span>
+                    <input className="inp" value={r.name} aria-label={`Веха ${i + 1}`} placeholder={i === 0 ? "Например, «A1: базовый курс»" : "Следующая веха"}
+                      onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} />
+                    <input className="inp num" type="date" value={r.day} aria-label={`Дата вехи ${i + 1}`}
+                      onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, day: e.target.value } : x)))} />
+                  </div>
+                ))}
+                <div><button type="button" className="btn sm" onClick={() => setRows([...rows, { name: "", day: "" }])}>+ Веха</button></div>
+                <p className="help">{rowsOk ? "Хотя бы одна веха. Не знаете, на что разбить, — включите «Разложить на вехи с Гермесом» ниже." : "У каждой вехи нужны название и дата."}</p>
+              </div>
+            )}
+            {kind === "result" && !!editId && <p className="help">Вехи этой цели меняются на её странице: «+ Веха», галочка, правка по щелчку.</p>}
             <div className="field"><label htmlFor="g-rules">Правила расчёта, по строке</label>
               <textarea id="g-rules" className="inp" rows={3} value={rules} onChange={(e) => setRules(e.target.value)}
                 placeholder={"Раскачка от первого поста до дохода: не меньше 6 месяцев\nЗапас к каждой вехе: не меньше месяца"} /></div>
@@ -295,10 +328,12 @@ function Preview({ p }: { p: Goal }) {
   return (
     <div className="pb">
       <div>
-        <div className="big">{p.value_text} <span>{p.of_text}{p.kind === "rate" && p.period_title ? ` ${p.period_title}` : ""}</span></div>
+        <div className="big">{p.value_text} <span>{p.of_text}{p.kind === "rate" && p.period_title ? ` ${p.period_title}` : ""}{p.kind === "result" ? " пройдено" : ""}</span></div>
         <div className="pbar" style={{ marginTop: 10 }}><span className={"f" + (behind ? "" : " ok")} style={{ width: `${p.progress * 100}%` }} />
-          {p.kind !== "level" && <span className="pl" style={{ left: `${p.plan_progress * 100}%` }} />}</div>
-        <div className="pcap"><span>сейчас {p.value_text}</span><span>{p.kind === "level" ? `порог ${num(p.target)}` : `по плану к сегодня — ${p.plan_text}`}</span></div>
+          {p.kind !== "level" && p.kind !== "result" && <span className="pl" style={{ left: `${p.plan_progress * 100}%` }} />}</div>
+        <div className="pcap">{p.kind === "result"
+          ? <><span>вех: {p.milestones_count}</span><span>{p.next_milestone ? `следующая к ${p.next_milestone.day.slice(8, 10)}.${p.next_milestone.day.slice(5, 7)}` : "вех пока нет"}</span></>
+          : <><span>сейчас {p.value_text}</span><span>{p.kind === "level" ? `порог ${num(p.target)}` : `по плану к сегодня — ${p.plan_text}`}</span></>}</div>
       </div>
       <div><span className={sigChip(p.signal)}>{p.signal.text}</span></div>
       {bars && (

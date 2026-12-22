@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Статья и чат с Гермесом — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/chat6.css">
+<script src="assets/app.js"></script>
+<script src="assets/hstatus.js"></script>
+<style>
+  .split{display:grid;grid-template-columns:250px minmax(0,1fr);flex:1;min-height:0}
+  .al{border-right:1px solid var(--line);overflow:auto;padding:10px}
+  .al a{display:block;padding:9px 10px;border-radius:var(--r);color:var(--ink);text-decoration:none;margin-bottom:2px}
+  .al a:hover{background:var(--sunk)}
+  .al a.on{background:var(--acc-soft)}
+  .al a small{display:block;color:var(--muted);font-size:12px}
+  .al .al-h{font-size:12px;color:var(--muted);font-weight:500;padding:10px 10px 4px}
+  .art{overflow:auto;padding:20px 28px 28px}
+  .art h2{font-size:22px;font-weight:700;letter-spacing:-.01em}
+  .art .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 18px;color:var(--muted);font-size:12.5px}
+  .art .meta .r{margin-left:auto;display:flex;gap:6px}
+  .art h3{font-size:15px;font-weight:600;margin:18px 0 8px}
+  .art p{color:var(--ink-2);max-width:62ch}
+  .art ol{padding-left:20px;color:var(--ink-2);max-width:62ch;display:flex;flex-direction:column;gap:6px}
+  .art ol li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
+  .art li.hl{background:var(--acc-soft);border-radius:6px;padding:2px 6px;margin-left:-6px}
+  .call{margin-top:14px;padding:10px 12px;background:var(--amb-soft);border-radius:var(--r);font-size:13.5px;color:var(--ink);max-width:62ch}
+  .call b{display:block;font-weight:600;color:var(--amb-text);font-size:12.5px;margin-bottom:2px}
+  .used{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);align-items:center}
+  .diff{font-size:13px;line-height:1.55;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+  .diff del{background:var(--red-soft);color:var(--red-text);text-decoration:line-through;border-radius:4px;padding:0 3px}
+  .diff ins{background:var(--grn-soft);color:var(--grn-text);text-decoration:none;border-radius:4px;padding:0 3px}
+  .why{font-size:12.5px;color:var(--muted);padding:0 12px 10px}
+  .side{padding:0 18px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px;flex:1}
+  .ver{list-style:none;padding:0}
+  .ver li{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .ver li:last-child{border-bottom:0}
+  .ver b{font-weight:600}
+  .ver span{color:var(--muted);font-size:12px}
+  .ver a{font-size:12.5px;text-decoration:none}
+  .cm{font-size:13px;color:var(--ink-2);padding:10px 0;border-bottom:1px solid var(--line)}
+  .cm:last-child{border-bottom:0}
+  .cm small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  [data-tab]{display:none}
+</style>
+</head>
+<body data-page="kb">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+
+  <main class="main">
+    <div class="top"><h1>Справочник</h1><span class="sp"></span>
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Найти в справочнике<kbd>/</kbd></div>
+      <button class="btn pri">+ Статья</button></div>
+    <div class="tabs"><button class="on">Инструкции<span>12</span></button><button>Экспресс-справка<span>9</span></button><button>Комментарии<span>3</span></button></div>
+
+    <div class="split">
+      <div class="al">
+        <div class="al-h">Конвейер</div>
+        <a href="#">Проверка прокси<small>v4 · к шагу 1 шаблона</small></a>
+        <a href="#">Подготовка аккаунтов<small>v7 · к шагу 2</small></a>
+        <a href="#" class="on">Регистрация через SIM<small>v3 · к шагу 3</small></a>
+        <a href="#">Прогрев: 5 дней<small>v5 · к шагу 4</small></a>
+        <a href="#">Постинг: расписание<small>v2 · к шагу 5</small></a>
+        <div class="al-h">Инфраструктура</div>
+        <a href="#">Антидетект: обновление<small>v2</small></a>
+        <a href="#">Как подключиться по ssh<small>v2</small></a>
+      </div>
+      <article class="art">
+        <h2>Регистрация через SIM</h2>
+        <div class="meta"><span class="chip">Инструкция</span><span>версия 3 · 19.12</span><span>· 6 мин чтения</span>
+          <span class="r"><button class="btn sm">Править</button><button class="btn sm ghost">Удалить</button></span></div>
+        <p>Регистрируем аккаунты партии после того, как у всех готов профиль антидетекта и привязан живой прокси. Делать днём: утром площадка чаще просит повторный код.</p>
+        <h3>Порядок</h3>
+        <ol>
+          <li>Откройте профиль аккаунта в антидетекте и проверьте IP: город должен совпасть с прокси из реестра.</li>
+          <li class="hl">Возьмите номер в сервисе SMS-активаций. Если код не пришёл за 3 минуты, отмените номер: деньги вернутся.</li>
+          <li>Заполните имя и дату рождения из карточки аккаунта, фото берите из папки партии.</li>
+          <li>Сразу после входа отметьте аккаунт в реестре статусом «зарегистрирован» или скажите Гермесу «acc-0701 готов».</li>
+          <li>Не больше 5 регистраций с одного прокси подряд, между ними пауза 10 минут.</li>
+        </ol>
+        <div class="call"><b>Стоп-сигнал</b>Если площадка просит фото документа, не продолжайте. Аккаунт в статус «пересоздать», прокси — на проверку.</div>
+        <div class="used">Используется в:<a class="chip" href="templates.html">шаблон «Партия» · шаг 3</a><a class="chip" href="task.html">Зарегистрировать 20 аккаунтов</a></div>
+      </article>
+    </div>
+  </main>
+
+  <aside class="aside" data-pending="1">
+    <div class="ah"><i class="av">Г</i><div><b>Гермес</b><span class="scope">Статья · <b>Регистрация через SIM</b></span></div></div>
+    <div class="ptabs" role="tablist">
+      <button role="tab" data-to="chat">Гермес<i class="dot" title="ждёт вашего решения"></i></button>
+      <button role="tab" data-to="ver">История версий<span>3</span></button>
+      <button role="tab" data-to="cm">Комментарии<span>2</span></button>
+    </div>
+
+    <!-- Гермес: чат этой статьи -->
+    <div class="cbar" data-tab="chat" style="border-bottom:0;margin-bottom:0;padding-bottom:8px">
+      <button class="btn sm ghost"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Прошлые разговоры<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="btn sm ghost"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новый разговор</button>
+    </div>
+    <div class="st" data-tab="chat">
+      <div class="u"><small>11:05</small>В шаге 2 три минуты мало, коды приходят на 4-й. И добавь: если код не пришёл дважды подряд — сменить сервис</div>
+      <div class="say"><small>11:06</small>Посмотрел П-06 и П-07: из 38 кодов 9 пришли на 4-й минуте. Предлагаю так:</div>
+      <section class="conf"><div class="h">Правка статьи<span>шаг 2 · ждёт вас</span></div>
+        <div class="diff">
+          <span>Если код не пришёл за <del>3 минуты</del> <ins>5 минут</ins>, отмените номер: деньги вернутся. <ins>Не пришёл дважды подряд — смените сервис активаций.</ins></span>
+        </div>
+        <div class="why">Станет версией 4 с подписью «Гермес, вы приняли». Откатить — из истории версий.</div>
+        <div class="a"><button class="btn sm teal">Принять</button><button class="btn sm">Изменить</button><button class="btn sm ghost">Отклонить</button></div>
+      </section>
+    </div>
+    <div class="comp" data-tab="chat"><div class="ph2">Попросить Гермеса про эту статью…</div><div class="rw"><span class="chip">добавь шаг</span><span class="chip">сократи</span><span class="send"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;stroke-width:2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div>
+
+    <!-- История версий -->
+    <div class="side" data-tab="ver">
+      <section class="panel"><div class="pb" style="padding-top:2px;padding-bottom:2px">
+        <ul class="ver">
+          <li><b>v3</b><span>19.12 · Гермес, вы приняли: пауза 10 минут между регистрациями</span><a href="kb-compare.html">Сравнить</a></li>
+          <li><b>v2</b><span>12.12 · вы: шаг про фото документа</span><a href="#">Вернуть</a></li>
+          <li><b>v1</b><span>05.12 · вы: первая версия</span><a href="#">Вернуть</a></li>
+        </ul></div></section>
+    </div>
+
+    <!-- Комментарии -->
+    <div class="side" data-tab="cm">
+      <section class="panel"><div class="pb" style="padding-top:2px;padding-bottom:2px">
+        <div class="cm">«На П-06 SMS-сервис тормозил вечером, утром всё ок»<small>из задачи «Зарегистрировать 18 аккаунтов», 15.12</small></div>
+        <div class="cm">«Номера Tele2 проходят хуже, брать МТС»<small>вы, 20.12</small></div>
+      </div></section>
+      <div class="comp" style="margin:0"><div class="ph2">Комментарий к статье…</div></div>
+    </div>
+  </aside>
+</div>
+<script>
+(() => {
+  let tab = new URLSearchParams(location.search).get('tab') || 'chat';
+  const show = () => {
+    document.querySelectorAll('[data-tab]').forEach((el) => { el.style.display = el.dataset.tab !== tab ? 'none' : el.classList.contains('comp') ? 'block' : 'flex'; });
+    document.querySelectorAll('.ptabs button').forEach((b) => { const on = b.dataset.to === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  };
+  document.querySelectorAll('.ptabs button').forEach((b) => { b.onclick = () => { tab = b.dataset.to; show(); }; });
+  show();
+})();
+</script>
+</body>
+</html>

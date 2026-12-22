@@ -186,7 +186,7 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
   };
 
   if (regErr) return <Shell aside="none"><Empty icon="list" title="Реестр не найден" text="Его могли удалить — откат в журнале вернёт."><Link className="btn" to="/registries/new">Реестры</Link></Empty></Shell>;
-  if (!reg || reg.id !== id) return <Shell aside="none"><div className="fill" /></Shell>;
+  if (!reg || reg.id !== id) return <Shell fold hermes={{ scope: `registry:${id}`, loading: true }}><div className="fill" /></Shell>;
 
   const statusFields = reg.fields.filter((f) => f.kind === "status" && f.in_table).slice(0, 3);
   const narrow = columns(reg).length <= 7 || !!reg.pay;
@@ -334,7 +334,7 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
     <RecordCardPanel reg={reg} recId={sel} today={today} onClose={() => { setCardOpen(false); setSel(null); }} onSel={(r) => setSel(r)} />
   ) : undefined;
   return (
-    <Shell aside={showCard ? "normal" : "none"} side={side}>
+    <Shell side={side} fold hermes={{ scope: `registry:${reg.id}` }}>
       {head}
       {body}
       {imp && <ImportDialog reg={reg} onClose={() => setImp(false)} startPaste={!!reg.opts.empty?.paste} />}

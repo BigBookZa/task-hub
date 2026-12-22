@@ -73,7 +73,7 @@ def test_task_chat_streams_and_keeps_history(hclient, fake_hermes):
     assert {c["session_id"] for c in fake_hermes.STATE["calls"]} == {sid}
     # общий чат — своя сессия
     r = hclient.post("/api/chat", json={"text": "что на сегодня?"})
-    assert r.json()["session_id"].startswith("taskhub-main-")
+    assert r.json()["session_id"].startswith("taskhub-day-")
     hclient.get("/api/chat/stream")
     assert "общий чат" in fake_hermes.STATE["calls"][-1]["system"]
 
