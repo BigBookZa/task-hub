@@ -42,6 +42,7 @@ def _label(tool: str, args: dict) -> str:
             "link_tasks": "Связать задачи", "resolve_carry": "Разобрать перенос", "create_record": "Добавить запись",
             "update_record": "Изменить запись", "delete_record": "Удалить запись", "mark_paid": "Оплачено",
             "add_field": "Добавить поле", "delete_milestone": "Удалить веху", "update_goal": "Изменить цель",
+            "update_article": "Правка статьи", "link_article": "Привязать статью",
             "set_goal_value": f"Записать значение цели: {args.get('value', '')}".strip()}.get(tool, tool)
 
 
@@ -71,8 +72,18 @@ def validate(changes) -> list[dict]:
 
 
 def create(db: Session, title: str, changes, task_id: int | None = None, source: str = "mcp",
-           goal_id: int | None = None) -> Proposal:
+           goal_id: int | None = None, article_id: int | None = None) -> Proposal:
+    from . import kb as K
+
     items = validate(changes)
+    if article_id is None:
+        article_id = next((c["args"].get("article_id") for c in items
+                           if c["tool"] == "update_article" and isinstance(c["args"].get("article_id"), int)), None)
+    if article_id is not None:
+        a = K.get_article(db, article_id)
+        for c in items:
+            if c["tool"] == "update_article" and c["args"].get("article_id") == a.id:
+                c["diff"] = K.edit_diff(a.body, c["args"].get("edits"), c["args"].get("body"))
     if task_id is not None:
         S.get_task(db, task_id)
     if goal_id is None:
@@ -83,18 +94,20 @@ def create(db: Session, title: str, changes, task_id: int | None = None, source:
 
         get_goal(db, goal_id)
     p = Proposal(title=S._title(title)[:200] or "Предложение Гермеса", task_id=task_id, changes=items, source=source,
-                 goal_id=goal_id)
+                 goal_id=goal_id, article_id=article_id)
     db.add(p)
     db.flush()
     return p
 
 
 def as_dict(p: Proposal) -> dict:
-    return {"id": p.id, "title": p.title, "task_id": p.task_id, "goal_id": p.goal_id, "state": p.state, "source": p.source,
+    return {"id": p.id, "title": p.title, "task_id": p.task_id, "goal_id": p.goal_id, "article_id": p.article_id,
+            "outcome": p.outcome, "state": p.state, "source": p.source,
             "created_at": S._dt(p.created_at), "decided_at": S._dt(p.decided_at), "group_id": p.group_id,
             "error": p.error, "changes": [{"label": c["label"], "tool": c["tool"],
                                            "estimate_min": c["args"].get("estimate_min"),
                                            "why": c["args"].get("why") if isinstance(c["args"].get("why"), str) else None,
+                                           "diff": c.get("diff"),
                                            "editable": next((k for k in EDITABLE_ARGS if isinstance(c["args"].get(k), str)), None)}
                                           for c in p.changes]}
 
@@ -160,7 +173,7 @@ def accept(db: Session, pid: int, skip: list[int] | None = None, edits: dict | N
         p.error = e.message[:300]
         db.commit()
         raise
-    p.state, p.decided_at, p.group_id, p.error = "accepted", utcnow(), gid, None
+    p.state, p.decided_at, p.group_id, p.error, p.outcome = "accepted", utcnow(), gid, None, None
     db.flush()
     return p
 

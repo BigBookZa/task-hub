@@ -149,6 +149,12 @@ def seed_demo(db: Session) -> None:
     from .seed_goals import seed_goals
 
     seed_goals(db, today, [p5, p6, p7], party)
+    db.flush()
+    from .seed_kb import seed_kb
+
+    for ch in (p5, p6, p7):
+        db.refresh(ch)
+    seed_kb(db, today, party, [p5, p6, p7])
 
 
 def main(path: str) -> None:

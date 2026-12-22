@@ -116,13 +116,15 @@ def _capture(session: Session, _ctx) -> None:
 
 RANK = {"setting": 0, "task_type": 0, "chain_template": 0, "template_step": 1, "chain": 1, "task": 2,
         "link": 3, "comment": 3, "checklist_item": 3, "registry": 0, "reg_field": 1, "reg_view": 1, "record": 2,
-        "goal": 0, "milestone": 1, "goal_value": 2}
+        "goal": 0, "milestone": 1, "goal_value": 2,
+        "kb_article": 0, "kb_version": 1, "kb_link": 1, "kb_comment": 1}
 
 FIELD_RU = {"title": "название", "state": "состояние", "day": "дата", "part": "часть дня", "done": "отметка",
             "text": "текст", "done_note": "«Что сделано»", "assignee": "исполнитель", "hint": "подсказка",
             "data": "значения записи", "name": "название", "kind": "тип поля", "opts": "настройки",
             "target": "цель", "deadline": "срок", "value": "значение", "is_main": "главная", "rules": "правила",
-            "source": "откуда значение", "measure": "мера", "links": "привязки"}
+            "source": "откуда значение", "measure": "мера", "links": "привязки", "body": "текст статьи",
+            "section": "раздел", "article_id": "статья"}
 
 
 # JSON-колонки, которые откатываются по ключам, а не целиком. True — о расхождении спросить, False — служебные

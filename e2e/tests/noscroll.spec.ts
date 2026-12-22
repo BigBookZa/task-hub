@@ -6,7 +6,8 @@ import { measure } from "./measure";
 const SIZES = [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }];
 const PAGES = ["/", "/carry", "/backlog", "/chains", "/templates", "/types", "/journal", "/settings", "/settings/telegram", "TASK",
   "/registries/new", "REG:Аккаунты", "REG:Аккаунты/board", "REG:Аккаунты/fields", "REG:Прокси", "REG:Прокси/board", "REG:Оплаты",
-  "/goals", "/goals/new", "GOAL:0", "GOAL:1", "GOAL:2", "GOAL:0/edit", "GOAL:1/edit", "GOAL:0/m/FIRST", "GOAL:0/m/new"];
+  "/goals", "/goals/new", "GOAL:0", "GOAL:1", "GOAL:2", "GOAL:0/edit", "GOAL:1/edit", "GOAL:0/m/FIRST", "GOAL:0/m/new",
+  "/kb", "/kb?tab=quick", "/kb?tab=comments", "/kb/new", "/kb/new?kind=quick", "KB:SIM", "KB:SIM/edit", "KB:SIM/compare", "KB:Прогрев/edit"];
 // реестры без записей: заготовки и свой реестр с одним полем
 const EMPTY_REG = ["/registries/new", "REG:Аккаунты", "REG:Аккаунты/board", "REG:Аккаунты/fields", "REG:Прокси", "REG:Оплаты", "REG:SIM-карты", "REG:SIM-карты/board"];
 
@@ -32,7 +33,20 @@ async function goalPath(page: Page, p: string): Promise<string | null> {
   return `/goals/${g.id}${sub ? "/" + sub : ""}`;
 }
 
+// статья по началу названия; SIM — статья с карточкой Гермеса и тремя версиями
+async function kbPath(page: Page, p: string): Promise<string | null> {
+  const [name, sub] = p.slice(3).split("/");
+  const list = await (await page.request.get("/api/kb")).json();
+  const a = [...list.guide, ...list.quick].find((x: { title: string }) => x.title.includes(name));
+  return a ? `/kb/${a.id}${sub ? "/" + sub : ""}` : null;
+}
+
 async function open(page: Page, path: string) {
+  if (path.startsWith("KB:")) {
+    const p = await kbPath(page, path);
+    if (!p) return null;
+    path = p;
+  }
   if (path.startsWith("GOAL:")) {
     const p = await goalPath(page, path);
     if (!p) return null;

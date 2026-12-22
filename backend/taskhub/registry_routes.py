@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .kb import registry_articles
 from . import registries as R
 from . import services as S
 from .models import Chain, Record, Registry, Task
@@ -29,7 +30,8 @@ def register(app: FastAPI, SM, cfg) -> None:
     def full_reg(db: Session, r: Registry) -> dict:
         recs = R._rows(db, r.id)
         return {**R.reg_dict(db, r), "summary": R.summary(db, r.id, recs), "hermes": R.hermes_note(db, r.id),
-                "view_counts": {str(k): v for k, v in R.view_counts(db, r.id, recs).items()}}
+                "view_counts": {str(k): v for k, v in R.view_counts(db, r.id, recs).items()},
+                "articles": registry_articles(db, r.id)}
 
     def card(db: Session, rec: Record) -> dict:
         """Карточка записи справа: значения, обратные ссылки, задачи, история оплат и изменений."""

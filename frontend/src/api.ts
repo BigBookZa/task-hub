@@ -30,6 +30,7 @@ export interface TaskFull extends TaskBrief {
   hint: Hint | null; own_hint: string | null; items: Item[];
   comments: { id: number; author: string; text: string; at: string }[];
   blocked_by: Rel[]; blocks: Rel[]; chain_steps: Step[]; history_count: number; freed?: { id: number; title: string }[];
+  articles?: ArticleRef[];
 }
 export interface DayPlan {
   day: string; today: string; items: TaskBrief[]; now_id: number | null;
@@ -40,8 +41,31 @@ export interface DayPlan {
 export interface Counts {
   today: string; day_open: number; backlog: number; ideas: number; archive: number; carry: number; chains: number; templates: number;
   types: number; hermes_today: { today: number; undone_today: number }; proposals: number;
-  registries: { id: number; name: string; icon: string; count: number }[]; goals?: number;
+  registries: { id: number; name: string; icon: string; count: number }[]; goals?: number; kb?: number; kb_pending?: number;
 }
+
+// ---------- справочник ----------
+export type ArticleKind = "guide" | "quick";
+export interface ArticleRef { id: number; title: string; kind: ArticleKind; version: number; via: "own" | "step" | "type" }
+export interface ArticleVersion {
+  version: number; note: string; actor: "me" | "hermes"; accepted: boolean; who: string; at: string; title: string; body?: string;
+}
+export interface ArticleBrief {
+  id: number; title: string; kind: ArticleKind; kind_ru: string; section: string; version: number; updated_at: string; pos: number;
+  last: ArticleVersion | null; step: string | null;
+}
+export interface UsedIn { target: "task" | "type" | "step" | "registry"; id: number; label: string; template_id?: number; pos?: number; state?: string; link_id?: number }
+export interface ArticleComment {
+  id: number; article_id: number; author: "me" | "hermes"; text: string; task_id: number | null; task_title: string | null; at: string;
+  article?: string;
+}
+export interface Article extends ArticleBrief {
+  body: string; minutes: number; created_at: string; versions: ArticleVersion[]; used_in: UsedIn[]; comments: ArticleComment[];
+  proposals: Proposal[];
+}
+export interface KbList { guide: ArticleBrief[]; quick: ArticleBrief[]; pending: number; comments: number; sections: { name: string; count: number }[] }
+export interface KbHit extends ArticleBrief { score: number; in_title: boolean; snippet: { before: string; hit: string; after: string } | null }
+export interface KbOptions { tasks: { id: number; label: string }[]; types: { id: number; label: string }[]; steps: { id: number; label: string }[]; registries: { id: number; label: string }[] }
 
 // ---------- цели ----------
 export type GoalKind = "accum" | "rate" | "level";
@@ -126,6 +150,7 @@ export interface Registry extends RegBrief {
   incoming: { field_id: number; registry_id: number; registry: string; name: string }[]; board_field: number | null;
   summary: PaySummary | StatusSummary | null; view_counts: Record<string, number>;
   hermes: { summary: string; group_id: string; at: string; undone: boolean } | null;
+  articles?: ArticleRef[];
 }
 export type Backlinks = Record<string, { id: number; title: string }[]>;
 export interface RecordRow {
@@ -151,9 +176,13 @@ export interface ImportPreview {
 export interface ImportResult { created: number; updated: number; skipped: number; errors: { line: number; error: string }[]; group_id: string | null }
 
 // ---------- чат с Гермесом, «Подтвердить», уведомления, дайджесты ----------
-export interface ProposalChange { label: string; tool: string; estimate_min: number | null; editable: string | null; why?: string | null }
+export interface DiffPiece { before: string; del: string; ins: string; after: string; missing?: boolean }
+export interface ProposalChange {
+  label: string; tool: string; estimate_min: number | null; editable: string | null; why?: string | null; diff?: DiffPiece[] | null;
+}
 export interface Proposal {
-  id: number; title: string; task_id: number | null; goal_id?: number | null; state: "pending" | "accepted" | "rejected"; source: string;
+  id: number; title: string; task_id: number | null; goal_id?: number | null; article_id?: number | null; outcome?: string | null;
+  state: "pending" | "accepted" | "rejected"; source: string;
   created_at: string; decided_at: string | null; group_id: string | null; error: string | null; changes: ProposalChange[];
 }
 export type ChatItem =
@@ -182,11 +211,12 @@ export interface TaskType {
   id: number; name: string; default_title: string; hint: string; hint_version: number; checklist: TypeChecklistItem[];
   estimate_min: number | null; part: Part | null; updated_at: string;
   used_in: { template_id: number; template: string; step: number }[]; single_tasks: number;
+  article?: { id: number; title: string } | null; article_id?: number | null;
 }
 export interface TplStep {
   id?: number; pos?: number; type_id: number | null; type?: string | null; title: string; short: string;
   day_offset: number; duration_days: number; part: Part | null; link_hard: boolean; estimate_min?: number | null;
-  has_hint?: boolean; checklist_len?: number;
+  has_hint?: boolean; checklist_len?: number; article_id?: number | null; article?: { id: number; title: string } | null;
 }
 export interface Template { id: number; name: string; description: string; runs: number; steps: TplStep[] }
 export interface Change { entity: string; entity_id: string; op: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null }
@@ -360,6 +390,28 @@ export const api = {
   createMilestone: (gid: number, b: Record<string, unknown>) => req<Goal>("POST", `/api/goals/${gid}/milestones`, b),
   patchMilestone: (id: number, b: Record<string, unknown>) => req<Goal>("PATCH", `/api/milestones/${id}`, b),
   deleteMilestone: (id: number) => req<Goal>("DELETE", `/api/milestones/${id}`),
+  kb: () => get<KbList>("/api/kb"),
+  kbSearch: (q: string, kind?: string) => get<KbHit[]>("/api/kb/search" + qs({ q, kind })),
+  kbComments: () => get<ArticleComment[]>("/api/kb/comments"),
+  kbOptions: () => get<KbOptions>("/api/kb/options"),
+  article: (id: number) => get<Article>(`/api/kb/articles/${id}`),
+  createArticle: (b: Record<string, unknown>) => req<Article>("POST", "/api/kb/articles", b),
+  saveArticle: (id: number, b: Record<string, unknown>) => req<Article>("PATCH", `/api/kb/articles/${id}`, b),
+  deleteArticle: (id: number) => req<{ ok: true }>("DELETE", `/api/kb/articles/${id}`),
+  articleVersions: (id: number) => get<ArticleVersion[]>(`/api/kb/articles/${id}/versions`),
+  revertArticle: (id: number, version: number) => req<Article>("POST", `/api/kb/articles/${id}/revert`, { version }),
+  linkArticle: (id: number, target: string, target_id: number) => req<Article>("POST", `/api/kb/articles/${id}/links`, { target, target_id }),
+  unlinkArticle: (id: number, target: string, target_id: number) => req<Article>("POST", `/api/kb/articles/${id}/unlink`, { target, target_id }),
+  commentArticle: (id: number, b: { text?: string; task_id?: number; comment_id?: number }) => req<Article>("POST", `/api/kb/articles/${id}/comments`, b),
+  deleteArticleComment: (id: number) => req<{ ok: true }>("DELETE", `/api/kb/comments/${id}`),
+  reorderArticles: (ids: number[]) => req<{ ok: true }>("POST", "/api/kb/reorder", { ids }),
+  proposalBody: (pid: number) => get<{ article_id: number; body: string; note: string }>(`/api/kb/proposals/${pid}/body`),
+  uploadFile: async (f: Blob, name: string) => {
+    const r = await fetch("/api/kb/files", { method: "POST", body: f, headers: { "X-File-Name": encodeURIComponent(name) } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `Не загрузилось (${r.status})`);
+    return j as { path: string; name: string; size: number; kind: string };
+  },
   settings: () => get<Settings>("/api/settings"),
   patchSettings: (b: Settings) => req<Settings>("PATCH", "/api/settings", b),
 };

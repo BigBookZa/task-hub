@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, type Part, type TaskType, type TypeChecklistItem } from "../api";
+import { ArticlePicker } from "../components/kb";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { Dialog, Empty, useData, useUi } from "../components/ui";
@@ -62,6 +63,7 @@ function Editor({ t }: { t: TaskType }) {
   const [cl, setCl] = useState<TypeChecklistItem[]>(t.checklist);
   const [hint, setHint] = useState<string | null>(null);
   const [vers, setVers] = useState(false);
+  const [pickArt, setPickArt] = useState(false);
   useEffect(() => { setF({ name: t.name, default_title: t.default_title, estimate_min: t.estimate_min, part: t.part }); setCl(t.checklist); }, [t]);
   const save = async (b: Partial<TaskType>, msg?: string) => {
     try { await api.patchType(t.id, b); if (msg) ui.toast(msg, { undoLast: true }); } catch (e) { ui.fail(e); }
@@ -94,6 +96,16 @@ function Editor({ t }: { t: TaskType }) {
           </div>
         ) : t.hint ? <div className="hint-e"><HintView text={t.hint} /></div>
           : <div className="muted-note" style={{ paddingTop: 0 }}>Подсказки нет. <button className="link-btn" onClick={() => setHint("")}>Написать</button></div>}
+        <div className="arts" style={{ marginTop: 10 }} data-testid="type-article">
+          <span className="muted" style={{ fontSize: 12.5 }}>Подробнее в Справочнике:</span>
+          {t.article ? (
+            <span className="achip x"><Link to={`/kb/${t.article.id}`}><Icon n="kb" size={13} />{t.article.title}</Link>
+              <button aria-label="Убрать статью у типа" onClick={() => save({ article_id: null }, "Статья убрана у типа")}><Icon n="x" size={12} /></button></span>
+          ) : null}
+          <button className="link-btn" onClick={() => setPickArt(true)}>{t.article ? "сменить" : "выбрать статью"}</button>
+          {pickArt && <ArticlePicker title="Статья для типа" onClose={() => setPickArt(false)}
+            onPick={(id) => { setPickArt(false); void save({ article_id: id }, "Статья привязана к типу"); }} />}
+        </div>
       </div>
 
       <div className="sec">

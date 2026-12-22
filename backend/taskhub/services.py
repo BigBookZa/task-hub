@@ -294,6 +294,9 @@ def task_full(db: Session, t: Task) -> dict:
     d["history_count"] = db.scalar(
         select(func.count(func.distinct(Change.group_id))).where(Change.task_id == t.id)
     ) or 0
+    from .kb import task_articles
+
+    d["articles"] = task_articles(db, t)
     return d
 
 
@@ -469,6 +472,9 @@ def delete_task(db: Session, who: Who, task_id: int) -> None:
                 db.delete(i)
         for c in comments:
             db.delete(c)
+        from .kb import drop_links_of
+
+        drop_links_of(db, "task", t.id)
         db.flush()
         db.expire(t, ["checklist", "comments"])
         db.delete(t)
@@ -735,7 +741,23 @@ def type_dict(db: Session, tt: TaskType) -> dict:
         "id": tt.id, "name": tt.name, "default_title": tt.default_title, "hint": tt.hint, "hint_version": tt.hint_version,
         "checklist": tt.checklist or [], "estimate_min": tt.estimate_min, "part": tt.part, "updated_at": _dt(tt.updated_at),
         "used_in": [{"template_id": i, "template": n, "step": p} for i, n, p in steps], "single_tasks": single,
+        "article": _article_ref(db, tt.article_id),
     }
+
+
+def _article_ref(db: Session, aid: int | None) -> dict | None:
+    from .models import Article
+
+    a = db.get(Article, aid) if aid else None
+    return {"id": a.id, "title": a.title} if a else None
+
+
+def _article_id(db: Session, aid) -> int | None:
+    from .models import Article
+
+    if aid in (None, ""):
+        return None
+    return _get(db, Article, int(aid), "Статья").id
 
 
 def create_type(db: Session, who: Who, name: str, default_title: str = "", hint: str = "", checklist=None,
@@ -749,7 +771,7 @@ def create_type(db: Session, who: Who, name: str, default_title: str = "", hint:
 
 def update_type(db: Session, who: Who, type_id: int, **fields) -> TaskType:
     tt = _get(db, TaskType, type_id, "Тип задачи")
-    allowed = {"name", "default_title", "hint", "checklist", "estimate_min", "part"}
+    allowed = {"name", "default_title", "hint", "checklist", "estimate_min", "part", "article_id"}
     bad = set(fields) - allowed
     if bad:
         raise ServiceError(f"Нельзя менять: {', '.join(sorted(bad))}")
@@ -771,6 +793,8 @@ def update_type(db: Session, who: Who, type_id: int, **fields) -> TaskType:
                 tt.estimate_min = int(v) if v not in (None, "") else None
             elif k == "part":
                 tt.part = _part(v)
+            elif k == "article_id":
+                tt.article_id = _article_id(db, v)
         tt.updated_at = utcnow()
     return tt
 
@@ -798,7 +822,7 @@ def delete_type(db: Session, who: Who, type_id: int) -> None:
 
 # ---------------- шаблоны цепочек ----------------
 
-STEP_FIELDS = ("type_id", "title", "short", "day_offset", "duration_days", "part", "link_hard")
+STEP_FIELDS = ("type_id", "title", "short", "day_offset", "duration_days", "part", "link_hard", "article_id")
 
 
 def _make_steps(db: Session, tpl: ChainTemplate, steps: list[dict]) -> None:
@@ -817,7 +841,7 @@ def _make_steps(db: Session, tpl: ChainTemplate, steps: list[dict]) -> None:
         tpl.steps.append(TemplateStep(
             pos=k + 1, type_id=tid or None, title=title[:300], short=(s.get("short") or "").strip()[:40],
             day_offset=int(s.get("day_offset") or 0), duration_days=dur, part=_part(s.get("part")),
-            link_hard=bool(s.get("link_hard", True)),
+            link_hard=bool(s.get("link_hard", True)), article_id=_article_id(db, s.get("article_id")),
         ))
 
 
@@ -832,6 +856,7 @@ def template_dict(db: Session, tpl: ChainTemplate) -> dict:
             "day_offset": s.day_offset, "duration_days": s.duration_days, "part": s.part or (tt.part if tt else None),
             "link_hard": s.link_hard, "estimate_min": tt.estimate_min if tt else None,
             "has_hint": bool(tt and tt.hint), "checklist_len": len(tt.checklist or []) if tt else 0,
+            "article_id": s.article_id, "article": _article_ref(db, s.article_id),
         })
     return {"id": tpl.id, "name": tpl.name, "description": tpl.description, "runs": runs, "steps": steps}
 

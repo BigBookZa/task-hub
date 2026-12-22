@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сравнение версий — Справочник — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/goals4.css">
+<link rel="stylesheet" href="assets/kb5.css">
+<script src="assets/app.js"></script>
+<script src="assets/hstatus.js"></script>
+</head>
+<body data-page="kb-compare" data-nav="kb">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+
+  <main class="main">
+    <div class="top"><h1>Справочник</h1><span class="sp"></span>
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Найти в справочнике<kbd>/</kbd></div>
+      <button class="btn pri">+ Статья</button></div>
+
+    <!-- СРАВНЕНИЕ v2 → v3 -->
+    <div class="kw" data-show="data">
+      <div class="crumb2"><a href="kb.html"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Регистрация через SIM</a><span>· история версий</span></div>
+      <div class="cmph">
+        <h2>Что изменилось</h2>
+        <div class="pair">
+          <div class="field"><label>Было</label><span class="inp select"><span>v2 <small>12.12 · вы: шаг про фото документа</small></span></span></div>
+          <span class="arr"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          <div class="field"><label>Стало</label><span class="inp select"><span>v3 <small>19.12 · Гермес, вы приняли</small></span></span></div>
+        </div>
+        <div class="stat2"><span class="chip grn">+ 1 вставка</span><span class="chip red">− 1 удаление</span><span>остальной текст без изменений</span><span class="seg"><button type="button" class="on">Весь текст</button><button type="button">Только изменения</button></span></div>
+      </div>
+
+      <div class="art2">
+        <p>Регистрируем аккаунты партии после того, как у всех готов профиль антидетекта и привязан живой прокси. Делать днём: утром площадка чаще просит повторный код.</p>
+        <h3>Порядок</h3>
+        <ol>
+          <li>Откройте профиль аккаунта в антидетекте и проверьте IP: город должен совпасть с прокси из реестра.</li>
+          <li>Возьмите номер в сервисе SMS-активаций. Если код не пришёл за 3 минуты, отмените номер: деньги вернутся.</li>
+          <li>Заполните имя и дату рождения из карточки аккаунта, фото берите из папки партии.</li>
+          <li>Сразу после входа отметьте аккаунт в реестре статусом «зарегистрирован» или скажите Гермесу «acc-0701 готов».</li>
+          <li><span class="chg">Не больше 5 регистраций с одного прокси <del class="d">в день</del> <ins class="d">подряд, между ними пауза 10 минут</ins>.</span></li>
+        </ol>
+        <div class="call"><b>Стоп-сигнал</b>Если площадка просит фото документа, не продолжайте. Аккаунт в статус «пересоздать», прокси — на проверку.</div>
+      </div>
+
+      <div class="back">
+        <p class="help">«Вернуть v2» запишет текст v2 новой версией 4. Версия 3 останется в истории, вернуть можно и её.</p>
+        <span class="sp"></span>
+        <button class="btn">Вернуть v2</button>
+        <a class="btn ghost" href="kb.html">Закрыть</a>
+      </div>
+    </div>
+
+    <!-- ВЕРСИЯ ОДНА -->
+    <div class="kw" data-show="empty">
+      <div class="crumb2"><a href="kb.html"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Перезапуск Гермеса на VPS</a><span>· история версий</span></div>
+      <div class="lone"><div class="empty">
+        <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M12 8v4l3 2M3.05 11a9 9 0 1 1 .5 4M3 20v-5h5"/></svg></div>
+        <h2>Сравнивать пока не с чем</h2>
+        <p>У статьи одна версия от 05.12. Новая появится после вашей правки или принятой правки Гермеса.</p>
+        <div class="a"><a class="btn" href="kb-edit.html">Править статью</a></div></div></div>
+    </div>
+  </main>
+
+  <aside class="aside">
+    <div class="ah"><i class="av">Г</i><div><b>Гермес</b><span data-show="data">по статье «Регистрация через SIM»</span><span data-show="empty">в сети</span></div></div>
+    <div class="side" data-show="data">
+      <section class="panel"><div class="ph"><b>История версий</b><span class="muted">3</span></div><div class="pb" style="padding-top:4px;padding-bottom:4px">
+        <ul class="ver">
+          <li class="pick"><b>v3</b><span>19.12 · Гермес, вы приняли: пауза 10 минут между регистрациями</span><span class="chip grn">стало</span></li>
+          <li class="pick"><b>v2</b><span>12.12 · вы: шаг про фото документа</span><span class="chip red">было</span></li>
+          <li><b>v1</b><span>05.12 · вы: первая версия</span><a href="#">Сравнить с v3</a></li>
+        </ul></div></section>
+      <section class="conf"><div class="h">Почему Гермес предложил v3<span>19.12</span></div>
+        <div class="why" style="padding-top:10px">После 3 банов подряд на одном прокси в П-05: регистрации шли без пауз. С паузой 10 минут на П-06 банов не было.</div>
+      </section>
+    </div>
+    <div class="side" data-show="empty">
+      <section class="panel"><div class="ph"><b>История версий</b><span class="muted">1</span></div><div class="pb" style="padding-top:4px;padding-bottom:4px">
+        <ul class="ver"><li><b>v1</b><span>05.12 · вы: первая версия</span><span></span></li></ul></div></section>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

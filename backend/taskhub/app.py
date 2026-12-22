@@ -16,7 +16,7 @@ from . import clock, services as S
 from .config import Config, load
 from .db import Base, add_missing_columns, make_engine, make_sessionmaker, rebuild_for_autoincrement
 from .history import UndoConflict, UndoError, undo_group
-from .models import (ARCHIVED, BACKLOG, CARRY, Change, Chain, ChainTemplate, ChecklistItem, Goal, Proposal, Record, Registry,
+from .models import (ARCHIVED, BACKLOG, CARRY, Article, Change, Chain, ChainTemplate, ChecklistItem, Goal, Proposal, Record, Registry,
                      Task, TaskType)
 
 log = logging.getLogger("taskhub")
@@ -160,6 +160,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             "hermes_today": S.journal_stats(db),
             "proposals": db.scalar(select(func.count()).select_from(Proposal).where(Proposal.state == "pending")) or 0,
             "goals": db.scalar(select(func.count()).select_from(Goal).where(Goal.state == "active")) or 0,
+            "kb": db.scalar(select(func.count()).select_from(Article)) or 0,
+            "kb_pending": db.scalar(select(func.count()).select_from(Proposal).where(
+                Proposal.state == "pending", Proposal.article_id.is_not(None))) or 0,
             "registries": [{"id": r.id, "name": r.name, "icon": r.icon, "count": n} for r, n in db.execute(
                 select(Registry, func.count(Record.id)).outerjoin(Record, Record.registry_id == Registry.id)
                 .group_by(Registry.id).order_by(Registry.pos, Registry.id))],
@@ -194,6 +197,10 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     from .goal_routes import register as register_goals
 
     register_goals(app, SM, cfg)
+
+    from .kb_routes import register as register_kb
+
+    register_kb(app, SM, cfg)
     app.state.digests = DigestSync(SM, app.state.hermes)
 
     @app.get("/api/hermes/info")

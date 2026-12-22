@@ -445,6 +445,6 @@ def test_add_missing_columns(tmp_path):
         c.execute(text("CREATE TABLE proposal (id INTEGER PRIMARY KEY, title VARCHAR(200), task_id INTEGER, changes JSON, "
                        "state VARCHAR(10), source VARCHAR(12), created_at DATETIME, decided_at DATETIME, "
                        "group_id VARCHAR(32), error VARCHAR(300))"))
-    assert add_missing_columns(eng) == ["proposal.goal_id"]
+    assert add_missing_columns(eng) == ["proposal.goal_id", "proposal.article_id", "proposal.outcome"]
     assert "goal_id" in {c["name"] for c in inspect(eng).get_columns("proposal")}
     assert add_missing_columns(eng) == []

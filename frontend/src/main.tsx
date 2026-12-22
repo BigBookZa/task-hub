@@ -10,6 +10,9 @@ import Day from "./pages/Day";
 import GoalForm from "./pages/GoalForm";
 import Goals from "./pages/Goals";
 import Journal from "./pages/Journal";
+import Kb from "./pages/Kb";
+import KbCompare from "./pages/KbCompare";
+import KbEdit from "./pages/KbEdit";
 import RegistryPage from "./pages/Registry";
 import RegistryNew from "./pages/RegistryNew";
 import Settings from "./pages/Settings";
@@ -23,9 +26,10 @@ import "./styles/base.css";
 import "./styles/screens.css";
 import "./styles/registries.css";
 import "./styles/goals.css";
+import "./styles/kb.css";
 
 const TITLES: [RegExp, string][] = [[/^\/goals\/new/, "Новая цель"], [/^\/goals/, "Цели"], [/^\/task/, "Задача"], [/^\/carry/, "Переносы"], [/^\/backlog/, "Беклог и идеи"], [/^\/chains/, "Цепочки"],
-  [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/registries/, "Новый реестр"], [/^\/r\//, "Реестр"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"]];
+  [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/kb\/new/, "Новая статья"], [/^\/kb\/\d+\/edit/, "Правка статьи"], [/^\/kb\/\d+\/compare/, "Сравнение версий"], [/^\/kb/, "Справочник"], [/^\/registries/, "Новый реестр"], [/^\/r\//, "Реестр"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"]];
 const title = () => {
   const t = TITLES.find(([r]) => r.test(location.pathname))?.[1] || "Мой день";
   const mark = getTitleMark();
@@ -58,6 +62,11 @@ api.settings().then((s) => setTz(s.tz)).catch(() => undefined).finally(() => {
             <Route path="/types" element={<Types />} />
             <Route path="/types/:id" element={<Types />} />
             <Route path="/journal" element={<Journal />} />
+            <Route path="/kb" element={<Kb />} />
+            <Route path="/kb/new" element={<KbEdit />} />
+            <Route path="/kb/:id" element={<Kb />} />
+            <Route path="/kb/:id/edit" element={<KbEdit />} />
+            <Route path="/kb/:id/compare" element={<KbCompare />} />
             <Route path="/registries/new" element={<RegistryNew />} />
             <Route path="/r/:id" element={<RegistryPage mode="table" />} />
             <Route path="/r/:id/board" element={<RegistryPage mode="board" />} />

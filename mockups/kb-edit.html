@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Правка статьи — Справочник — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/goals4.css">
+<link rel="stylesheet" href="assets/kb5.css">
+<script src="assets/app.js"></script>
+<script src="assets/hstatus.js"></script>
+</head>
+<body data-page="kb-edit" data-nav="kb">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+
+  <main class="main">
+    <div class="top"><h1>Справочник</h1><span class="sp"></span>
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Найти в справочнике<kbd>/</kbd></div>
+      <button class="btn pri">+ Статья</button></div>
+
+    <!-- ПРАВКА СУЩЕСТВУЮЩЕЙ СТАТЬИ -->
+    <div class="kw" data-show="data">
+      <div class="crumb2"><a href="kb.html"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Регистрация через SIM</a><span>· правка версии 3</span>
+        <span class="st2"><i></i>изменено: шаг 2, скриншот · не сохранено</span></div>
+      <div class="edh">
+        <input class="ttl" value="Регистрация через SIM" aria-label="Название статьи">
+        <div class="mrow">
+          <div class="field"><label>Вид</label><span class="seg"><button type="button" class="on">Инструкция</button><button type="button">Экспресс-справка</button></span></div>
+          <div class="field"><label for="e-sec">Раздел</label><input id="e-sec" class="inp" value="Конвейер"></div>
+        </div>
+        <div class="urow"><span>Используется в</span>
+            <div class="used2">
+              <span class="chip">шаблон «Партия» · шаг 3<button aria-label="Отвязать шаг 3"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
+              <span class="chip">Зарегистрировать 20 аккаунтов<button aria-label="Отвязать задачу"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
+              <button class="add" type="button">+ привязать</button>
+            </div></div>
+      </div>
+
+      <div class="mdx">
+        <div class="tb">
+          <span class="seg"><button type="button" class="on">Текст</button><button type="button">Просмотр</button></span>
+          <button class="ib" type="button" title="Жирный, Ctrl+B"><svg class="i" viewBox="0 0 24 24"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/></svg>Жирный</button>
+          <button class="ib" type="button" title="Нумерованные шаги"><svg class="i" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 5h1.5v3M4 11h2.5L4 14h2.5M4 17h2.5v3H4"/></svg>Шаги</button>
+          <button class="ib" type="button" title="Выноска «Стоп-сигнал»"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19zM12 10v4M12 17.5v.01"/></svg>Стоп-сигнал</button>
+          <span class="sep"></span>
+          <button class="ib" type="button" title="Скриншот из файла; можно вставить Ctrl+V или перетащить"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>Скриншот</button>
+          <button class="ib" type="button" title="Ссылка на другую статью"><svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Статья</button>
+          <span class="hint2">Ctrl+V вставит скриншот</span>
+        </div>
+<textarea class="src" aria-label="Текст статьи">Регистрируем аккаунты партии после того, как у всех готов профиль антидетекта и привязан живой прокси. Делать днём: утром площадка чаще просит повторный код.
+
+### Порядок
+
+1. Откройте профиль аккаунта в антидетекте и проверьте IP: город должен совпасть с прокси из реестра.
+   ![Проверка IP в антидетекте](files/ip-check-2212.png)
+2. Возьмите номер в сервисе SMS-активаций. **Если код не пришёл за 5 минут, отмените номер: деньги вернутся.**
+3. Заполните имя и дату рождения из карточки аккаунта, фото берите из папки партии.
+4. Сразу после входа отметьте аккаунт в реестре статусом «зарегистрирован» или скажите Гермесу «acc-0701 готов».
+5. Не больше 5 регистраций с одного прокси подряд, между ними пауза 10 минут.
+
+> **Стоп-сигнал**
+> Если площадка просит фото документа, не продолжайте. Аккаунт в статус «пересоздать», прокси — на проверку. См. [[Проверка прокси]].</textarea>
+        <div class="up">
+          <span class="th"><svg viewBox="0 0 64 40" aria-hidden="true"><rect width="64" height="40" fill="var(--sunk)"/><rect x="4" y="4" width="56" height="5" rx="1" fill="var(--line-2)"/><rect x="4" y="13" width="18" height="23" rx="1.5" fill="var(--line)"/><rect x="26" y="13" width="34" height="4" rx="1" fill="var(--acc-soft)"/><rect x="26" y="20" width="24" height="3" rx="1" fill="var(--line-2)"/><rect x="26" y="26" width="30" height="3" rx="1" fill="var(--line-2)"/><rect x="26" y="32" width="14" height="4" rx="1" fill="var(--teal-soft)"/></svg></span>
+          <div><b>ip-check-2212.png</b> <span>· 184 КБ · вставлен в шаг 1</span></div>
+          <span class="ok2" style="margin-left:auto">загружен</span><button class="btn sm ghost">Убрать</button>
+        </div>
+      </div>
+
+      <div class="save">
+        <div class="field"><label for="e-note">Что изменили</label><input id="e-note" class="inp" value="код ждём 5 минут, скриншот проверки IP"></div>
+        <button class="btn pri">Сохранить версию 4</button>
+        <button class="btn">Отмена</button>
+        <p class="help">Пустая подпись запишется как «вы: правка». Старый текст останется в истории версий, его можно сравнить и вернуть.</p>
+      </div>
+    </div>
+
+    <!-- НОВАЯ СТАТЬЯ -->
+    <div class="kw" data-show="empty">
+      <div class="crumb2"><a href="kb.html"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Справочник</a><span>· новая статья</span></div>
+      <div class="edh">
+        <input class="ttl" placeholder="Название, например «Прогрев: 5 дней»" aria-label="Название статьи">
+        <div class="mrow">
+          <div class="field"><label>Вид</label><span class="seg"><button type="button" class="on">Инструкция</button><button type="button">Экспресс-справка</button></span></div>
+          <div class="field combo"><label for="n-sec">Раздел</label><input id="n-sec" class="inp" value="Ко" style="border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)">
+            <div class="drop"><div class="on">Конвейер<span>5 статей</span></div><div class="new">Новый раздел «Ко»</div></div></div>
+        </div>
+        <div class="urow"><span>Используется в</span>
+            <div class="used2"><button class="add" type="button">+ привязать задачу, тип, шаг шаблона или реестр</button></div></div>
+      </div>
+      <div class="mdx">
+        <div class="tb">
+          <span class="seg"><button type="button" class="on">Текст</button><button type="button">Просмотр</button></span>
+          <button class="ib" type="button" title="Жирный, Ctrl+B"><svg class="i" viewBox="0 0 24 24"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/></svg>Жирный</button>
+          <button class="ib" type="button" title="Нумерованные шаги"><svg class="i" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 5h1.5v3M4 11h2.5L4 14h2.5M4 17h2.5v3H4"/></svg>Шаги</button>
+          <button class="ib" type="button" title="Выноска «Стоп-сигнал»"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19zM12 10v4M12 17.5v.01"/></svg>Стоп-сигнал</button>
+          <span class="sep"></span>
+          <button class="ib" type="button" title="Скриншот из файла; можно вставить Ctrl+V или перетащить"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>Скриншот</button>
+          <button class="ib" type="button" title="Ссылка на другую статью"><svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Статья</button>
+          <span class="hint2">Ctrl+V вставит скриншот</span>
+        </div>
+        <textarea class="src" aria-label="Текст статьи" placeholder="Зачем и когда это делать — одним абзацем.
+
+### Порядок
+1. Первый шаг.
+2. Второй шаг.
+
+> **Стоп-сигнал**
+> Когда остановиться и что делать вместо этого."></textarea>
+      </div>
+      <div class="save">
+        <div class="field"><label for="n-note">Что изменили</label><input id="n-note" class="inp" placeholder="первая версия"></div>
+        <button class="btn pri" disabled>Сохранить первую версию</button>
+        <button class="btn">Отмена</button>
+        <p class="help">Чтобы сохранить, нужно название. Раздел можно оставить пустым: статья попадёт в «Без раздела».</p>
+      </div>
+    </div>
+  </main>
+
+  <aside class="aside">
+    <div class="ah"><i class="av">Г</i><div><b>Гермес</b><span data-show="data">ждёт, пока вы правите</span><span data-show="empty">в сети</span></div></div>
+    <div class="side" data-show="data">
+      <section class="conf"><div class="h">Гермес предлагает правку<span>шаг 2</span></div>
+        <div class="diff">Если код не пришёл за <del class="d">3 минуты</del> <ins class="d">5 минут</ins>, отмените номер: деньги вернутся.</div>
+        <div class="why">В П-06 и П-07 из 38 кодов 9 пришли на 4-й минуте, из-за этого отменено 6 рабочих номеров.</div>
+        <div class="wait">Вы уже вписали это в текст. После сохранения карточка закроется сама как «учтено в версии 4».</div>
+      </section>
+      <section class="panel"><div class="ph"><b>Разметка</b><span class="muted">как выглядит в статье</span></div><div class="pb" style="padding-top:2px;padding-bottom:2px">
+        <ul class="cheat">
+          <li><code>### Порядок</code><span>подзаголовок</span></li>
+          <li><code>1. Шаг</code><span>нумерованный шаг</span></li>
+          <li><code>**текст**</code><span>жирный, главное в шаге</span></li>
+          <li><code>&gt; **Стоп-сигнал**</code><span>жёлтая выноска</span></li>
+          <li><code>[[Проверка прокси]]</code><span>ссылка на статью</span></li>
+          <li><code>Ctrl+V</code><span>скриншот, до 10 МБ: PNG, JPG, WebP, GIF</span></li>
+        </ul></div></section>
+    </div>
+    <div class="side" data-show="empty">
+      <section class="panel"><div class="ph"><b>Черновик от Гермеса</b></div><div class="pb draft">
+        <p>Гермес может написать первую версию по выполненным задачам. Она придёт карточкой в «Подтвердить», в справочник попадёт после вашего «Принять».</p>
+        <div class="say2">«Напиши инструкцию по прогреву по задачам П-05 и П-06»</div>
+        <button class="btn sm" style="align-self:flex-start">Попросить черновик</button></div></section>
+      <section class="panel"><div class="ph"><b>Разметка</b><span class="muted">как выглядит в статье</span></div><div class="pb" style="padding-top:2px;padding-bottom:2px">
+        <ul class="cheat">
+          <li><code>### Порядок</code><span>подзаголовок</span></li>
+          <li><code>1. Шаг</code><span>нумерованный шаг</span></li>
+          <li><code>&gt; **Стоп-сигнал**</code><span>жёлтая выноска</span></li>
+          <li><code>Ctrl+V</code><span>скриншот, до 10 МБ</span></li>
+        </ul></div></section>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

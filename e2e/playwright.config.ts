@@ -1,12 +1,11 @@
+import { tmpDb } from "./tmpdb";
 import { defineConfig } from "@playwright/test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 8792;
-const DB = join(mkdtempSync(join(tmpdir(), "taskhub-e2e-")), "e2e.sqlite3");
+const DB = tmpDb("taskhub-e2e-", "e2e.sqlite3");
 
 export default defineConfig({
   testDir: "./tests",
@@ -21,6 +20,7 @@ export default defineConfig({
     { name: "no-scroll", testMatch: /noscroll\.spec\.ts/ },
     { name: "registries", testMatch: /registries\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "goals", testMatch: /goals\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: "kb", testMatch: /kb\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
   ],
   outputDir: "test-results",
   webServer: {

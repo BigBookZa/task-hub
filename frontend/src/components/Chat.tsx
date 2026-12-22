@@ -1,6 +1,7 @@
 // Чат с Гермесом в панели справа: общий (на всех экранах) и свой у каждой задачи. Ход идёт на сервере Task Hub,
 // здесь — его копия потоком (/api/chat/stream): можно уйти со страницы и вернуться. В ленте — сообщения, действия
 // Гермеса с «Откатить», предложения с «Подтвердить», его первые сообщения (уведомления).
+import { ArticleEditCard } from "./kb";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, notify, onChange, type ChatItem, type ChatState, type Group, type Proposal, type RunEvent, type TaskBrief } from "../api";
@@ -67,6 +68,11 @@ function Acts({ groups }: { groups: Group[] }) {
 }
 
 export function ProposalCard({ p }: { p: Proposal }) {
+  if (p.article_id && p.changes.every((c) => c.tool === "update_article")) return <ArticleEditCard p={p} />;
+  return <PlainProposal p={p} />;
+}
+
+function PlainProposal({ p }: { p: Proposal }) {
   const ui = useUi();
   const [edit, setEdit] = useState(false);
   const [skip, setSkip] = useState<Set<number>>(new Set());

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, type Item, type Part, type TaskFull } from "../api";
 import { askHermes } from "../components/Chat";
+import { ArticleChips } from "../components/kb";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { DateSeg, Dialog, Empty, useData, useOutside, useUi } from "../components/ui";
@@ -148,6 +149,10 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
 
           <ChainBlock t={t} today={today} onLink={() => setLinking(true)} />
           <HintBlock t={t} />
+          <section className="blk" data-testid="task-articles">
+            <div className="blk-h"><b>Справочник</b></div>
+            <ArticleChips items={t.articles || []} target="task" targetId={t.id} />
+          </section>
           <Checklist t={t} />
           <Talk t={t} today={today} />
         </div>
@@ -247,6 +252,8 @@ function HintBlock({ t }: { t: TaskFull }) {
           <HintView text={h.text} />
           <div className="ft">
             <span>{h.source === "type" ? `из типа «${h.type}» · версия ${h.version}${h.latest && h.latest !== h.version ? ` (сейчас ${h.latest})` : ""}` : "своя подсказка этой задачи"}</span>
+            {(() => { const a = (t.articles || []).find((x) => x.via === "type") || (t.articles || []).find((x) => x.via === "step");
+              return a ? <Link className="more-kb" to={`/kb/${a.id}`} data-testid="hint-more">Подробнее в Справочнике →</Link> : null; })()}
           </div>
         </div>
       ) : (
@@ -392,6 +399,14 @@ function Talk({ t, today }: { t: TaskFull; today: string }) {
     try { await api.addComment(t.id, was); } catch (e) { setText(was); ui.fail(e); }
   };
   const groups = useMemo(() => hist || [], [hist]);
+  const [pickFor, setPickFor] = useState<number | null>(null);
+  const put = async (aid: number, cid: number) => {
+    try { await api.commentArticle(aid, { comment_id: cid }); ui.toast("Комментарий добавлен в статью", { undoLast: true }); } catch (e) { ui.fail(e); }
+  };
+  const toArticle = (cid: number) => {
+    const arts = t.articles || [];
+    if (arts.length === 1) void put(arts[0].id, cid); else setPickFor(cid);
+  };
   return (
     <section className="blk">
       <div className="tabs flush" role="tablist" style={{ marginBottom: 4 }}>
@@ -402,8 +417,14 @@ function Talk({ t, today }: { t: TaskFull; today: string }) {
         <>
           {t.comments.map((c) => (
             <div key={c.id} className="cm"><span className={"ava" + (c.author === "hermes" ? " h" : "")}>{c.author === "hermes" ? "Г" : "Я"}</span>
-              <div className="b"><small>{when(c.at, today)}</small><div>{c.text}</div></div></div>
+              <div className="b"><small>{when(c.at, today)}
+                {(t.articles || []).length > 0 && <button className="link-btn tok" onClick={() => toArticle(c.id)}>В статью</button>}</small><div>{c.text}</div></div></div>
           ))}
+          {pickFor !== null && (
+            <Dialog title="В какую статью перенести комментарий?" onClose={() => setPickFor(null)}>
+              <div className="picklist">{(t.articles || []).map((a) => <button key={a.id} onClick={() => { const cid = pickFor; setPickFor(null); void put(a.id, cid); }}>{a.title}<small>v{a.version}</small></button>)}</div>
+            </Dialog>
+          )}
           <input className="inp" style={{ marginTop: 10 }} placeholder="Комментарий…" aria-label="Комментарий" value={text}
             onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} />
         </>

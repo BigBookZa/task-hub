@@ -449,6 +449,9 @@ def delete_registry(db: Session, who: S.Who, rid: int) -> None:
             db.delete(rec)
         for v in db.scalars(select(RegView).where(RegView.registry_id == rid)):
             db.delete(v)
+        from .kb import drop_links_of
+
+        drop_links_of(db, "registry", rid)
         db.flush()
         for f in fields_of(db, rid):
             db.delete(f)

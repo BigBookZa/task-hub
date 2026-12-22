@@ -1,7 +1,7 @@
 // Проверки этапа 1 для GATES.md. Каждый режим печатает итоговое слово только при полном успехе.
-// node build/run.mjs <backend-tests|mcp-smoke|frontend-build|e2e|no-scroll|hbar|registries|goals|chat|plugin-doctor|design|deployed-goals>
+// node build/run.mjs <backend-tests|mcp-smoke|frontend-build|e2e|no-scroll|hbar|registries|goals|chat|plugin-doctor|design|deployed-goals|kb|deployed-kb>
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, readFileSync, readdirSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,6 +85,18 @@ async function mcpSmoke() {
     const goalTools = ["list_goals", "get_goal", "set_goal_value"];
     const noGoal = goalTools.filter((n) => !names.includes(n));
     if (noGoal.length) fail("нет инструментов целей: " + noGoal.join(", "));
+    const kbTools = ["search_articles", "get_article", "propose_article_edit", "comment_article"];
+    const noKb = kbTools.filter((n) => !names.includes(n));
+    if (noKb.length) fail("нет инструментов справочника: " + noKb.join(", "));
+    const art = await (await fetch(`http://127.0.0.1:${port}/api/kb/articles`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Проверка справочника", kind: "guide", section: "Проба", body: "Если код не пришёл за 3 минуты — запросить новый." }) })).json();
+    const found = await (await rpc("tools/call", { name: "search_articles", arguments: { q: "КОД не пришёл" } }, auth)).json();
+    if (found.result.isError || !found.result.content[0].text.includes("Проверка справочника")) fail("search_articles: " + JSON.stringify(found.result).slice(0, 400));
+    const prop = await (await rpc("tools/call", { name: "propose_article_edit", arguments: { article_id: art.id, why: "проверка",
+      edits: [{ find: "3 минуты", replace: "5 минут" }] } }, auth)).json();
+    if (prop.result.isError) fail("propose_article_edit: " + JSON.stringify(prop.result).slice(0, 400));
+    const after = await (await fetch(`http://127.0.0.1:${port}/api/kb/articles/${art.id}`)).json();
+    if (!after.body.includes("3 минуты") || !after.proposals?.length) fail("правка Гермеса не стала карточкой: " + JSON.stringify(after).slice(0, 400));
     const today = (await (await fetch(`http://127.0.0.1:${port}/api/counts`)).json()).today;
     const made = await (await rpc("tools/call", { name: "create_task", arguments: { title: "Проверка MCP", day: today, part: "morning" } }, auth)).json();
     if (made.result.isError) fail("create_task: " + JSON.stringify(made.result));
@@ -93,7 +105,7 @@ async function mcpSmoke() {
     if (j[0].actor !== "hermes" || j[0].source !== "mcp") fail("в журнале не Гермес: " + JSON.stringify(j[0]));
     const day = await (await fetch(`http://127.0.0.1:${port}/api/day`)).json();
     if (!day.items.some((t) => t.id === task.id)) fail("задачи нет в «Моём дне»");
-    console.log(`tools=${names.length} (реестры: ${regTools.length}, цели: ${goalTools.length}) 401 без токена, 200 с токеном, журнал: ${j[0].actor}/${j[0].source} «${j[0].summary}»`);
+    console.log(`tools=${names.length} (реестры: ${regTools.length}, цели: ${goalTools.length}, справочник: ${kbTools.length}; правка Гермеса — карточка, текст не тронут) 401 без токена, 200 с токеном, журнал: ${j[0].actor}/${j[0].source} «${j[0].summary}»`);
     console.log("MCP OK");
   } finally {
     stop(srv);
@@ -168,6 +180,44 @@ async function deployedGoals() {
   console.log("DEPLOYED GOALS OK");
 }
 
+async function deployedKb() {
+  // рабочий Task Hub на E:/TaskHub: справочник в API и на странице, файл скриншота отдаётся, MCP-инструменты справочника,
+  // перед обновлением в копию попала папка data/files
+  const base = "http://127.0.0.1:8780";
+  const k = await fetch(base + "/api/kb");
+  if (k.status !== 200) fail("/api/kb " + k.status);
+  const list = await k.json();
+  if (!Array.isArray(list.guide) || !Array.isArray(list.quick)) fail("/api/kb без guide/quick");
+  for (const p of ["/kb", "/kb/new"]) {
+    const page = await fetch(base + p);
+    if (page.status !== 200 || !(await page.text()).includes('id="root"')) fail(p + " не отдаёт приложение");
+  }
+  // файл: загрузить пробную картинку, прочитать по адресу, удалить с диска
+  const png = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000" + "1f15c4890000000d49444154789c63f8cf000000030101" + "00ffff0000000049454e44ae426082", "hex");
+  const up = await fetch(base + "/api/kb/files", { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent("проба-развёртывания.png") }, body: png });
+  if (up.status !== 200) fail("/api/kb/files " + up.status + " " + (await up.text()));
+  const { path } = await up.json();
+  const got = await fetch(base + "/" + path);
+  const bytes = Buffer.from(await got.arrayBuffer());
+  const filePath = join("E:/TaskHub/data", path);
+  // unlinkSync, а не rmSync: в Node 24 на Windows rmSync молча не удаляет файл с кириллицей в имени
+  try { unlinkSync(filePath); } catch (e) { fail(`не удалить пробный файл ${filePath}: ${e.code}`); }
+  if (got.status !== 200 || !bytes.equals(png)) fail(`/${path} ${got.status}, байт ${bytes.length}`);
+  if (existsSync(filePath)) fail("пробный файл не удалился: " + filePath);
+  const env = readFileSync("E:/TaskHub/.env", "utf8");
+  const token = (env.match(/^TASKHUB_MCP_TOKEN=(.+)$/m) || [])[1]?.trim();
+  if (!token) fail("нет TASKHUB_MCP_TOKEN в E:/TaskHub/.env");
+  const r = await fetch(base + "/mcp", { method: "POST", headers: { Accept: "application/json, text/event-stream",
+    "Content-Type": "application/json", "MCP-Protocol-Version": "2025-06-18", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) });
+  const names = (await r.json()).result.tools.map((t) => t.name);
+  for (const n of ["search_articles", "get_article", "propose_article_edit", "comment_article"]) if (!names.includes(n)) fail("на 8780 нет " + n);
+  const bk = readdirSync("E:/TaskHub/data/backups").filter((n) => n.startsWith("files-")).sort();
+  if (!bk.length) fail("в E:/TaskHub/data/backups нет копии папки files");
+  console.log(`8780: статей ${list.guide.length + list.quick.length}, файл /${path.split("/")[0]}/… отдан и убран, инструментов MCP ${names.length}, копия файлов ${bk.at(-1)}`);
+  console.log("DEPLOYED KB OK");
+}
+
 const modes = {
   "backend-tests": backendTests,
   "mcp-smoke": mcpSmoke,
@@ -178,6 +228,8 @@ const modes = {
   registries: () => playwright("registries", "REGISTRIES OK"),
   goals: () => playwright("goals", "GOALS OK"),
   "deployed-goals": deployedGoals,
+  kb: () => playwright("kb", "KB OK"),
+  "deployed-kb": deployedKb,
   chat: () => playwright("chat", "CHAT OK", "playwright.chat.config.ts"),
   "plugin-doctor": pluginDoctor,
   design,

@@ -87,6 +87,7 @@ function Editor({ tpl }: { tpl: Template }) {
   const ui = useUi();
   const nav = useNavigate();
   const [types] = useData(api.types);
+  const [kbl] = useData(api.kb);
   const [name, setName] = useState(tpl.name);
   const [desc, setDesc] = useState(tpl.description);
   const [steps, setSteps] = useState<TplStep[]>(tpl.steps);
@@ -124,7 +125,8 @@ function Editor({ tpl }: { tpl: Template }) {
                 <span className="n">{i + 1}</span>
                 <div style={{ minWidth: 0 }}>
                   <b>{title}</b>
-                  <small>{t ? <>тип <Link to={`/types/${t.id}`}>«{t.name}»</Link>{t.hint ? " · подсказка" : ""}{t.checklist.length ? ` · чек-лист ${t.checklist.length}` : ""}</> : "без типа"}{s.short ? ` · в полосе: «${s.short}»` : ""}</small>
+                  <small>{t ? <>тип <Link to={`/types/${t.id}`}>«{t.name}»</Link>{t.hint ? " · подсказка" : ""}{t.checklist.length ? ` · чек-лист ${t.checklist.length}` : ""}</> : "без типа"}{s.short ? ` · в полосе: «${s.short}»` : ""}
+                    {s.article ? <> · статья <Link to={`/kb/${s.article.id}`}>«{s.article.title}»</Link></> : null}</small>
                 </div>
                 <div className="chips">
                   <span className="chip">{when(s)}</span>
@@ -140,6 +142,10 @@ function Editor({ tpl }: { tpl: Template }) {
                     <div className="field wide"><label>Название задачи ({"{N}"} — число при запуске)</label><input className="inp" value={s.title} placeholder={t?.default_title || "Название"} onChange={(e) => upd(i, { title: e.target.value })} /></div>
                     <div className="field"><label>Тип задачи</label><select className="inp" value={s.type_id ?? ""} onChange={(e) => upd(i, { type_id: e.target.value ? Number(e.target.value) : null })}><option value="">без типа</option>{(types || []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
                     <div className="field"><label>Подпись в полосе</label><input className="inp" value={s.short} placeholder="Аккаунты" onChange={(e) => upd(i, { short: e.target.value })} /></div>
+                    <div className="field"><label>Статья справочника</label><select className="inp" aria-label="Статья справочника" value={s.article_id ?? ""}
+                      onChange={(e) => { const a = [...(kbl?.guide || []), ...(kbl?.quick || [])].find((x) => x.id === Number(e.target.value));
+                        upd(i, { article_id: a ? a.id : null, article: a ? { id: a.id, title: a.title } : null }); }}>
+                      <option value="">без статьи</option>{[...(kbl?.guide || []), ...(kbl?.quick || [])].map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}</select></div>
                     <div className="field"><label>Часть дня</label><select className="inp" value={s.part ?? ""} onChange={(e) => upd(i, { part: (e.target.value || null) as Part | null })}><option value="">из типа</option><option value="morning">утро</option><option value="day">день</option><option value="evening">вечер</option></select></div>
                     <div className="field"><label>День от начала</label><input className="inp num" type="number" min={0} value={s.day_offset} onChange={(e) => upd(i, { day_offset: Number(e.target.value) })} /></div>
                     <div className="field"><label>Сколько дней</label><input className="inp num" type="number" min={1} value={s.duration_days} onChange={(e) => upd(i, { duration_days: Math.max(1, Number(e.target.value)) })} /></div>

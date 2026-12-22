@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -19,6 +20,9 @@ from . import services as S
 from .history import UndoConflict, UndoError, undo_group
 from . import registries as R
 from .models import CARRY, Chain, ChainTemplate, Record, Registry, TaskType
+
+# в журнал сервиса — только имя вызванного инструмента, без аргументов: видно, чем Гермес пользовался
+log = logging.getLogger("taskhub.mcp")
 
 INSTRUCTIONS = """Task Hub — личная система задач пользователя (конвейер: прокси → аккаунты → регистрация → прогрев →
 постинг). Даты — ГГГГ-ММ-ДД, части дня: morning (утро), day (день), evening (вечер). Всё, что вы меняете, пишется
@@ -40,7 +44,14 @@ get_record. Одну запись можно изменить самому (crea
 постов», «пришло 80 тысяч») — set_goal_value (add=true, если это прибавка к накопленному). У цели по реестру
 значение считается само — не вносите. Новая цель, вехи, их даты и привязки — только через propose_changes с goal_id
 (create_goal, update_goal, create_milestone, update_milestone, delete_milestone); у вехи заполняйте why — какое
-правило дало дату. Собирая день, ставьте выше задачи с отметкой goal (ведут к вехе), прежде всего главной цели."""
+правило дало дату. Собирая день, ставьте выше задачи с отметкой goal (ведут к вехе), прежде всего главной цели.
+
+Справочник пользователя — инструкции и экспресс-справка (search_articles, get_article). У задачи в get_task есть
+articles: прежде чем помогать с задачей или отвечать «как это делается», прочитайте её статьи и опирайтесь на их
+текст. Увидели по выполненным задачам, что в статье устарел шаг, — propose_article_edit с точными заменами
+{find, replace} и why (на каких задачах и цифрах это видно): по настройке пользователя правка ждёт «Подтвердить»
+или сохраняется версией сразу. Новая статья или привязка статьи — только через propose_changes (create_article,
+link_article). Полезный совет из задачи — comment_article с task_id."""
 
 
 class TokenGate:
@@ -67,6 +78,7 @@ def build_mcp(SM, cfg):
     mcp = MCPServer(name="taskhub", instructions=INSTRUCTIONS, log_level="WARNING")
 
     def run(tool: str, fn):
+        log.info("MCP-инструмент %s", tool)
         who = S.Who("hermes", "mcp", tool)
         with SM() as db:
             try:
@@ -294,6 +306,55 @@ def build_mcp(SM, cfg):
                        add: bool = False) -> dict:
         return run("set_goal_value", lambda db, w: O.set_goal_value(db, w, goal_id, value, day, milestone_id, add))
 
+    # ---------- справочник ----------
+
+    @mcp.tool(description="Найти статьи справочника по словам в названии и тексте (без учёта регистра). kind: guide "
+                          "(инструкция) | quick (экспресс-справка). В ответе — кусок текста с совпадением.")
+    def search_articles(q: str, kind: str | None = None) -> dict:
+        def f(db, w):
+            from . import kb as K
+
+            res = K.search(db, q, kind)
+            return {"found": len(res), "articles": [{"id": a["id"], "title": a["title"], "kind": a["kind_ru"],
+                                                     "section": a["section"], "version": a["version"],
+                                                     "snippet": "".join((a["snippet"] or {}).values()) if a["snippet"] else ""}
+                                                    for a in res]}
+
+        return run("search_articles", f)
+
+    @mcp.tool(description="Статья справочника целиком: Markdown текущей версии, вид, раздел, где используется, "
+                          "история версий, комментарии и правки, которые ждут «Подтвердить». article — номер или "
+                          "точное название.")
+    def get_article(article: str) -> dict:
+        def f(db, w):
+            from . import kb as K
+
+            d = K.full(db, K.find_article(db, article))
+            return {k: d[k] for k in ("id", "title", "kind_ru", "section", "version", "body", "used_in", "versions",
+                                      "comments")} | {"pending_edits": [{"id": p["id"], "title": p["title"]}
+                                                                         for p in d["proposals"]]}
+
+        return run("get_article", f)
+
+    @mcp.tool(description="Правка статьи справочника. edits — список замен [{find, replace}]: find — точный кусок "
+                          "текущего текста (из get_article), replace — новый; или body — новый текст целиком. why — "
+                          "почему (на каких задачах и цифрах это видно), note — короткая подпись версии. Режим "
+                          "пользователя propose — правка ждёт «Подтвердить» на статье; allow — сохраняется версией "
+                          "«Гермес» сразу (откатывается из журнала).")
+    def propose_article_edit(article_id: int, why: str, edits: list[dict] | None = None, body: str | None = None,
+                             title: str | None = None, note: str = "", task_id: int | None = None) -> dict:
+        def f(db, w):
+            from . import kb as K
+
+            return K.propose_edit(db, w, article_id, why, edits, body, title, note, task_id)
+
+        return run("propose_article_edit", f)
+
+    @mcp.tool(description="Комментарий к статье справочника от Гермеса (совет, наблюдение). task_id — из какой "
+                          "задачи совет.")
+    def comment_article(article_id: int, text: str, task_id: int | None = None) -> dict:
+        return run("comment_article", lambda db, w: O.comment_article(db, w, article_id, text, task_id))
+
     # ---------- «Подтвердить» и дайджест ----------
 
     @mcp.tool(description="Предложить изменения на «Подтвердить»: ничего не меняет, пока пользователь не нажмёт "
@@ -307,7 +368,10 @@ def build_mcp(SM, cfg):
                           "deadline?, start_value?, period: day|week|month?, since?, source?, rules?}, update_goal "
                           "{goal_id, …}, set_goal_value {goal_id, value, add?}, create_milestone {goal_id, name, day, "
                           "note?, why, measure? {target, direction, source}, links? [{type: chain|task|template, id}]}, "
-                          "update_milestone {milestone_id, …}, delete_milestone {milestone_id}), args — его аргументы, label — короткая подпись пункта "
+                          "update_milestone {milestone_id, …}, delete_milestone {milestone_id}; справочник: create_article {title, "
+                          "kind: guide|quick, section, body}, update_article {article_id, edits [{find, replace}] | body, "
+                          "why}, link_article {article_id, target: task|registry|type|step, target_id}, comment_article "
+                          "{article_id, text, task_id?}), args — его аргументы, label — короткая подпись пункта "
                           "по-русски («Завести 8 почт»). На созданное раньше в том же списке ссылайтесь строкой "
                           "\"$N\" (N — номер пункта с нуля), например task_id=\"$0\". task_id — задача, к которой "
                           "относится предложение (карточка появится в её чате); goal_id — цель (карточка на странице цели).")

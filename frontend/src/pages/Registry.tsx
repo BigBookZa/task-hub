@@ -10,6 +10,7 @@ import { RecordCardPanel } from "../components/reg/RecordCard";
 import { columns, RegTable } from "../components/reg/RegTable";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
+import { ArticleChips } from "../components/kb";
 import { Dialog, Empty, useData, useOutside, useUi } from "../components/ui";
 import { daysRu, DOT, initials, isRem, leftWords, money, REPEAT_RU, dayRu } from "../reg";
 import { plural, shortDay } from "../util";
@@ -257,6 +258,7 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
             } else setExtra([...extra, c]);
           }} />}
         </span>
+        <span className="vkb"><ArticleChips items={reg.articles || []} target="registry" targetId={reg.id} compact /></span>
       </div>
     );
     const tools = (

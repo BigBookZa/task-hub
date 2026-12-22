@@ -242,9 +242,41 @@ def delete_milestone(db, w, milestone_id: int) -> dict:
     return {"deleted": milestone_id}
 
 
+# ---------- справочник ----------
+
+def _art_out(a) -> dict:
+    return {"id": a.id, "title": a.title, "version": a.version}
+
+
+def create_article(db, w, title: str, kind: str = "guide", section: str = "", body: str = "", note: str = "") -> dict:
+    from . import kb as K
+
+    return _art_out(K.create_article(db, w, title, kind, section, body, note))
+
+
+def update_article(db, w, article_id: int, edits=None, body=None, title=None, why: str = "", note: str = "") -> dict:
+    from . import kb as K
+
+    return _art_out(K.update_article(db, w, article_id, edits, body, title, why, note))
+
+
+def link_article(db, w, article_id: int, target: str, target_id: int) -> dict:
+    from . import kb as K
+
+    return K.link(db, w, article_id, target, target_id)
+
+
+def comment_article(db, w, article_id: int, text: str, task_id=None) -> dict:
+    from . import kb as K
+
+    c = K.add_comment(db, w, article_id, text, task_id)
+    return {"id": c.id, "article_id": c.article_id}
+
+
 OPS: dict[str, Callable[..., dict]] = {f.__name__: f for f in (
     create_task, update_task, complete_task, reopen_task, plan_task, move_to_backlog, archive_task, resolve_carry,
     add_checklist_item, check_item, add_done_note, add_comment, link_tasks, run_template,
     create_record, update_record, delete_record, mark_paid, create_registry, add_field,
     create_goal, update_goal, set_goal_value, create_milestone, update_milestone, delete_milestone,
+    create_article, update_article, link_article, comment_article,
 )}

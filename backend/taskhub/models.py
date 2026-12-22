@@ -87,6 +87,7 @@ class TaskType(Base):
     estimate_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
     part: Mapped[str | None] = mapped_column(String(10), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    article_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # «Подробнее в Справочнике»
 
 
 class HintVersion(Base):
@@ -122,6 +123,7 @@ class TemplateStep(Base):
     duration_days: Mapped[int] = mapped_column(Integer, default=1)
     part: Mapped[str | None] = mapped_column(String(10), nullable=True)
     link_hard: Mapped[bool] = mapped_column(Boolean, default=True)  # связь со следующим шагом
+    article_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # статья шага — у всех задач шага
     template: Mapped[ChainTemplate] = relationship(back_populates="steps")
     type: Mapped[TaskType | None] = relationship()
 
@@ -195,6 +197,8 @@ class Proposal(Base):
     group_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     error: Mapped[str | None] = mapped_column(String(300), nullable=True)
     goal_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)  # карточка на странице цели
+    article_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)  # карточка на статье
+    outcome: Mapped[str | None] = mapped_column(String(120), nullable=True)  # «учтено в версии 4»
 
 
 class ChatThread(Base):
@@ -349,10 +353,71 @@ class GoalValue(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+# ---------- справочник (этап 5) ----------
+
+KB_KINDS = ("guide", "quick")
+
+
+class Article(Base):
+    """Статья справочника. kind: guide — инструкция, quick — экспресс-справка. section — раздел, свободный текст.
+    body — Markdown текущей версии (version); прошлые и текущая версии — в ArticleVersion."""
+
+    __tablename__ = "kb_article"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(8), default="guide")
+    section: Mapped[str] = mapped_column(String(80), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    pos: Mapped[float] = mapped_column(Float, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ArticleVersion(Base):
+    """Версия статьи. actor: me | hermes; accepted — правку Гермеса принял пользователь. note — «Что изменили»."""
+
+    __tablename__ = "kb_version"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    article_id: Mapped[int] = mapped_column(ForeignKey("kb_article.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text, default="")
+    note: Mapped[str] = mapped_column(String(300), default="")
+    actor: Mapped[str] = mapped_column(String(10), default="me")
+    accepted: Mapped[bool] = mapped_column(Boolean, default=False)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ArticleLink(Base):
+    """Статья привязана к задаче или реестру (target: task | registry). Типы и шаги шаблонов держат article_id сами."""
+
+    __tablename__ = "kb_link"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    article_id: Mapped[int] = mapped_column(ForeignKey("kb_article.id", ondelete="CASCADE"), index=True)
+    target: Mapped[str] = mapped_column(String(10))
+    target_id: Mapped[int] = mapped_column(Integer, index=True)
+
+
+class ArticleComment(Base):
+    """Комментарий к статье. task_id — перенесён из задачи («В статью»)."""
+
+    __tablename__ = "kb_comment"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    article_id: Mapped[int] = mapped_column(ForeignKey("kb_article.id", ondelete="CASCADE"), index=True)
+    author: Mapped[str] = mapped_column(String(10), default="me")
+    text: Mapped[str] = mapped_column(Text)
+    task_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    task_title: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    comment_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 use_autoincrement()
 
 TRACKED = {
     m.__tablename__: m
     for m in (Task, Link, Chain, TaskType, HintVersion, ChainTemplate, TemplateStep, ChecklistItem, Comment, Setting,
-              Registry, RegField, Record, RegView, Goal, Milestone, GoalValue)
+              Registry, RegField, Record, RegView, Goal, Milestone, GoalValue,
+              Article, ArticleVersion, ArticleLink, ArticleComment)
 }

@@ -1,7 +1,7 @@
 // Развернуть или обновить рабочий Task Hub на этом ПК: node build/deploy-local.mjs [папка=E:/TaskHub]
 //
 // <папка>/app       — код бэкенда, собранный фронтенд (app/static) и своё окружение Python (app/.venv)
-// <папка>/data      — рабочая база (стартует пустой) и копии перед каждым обновлением (data/backups)
+// <папка>/data      — рабочая база (стартует пустой), скриншоты справочника (data/files) и копии перед каждым обновлением (data/backups)
 // <папка>/logs      — журнал сервиса
 // <папка>/.env      — порт, токен MCP и пути; создаётся один раз, токен случайный, в git не попадает
 // <папка>/run.py    — запуск uvicorn с настройками из .env; start.vbs — запуск без окна (он же в «Автозагрузке»)
@@ -60,6 +60,11 @@ if (existsSync(db)) {
   const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
   copyFileSync(db, join(DEST, "data", "backups", `taskhub-${stamp}.sqlite3`));
   step("копия базы перед обновлением");
+  // скриншоты справочника лежат рядом с базой, в data/files; копия — вместе с базой
+  const files = join(dirname(db), "files");
+  mkdirSync(files, { recursive: true });
+  cpSync(files, join(DEST, "data", "backups", `files-${stamp}`), { recursive: true });
+  step("копия скриншотов справочника (data/files)");
 }
 
 // ---------- фронтенд ----------

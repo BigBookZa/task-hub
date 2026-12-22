@@ -39,6 +39,11 @@ function Nav() {
       ))}
       <NavLink to="/registries/new" className={({ isActive }) => "it add" + (isActive ? " on" : "")}><Icon n="plus" />Реестр</NavLink>
       <div className="nh">Знания</div>
+      <NavLink to="/kb" className={({ isActive }) => "it" + (isActive || location.pathname.startsWith("/kb/") ? " on" : "")}>
+        <Icon n="kb" />Справочник
+        {c?.kb_pending ? <span className="navpend" title="Правки Гермеса ждут решения">{c.kb_pending} {c.kb_pending === 1 ? "правка" : c.kb_pending < 5 ? "правки" : "правок"}</span>
+          : c?.kb ? <span className="num">{c.kb}</span> : null}
+      </NavLink>
       {it("/journal", "journal", "Журнал Гермеса")}
       <div className="foot">
         {it("/settings", "settings", "Настройки")}

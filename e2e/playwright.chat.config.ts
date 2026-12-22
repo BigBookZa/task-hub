@@ -1,9 +1,8 @@
 // Чат с Гермесом в браузере: Task Hub (8794) + поддельный Hermes (8795), который ведёт себя как Hermes 1.0.8 —
 // поток событий, MCP-вызовы обратно в Task Hub, «Остановить», просьба о разрешении, задания и уведомления.
 // Отдельный конфиг, чтобы остальные проекты по-прежнему шли без Гермеса.
+import { tmpDb } from "./tmpdb";
 import { defineConfig } from "@playwright/test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,7 +10,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PY = `"${join(ROOT, "backend", ".venv", "Scripts", "python.exe")}"`;
 const PORT = 8794;
 const HERMES = 8795;
-const DB = join(mkdtempSync(join(tmpdir(), "taskhub-chat-")), "chat.sqlite3");
+const DB = tmpDb("taskhub-chat-", "chat.sqlite3");
 
 export default defineConfig({
   testDir: "./tests",

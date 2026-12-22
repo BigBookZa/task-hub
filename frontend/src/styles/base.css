@@ -135,7 +135,7 @@ svg.i{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 /* шапка */
 .top{display:flex;align-items:center;gap:12px;padding:16px 24px;min-height:68px}
 .top h1{font-size:20px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
-.top .sub{color:var(--muted);white-space:nowrap}
+.top .sub{color:var(--muted);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .sp{flex:1}
 .search{display:flex;align-items:center;gap:8px;width:280px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r);color:var(--muted);background:var(--sunk);font-size:13.5px}
 .search input{flex:1;min-width:0;border:0;background:none;padding:7px 0;font-size:13.5px;outline:none;color:var(--ink)}
