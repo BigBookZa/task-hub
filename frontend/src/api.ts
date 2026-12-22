@@ -233,7 +233,11 @@ export interface Group {
 }
 export interface Conflict { entity: string; id: string; field: string | null; message: string }
 export type Settings = Record<string, any>;
-export interface Meta { mcp: { token_set: boolean; tools: number; last_call: string | null }; dev: boolean }
+export interface Meta { mcp: { token_set: boolean; tools: number; last_call: string | null }; dev: boolean; version: string }
+
+/** Как подключить Гермеса: в установленном Task Hub — ярлык в «Пуске», на ПК разработки — скрипт из build/. */
+export const connectStep = (dev: boolean | undefined, devTail = "") =>
+  dev === false ? "Запустите «Пуск → Task Hub → Подключить Гермеса»" : `Запустите build/hermes-connect.mjs${devTail}`;
 
 export class ApiError extends Error {
   status: number;

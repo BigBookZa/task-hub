@@ -22,6 +22,12 @@ from .models import (ARCHIVED, BACKLOG, CARRY, Article, Change, Chain, ChainTemp
 log = logging.getLogger("taskhub")
 
 
+def app_version(root: Path | None = None) -> str:
+    """Версия установки: файл VERSION рядом с пакетом (кладёт установочник); в разработке его нет."""
+    f = (root or Path(__file__).resolve().parent.parent) / "VERSION"
+    return f.read_text(encoding="utf-8").strip() if f.exists() else "разработка"
+
+
 def create_app(cfg: Config | None = None) -> FastAPI:
     cfg = cfg or load()
     S.DEFAULTS["tz"] = cfg.default_tz
@@ -172,7 +178,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     def meta(db: Session = Db):
         last = db.scalar(select(func.max(Change.at)).where(Change.source == "mcp"))
         return {"mcp": {"token_set": bool(cfg.mcp_token), "tools": len(mcp_server._tool_manager.list_tools()),
-                        "last_call": S._dt(last)}, "dev": cfg.dev}
+                        "last_call": S._dt(last)}, "dev": cfg.dev, "version": app_version()}
 
     # ---------- строка состояния Гермеса ----------
 

@@ -1,7 +1,7 @@
 // «Настройки»: день и время, дайджесты, напоминания, Гермес, подключения. Сохраняются сразу.
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { api, type Part, type Settings as S } from "../api";
+import { api, connectStep, type Part, type Settings as S } from "../api";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { useData, useUi } from "../components/ui";
@@ -123,7 +123,7 @@ export default function Settings() {
                   <small>{meta ? `${meta.mcp.tools} инструментов · ${meta.mcp.token_set ? "токен задан" : "токен не задан"} · ${meta.mcp.last_call ? "последний вызов " + hm(meta.mcp.last_call) : "ещё не подключался"}` : "…"}</small></div></div>
                   <div className="c"><Link className="btn sm" to="/journal">Журнал</Link></div></div>
                 <div className="set"><div className="conn"><i className="dot" style={{ background: info?.ok ? "var(--teal)" : info?.configured ? "var(--red)" : "var(--line-2)" }} /><div><b>Чат и расписание Гермеса</b>
-                  <small>{!info ? "…" : !info.configured ? "API-сервер Гермеса не подключён — запустите build/hermes-connect.mjs"
+                  <small>{!info ? "…" : !info.configured ? `API-сервер Гермеса не подключён. ${connectStep(meta?.dev)}`
                     : info.ok ? `Hermes ${info.version}${info.version !== info.pinned ? ` — ждали ${info.pinned}, проверьте совместимость` : ""} · чат, «Остановить», задания дайджестов`
                     : `не отвечает: ${info.error}`}</small></div></div>
                   <div className="c"><button className="btn sm" onClick={reloadInfo}>Проверить</button></div></div>
@@ -132,9 +132,9 @@ export default function Settings() {
                     : `не сверились: ${info.digests.error}`}</small></div></div>
                   <div className="c"><button className="btn sm" onClick={() => api.digestSync().then(reloadInfo).catch(ui.fail)}>Сверить</button></div></div>
                 <div className="set"><div className="conn"><i className="dot" style={{ background: info?.can_notify ? "var(--teal)" : "var(--line-2)" }} /><div><b>Telegram</b>
-                  <small>{info?.can_notify ? "бот Гермеса: дайджесты и «можно начинать» приходят от него" : "уведомления не настроены — запустите build/hermes-connect.mjs"}</small></div></div>
+                  <small>{info?.can_notify ? "бот Гермеса: дайджесты и «можно начинать» приходят от него" : `уведомления не настроены. ${connectStep(meta?.dev)}`}</small></div></div>
                   <div className="c"><Link className="btn sm ghost" to="/settings/telegram">Что приходит</Link><button className="btn sm" disabled={!info?.can_notify || testing} onClick={testNotice}>Отправить пробное</button></div></div>
-                <div className="set"><div className="conn"><i className="dot" style={{ background: "var(--line-2)" }} /><div><b>Доступ</b><small>сейчас Task Hub на этом ПК и открывается только с него; после переноса на VPS — через Tailscale с ваших устройств</small></div></div><div className="c"><span className="chip">на ПК</span></div></div>
+                <div className="set"><div className="conn"><i className="dot" style={{ background: "var(--line-2)" }} /><div><b>Доступ</b><small>Task Hub открывается только с этого компьютера{meta ? ` · версия ${meta.version}` : ""}</small></div></div><div className="c"><span className="chip">на ПК</span></div></div>
               </div>
               <div className="conn muted" style={{ fontSize: 12.5 }}><Icon n="lock" />Токен MCP, ключ API Гермеса, секрет уведомлений и токен бота лежат в .env, в интерфейсе их нет.</div>
             </section>

@@ -6,10 +6,10 @@
 import { ArticleEditCard } from "./kb";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { api, notify, onChange, type ChatItem, type ChatScope, type ChatState, type ChatThreadInfo, type Group, type Proposal, type RunEvent, type TaskBrief } from "../api";
+import { api, connectStep, notify, onChange, type ChatItem, type ChatScope, type ChatState, type ChatThreadInfo, type Group, type Proposal, type RunEvent, type TaskBrief } from "../api";
 import { hm } from "../util";
 import { Icon } from "./Icon";
-import { Empty, useUi } from "./ui";
+import { Empty, useData, useUi } from "./ui";
 
 /** Область чата: число — задача, строка — как есть, ничего — общий чат дня. */
 export const scopeOf = (s: string | number | undefined | null) => (typeof s === "number" ? `task:${s}` : s || "day");
@@ -273,6 +273,13 @@ function PastList({ scope, current, onPick, onClose }: { scope: string; current:
   );
 }
 
+/** Чат не настроен: как подключить — зависит от того, установка это или ПК разработки (meta.dev). */
+function NotConfigured() {
+  const [meta] = useData(api.meta);
+  return <Empty sm avatar title="Чат с Гермесом не настроен"
+    text={`Task Hub не знает адрес API-сервера Гермеса. ${connectStep(meta?.dev, " и перезапустите Task Hub")}.`} />;
+}
+
 export function Chat({ scope, connected, onInfo }: { scope: string; connected: boolean; onInfo?: (s: ChatScope | null) => void }) {
   const ui = useUi();
   const [st, setSt] = useState<ChatState | null>(null);
@@ -389,8 +396,7 @@ export function Chat({ scope, connected, onInfo }: { scope: string; connected: b
         )}
         {st && !st.configured ? (
           <div style={{ margin: "auto" }}>
-            <Empty sm avatar title="Чат с Гермесом не настроен"
-              text="Task Hub не знает адрес API-сервера Гермеса. Запустите build/hermes-connect.mjs и перезапустите Task Hub." />
+            <NotConfigured />
             {items.length > 0 && <Timeline items={items} ro={ro} />}
           </div>
         ) : empty && !ro ? (

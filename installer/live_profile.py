@@ -1,16 +1,21 @@
-"""Живая проверка профиля taskhub (G13 этапа 6). Запускать после того, как пользователь создал профиль
-по hermes-profile/Инструкция.md и Task Hub переключён на него. Ключи читаются из .env и никуда не печатаются.
+"""Живая проверка профиля Гермеса taskhub. Ключи читаются из .env и никуда не печатаются.
+
+Запуск:
+- на ПК разработки — node build/live-profile.mjs (G13 этапа 6), пути по умолчанию: E:/TaskHub и hermes-profile/;
+- в установке — из «Task Hub — проверка» (taskhub_ctl.py check) с путями установки.
 
 Что проверяется:
-1. E:/TaskHub/.env: TASKHUB_HERMES_URL оканчивается на /p/taskhub, ключ задан.
-2. Профиль: SOUL.md и рабочая AGENTS.md совпадают с исходниками в hermes-profile/, навыков (skills) нет,
-   в памяти профиля и в его SOUL/AGENTS нет правил 1С, у api_server наборы инструментов taskhub, memory, session_search, web.
+1. .env Task Hub: TASKHUB_HERMES_URL оканчивается на /p/taskhub, ключ задан.
+2. Профиль: SOUL.md и рабочая AGENTS.md совпадают с поставленными (в установке расхождение — предупреждение: их могли
+   поправить руками), навыков (skills) нет, в памяти профиля и в его SOUL/AGENTS нет правил 1С, у api_server наборы
+   инструментов taskhub, memory, session_search, web, в рабочей папке нет лишних файлов.
 3. Hermes отвечает по адресу профиля с ключом (/v1/capabilities).
 4. Живой ход: в Task Hub создаётся пробная задача со случайным словом, в новой сессии профиля Гермес находит её
    через MCP Task Hub и называет номер; на вопрос о навыках отвечает «НЕТ».
 5. Сессия записана в state.db профиля taskhub, а не в state.db профиля default.
 Пробная задача и пробная сессия удаляются в конце при любом исходе.
 """
+import argparse
 import asyncio
 import os
 import re
@@ -19,18 +24,10 @@ import sqlite3
 import sys
 from pathlib import Path
 
-import httpx
-import yaml
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "backend"))
-from taskhub.hermes_client import Hermes  # noqa: E402
-
-TASKHUB = "http://127.0.0.1:8780"
-HOME = Path(os.environ["LOCALAPPDATA"]) / "hermes"
+HOME = Path(os.environ.get("LOCALAPPDATA", "")) / "hermes"
 PROFILE = HOME / "profiles" / "taskhub"
-WORKDIR = Path("E:/TaskHub/hermes-workdir")
 ONE_C = re.compile(r"1[СC]\b|BSL|конфигуратор|EPF|ERF|Seller_|NIKAS_")
+WARN: list[str] = []
 
 
 def fail(msg: str) -> None:
@@ -61,22 +58,28 @@ def sessions_with(db: Path, sid: str) -> int:
         c.close()
 
 
-def check_files() -> list[str]:
+def check_files(src: Path, workdir: Path, strict: bool) -> list[str]:
+    import yaml
+
     notes = []
     if not PROFILE.is_dir():
         fail(f"нет папки профиля {PROFILE} — профиль taskhub ещё не создан")
-    if not (PROFILE / "SOUL.md").exists() or not same(PROFILE / "SOUL.md", ROOT / "hermes-profile" / "SOUL.md"):
-        fail("SOUL.md профиля не совпадает с hermes-profile/SOUL.md")
-    if not (WORKDIR / "AGENTS.md").exists() or not same(WORKDIR / "AGENTS.md", ROOT / "hermes-profile" / "AGENTS.md"):
-        fail("E:/TaskHub/hermes-workdir/AGENTS.md не совпадает с hermes-profile/AGENTS.md")
-    extra = [p.name for p in WORKDIR.iterdir() if p.name != "AGENTS.md"]
+    for have, ship, name in [(PROFILE / "SOUL.md", src / "SOUL.md", "SOUL.md профиля"),
+                             (workdir / "AGENTS.md", src / "AGENTS.md", f"{workdir / 'AGENTS.md'}")]:
+        if not have.exists():
+            fail(f"нет {name}")
+        if not same(have, ship):
+            if strict:
+                fail(f"{name} не совпадает с {ship}")
+            WARN.append(f"{name} отличается от поставленного (правили руками?)")
+    extra = [p.name for p in workdir.iterdir() if p.name != "AGENTS.md"]
     if extra:
         fail("в рабочей папке профиля лишние файлы (попадут в промпт): " + ", ".join(extra))
     skills = PROFILE / "skills"
-    found = [p for p in skills.rglob("SKILL.md")] if skills.exists() else []
+    found = list(skills.rglob("SKILL.md")) if skills.exists() else []
     if found:
         fail(f"в профиле есть навыки: {len(found)} SKILL.md")
-    for p in [PROFILE / "SOUL.md", WORKDIR / "AGENTS.md", *(PROFILE / "memories").glob("*.md")]:
+    for p in [PROFILE / "SOUL.md", workdir / "AGENTS.md", *(PROFILE / "memories").glob("*.md")]:
         if p.exists() and ONE_C.search(p.read_text(encoding="utf-8")):
             fail(f"в {p} есть правила 1С")
     cfg = yaml.safe_load((PROFILE / "config.yaml").read_text(encoding="utf-8")) or {}
@@ -92,12 +95,15 @@ def check_files() -> list[str]:
     return notes
 
 
-async def live(url: str, key: str) -> str:
+async def live(taskhub: str, url: str, key: str) -> str:
+    import httpx
+    from taskhub.hermes_client import Hermes
+
     word = "проба-" + secrets.token_hex(3)
     sid = f"taskhub-probe-{secrets.token_hex(4)}"
     h = Hermes(url, key)
     with httpx.Client(timeout=15) as c:
-        t = c.post(TASKHUB + "/api/tasks", json={"title": f"Проверка профиля {word}"})
+        t = c.post(taskhub + "/api/tasks", json={"title": f"Проверка профиля {word}"})
         if t.status_code != 200:
             fail(f"/api/tasks {t.status_code}")
         tid = t.json()["id"]
@@ -130,7 +136,7 @@ async def live(url: str, key: str) -> str:
                 fail(f"сессия {sid}: в профиле taskhub {in_profile}, в default {in_default}")
             return f"задача {tid} найдена инструментами {', '.join(sorted(set(tools)))}; навыков нет; сессия в профиле taskhub"
         finally:
-            c.delete(f"{TASKHUB}/api/tasks/{tid}")
+            c.delete(f"{taskhub}/api/tasks/{tid}")
             try:
                 httpx.delete(f"{url}/api/sessions/{sid}", headers={"Authorization": f"Bearer {key}"}, timeout=10)
             except httpx.HTTPError:
@@ -138,20 +144,34 @@ async def live(url: str, key: str) -> str:
 
 
 def main() -> None:
-    env = env_of(Path("E:/TaskHub/.env"))
+    root = Path(__file__).resolve().parent.parent
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--env", default="E:/TaskHub/.env", help=".env Task Hub")
+    ap.add_argument("--workdir", help="рабочая папка профиля (по умолчанию hermes-workdir рядом с .env)")
+    ap.add_argument("--src", default=str(root / "hermes-profile"), help="поставленные SOUL.md и AGENTS.md")
+    ap.add_argument("--code", default=str(root / "backend"), help="папка с пакетом taskhub")
+    ap.add_argument("--lenient", action="store_true", help="расхождение SOUL/AGENTS с поставленными — предупреждение")
+    a = ap.parse_args()
+    sys.path.insert(0, a.code)
+    import httpx
+
+    env_path = Path(a.env)
+    env = env_of(env_path)
+    workdir = Path(a.workdir) if a.workdir else env_path.parent / "hermes-workdir"
+    taskhub = f"http://{env.get('TASKHUB_HOST', '127.0.0.1')}:{env.get('TASKHUB_PORT', '8780')}"
     url, key = env.get("TASKHUB_HERMES_URL", "").rstrip("/"), env.get("TASKHUB_HERMES_KEY", "")
     if not url.endswith("/p/taskhub"):
         fail("Task Hub ещё смотрит не в профиль taskhub (TASKHUB_HERMES_URL не оканчивается на /p/taskhub)")
     if not key:
         fail("нет TASKHUB_HERMES_KEY")
-    meta = httpx.get(TASKHUB + "/api/meta", timeout=10).json()
-    notes = check_files()
+    meta = httpx.get(taskhub + "/api/meta", timeout=10).json()
+    notes = check_files(Path(a.src), workdir, strict=not a.lenient)
     r = httpx.get(url + "/v1/capabilities", headers={"Authorization": f"Bearer {key}"}, timeout=10)
     if r.status_code != 200:
         fail(f"профиль не отвечает с ключом: /v1/capabilities {r.status_code}")
-    notes.append(asyncio.run(live(url, key)))
+    notes.append(asyncio.run(live(taskhub, url, key)))
     notes.append(f"Task Hub: инструментов MCP {meta.get('mcp', {}).get('tools')}")
-    print("; ".join(notes))
+    print("; ".join(notes + [f"внимание: {w}" for w in WARN]))
     print("LIVE PROFILE OK")
 
 

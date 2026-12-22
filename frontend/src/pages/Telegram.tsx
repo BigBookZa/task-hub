@@ -1,7 +1,7 @@
 // «Гермес в Telegram»: что он присылает сам (настоящие дайджесты из данных — как уйдут сегодня) и что можно писать
 // ему. Кнопок под сообщениями нет: уведомления идут через webhook Гермеса без модели — отвечать словами.
 import { Link } from "react-router-dom";
-import { api } from "../api";
+import { api, connectStep } from "../api";
 import { Shell } from "../components/Shell";
 import { Empty, useData } from "../components/ui";
 import { longDay } from "../util";
@@ -15,6 +15,7 @@ function Bubble({ text, time, me }: { text: string; time: string; me?: boolean }
 
 export default function Telegram() {
   const [info] = useData(api.hermesInfo);
+  const [meta] = useData(api.meta);
   const [st] = useData(api.settings);
   const [m] = useData(() => api.digest("morning"));
   const [e] = useData(() => api.digest("evening"));
@@ -29,7 +30,7 @@ export default function Telegram() {
         {!ready ? <div className="tw" /> : !info.can_notify ? (
           <div className="scroll" style={{ display: "flex" }}>
             <Empty icon="up" title="Telegram ещё не связан с Task Hub"
-              text="Гермес уже отвечает вам в Telegram, но Task Hub пока не может писать через него первым. Запустите build/hermes-connect.mjs и перезапустите шлюз Гермеса — после этого будут приходить дайджесты и «можно начинать».">
+              text={`Гермес уже отвечает вам в Telegram, но Task Hub пока не может писать через него первым. ${connectStep(meta?.dev, " и перезапустите шлюз Гермеса")} — после этого будут приходить дайджесты и «можно начинать».`}>
               <Link className="btn" to="/settings#digests">Настройки дайджестов</Link>
             </Empty>
           </div>
