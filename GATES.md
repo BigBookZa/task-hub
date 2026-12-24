@@ -62,4 +62,5 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, installer/**, deploy/*
   EXPECT: SERVER OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=ade6c000ef27b85545d0affd1b20a6c638599cac5fe6ac379b4532672ce9b445; output-bytes=1252; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G10: пользователь открыл «Запланированные» и «Мой день» на другом дне на https://task.example.com:4443 и подтвердил, что экраны как на макете (слова пользователя и дата)
+- [x] G10: пользователь открыл «Запланированные» и «Мой день» на другом дне на https://task.example.com:4443 и подтвердил, что экраны как на макете (слова пользователя и дата)
+  EVIDENCE: пользователь 24.12.2026 на вопрос «Совпадают ли экраны с макетом АБ-1?» ответил «Да отлично»
