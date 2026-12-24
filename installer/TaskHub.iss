@@ -36,10 +36,6 @@ UninstallDisplayIcon={app}\python\python.exe
 [Languages]
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 
-[Dirs]
-; сервис работает от имени пользователя, а папку создаёт установка с правами администратора
-Name: "{app}"; Permissions: users-modify
-
 [InstallDelete]
 ; обновление: старый код убрать целиком, чтобы не остались лишние файлы; data, logs, .env и hermes-workdir не трогать
 Type: filesandordirs; Name: "{app}\app"
@@ -56,6 +52,7 @@ Name: "{group}\Task Hub"; Filename: "http://127.0.0.1:{code:GetPort}/"
 Name: "{autodesktop}\Task Hub"; Filename: "http://127.0.0.1:{code:GetPort}/"
 Name: "{group}\Task Hub — проверка"; Filename: "{app}\python\python.exe"; Parameters: """{app}\tools\taskhub_ctl.py"" check --pause"; WorkingDir: "{app}"
 Name: "{group}\Подключить Гермеса"; Filename: "{app}\python\python.exe"; Parameters: """{app}\tools\taskhub_ctl.py"" connect-hermes --pause"; WorkingDir: "{app}"
+Name: "{group}\Включить вход по паролю"; Filename: "{app}\python\python.exe"; Parameters: """{app}\tools\taskhub_ctl.py"" login-link --pause"; WorkingDir: "{app}"
 Name: "{group}\Перезапустить Task Hub"; Filename: "{app}\python\python.exe"; Parameters: """{app}\tools\taskhub_ctl.py"" restart --pause"; WorkingDir: "{app}"
 Name: "{group}\Папка Task Hub"; Filename: "{app}"
 Name: "{group}\Как установлено и как обновлять"; Filename: "{app}\Установка.md"
@@ -76,6 +73,7 @@ Type: filesandordirs; Name: "{app}\tools"
 Type: filesandordirs; Name: "{app}\hermes"
 Type: files; Name: "{app}\taskhub.pid"
 Type: files; Name: "{app}\check-report.txt"
+Type: files; Name: "{app}\logs\taskhub.pid"
 
 [Code]
 var
@@ -241,6 +239,9 @@ begin
     if Code = 3 then Failed := 'Порт ' + GetPort('') + ' занят другой программой.'
     else if Code = 4 then Failed := 'Файл переноса данных не подошёл.'
     else if Code <> 0 then Failed := 'Настройка не удалась.';
+    { права папки: код только для чтения, data/logs/.env — администраторам, SYSTEM и пользователю сервиса }
+    if Failed = '' then
+      if Ctl('secure', 'Права папки…') <> 0 then Failed := 'Не выставились права папки.';
     if Failed = '' then
       if Ctl('install-task', 'Задание планировщика…') <> 0 then Failed := 'Не создано задание планировщика.';
     if Failed = '' then

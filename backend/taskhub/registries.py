@@ -193,7 +193,9 @@ def coerce(db: Session, f: RegField, v, current=None):
             s = str(v).strip()[:500]
             if " " in s:
                 raise ValueError
-            if not re.match(r"^[a-z][a-z0-9+.-]*://", s, re.I):
+            if re.match(r"^[a-z][a-z0-9+.-]*:(?!\d)", s, re.I) and not re.match(r"^https?://", s, re.I):
+                raise ValueError  # только http(s): javascript:, file:, data: в ссылку не попадут
+            if not re.match(r"^https?://", s, re.I):
                 # без схемы: «site.ru/path» — ссылка, «name@mail.ru» и «просто текст» — нет
                 if "@" in s.split("/")[0] or "." not in s.split("/")[0]:
                     raise ValueError

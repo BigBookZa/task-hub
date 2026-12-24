@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import clock, services as S
+from . import auth as AUTH, clock, services as S
 from .config import Config, load
 from .db import Base, add_missing_columns, make_engine, make_sessionmaker, rebuild_for_autoincrement
 from .history import UndoConflict, UndoError, undo_group
@@ -43,7 +43,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     from .mcp_server import build_mcp
 
-    mcp_route, mcp_server = build_mcp(SM, cfg)
+    mcp_route, mcp_server = build_mcp(SM, cfg, lambda: app.state.activity)
     scheduler_box: dict = {}
 
     def carry_now() -> int:
@@ -100,9 +100,17 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         if scheduler_box.get("s"):
             scheduler_box["s"].shutdown(wait=False)
 
-    app = FastAPI(title="Task Hub", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+    # описание API — только в разработке: в установке и на сервере его не видно
+    app = FastAPI(title="Task Hub", lifespan=lifespan, docs_url="/api/docs" if cfg.dev else None,
+                  redoc_url=None, openapi_url="/api/openapi.json" if cfg.dev else None)
     app.state.sessionmaker = SM
     app.state.cfg = cfg
+    from .security import Guard, allowed_hosts
+
+    auth = AUTH.Auth(SM, cfg)
+    app.state.auth = auth
+    auth.register(app)
+    app.add_middleware(Guard, hosts=allowed_hosts(cfg.allowed_hosts), auth=auth)
     app.router.routes.append(mcp_route)
 
     @app.exception_handler(S.ServiceError)
@@ -178,7 +186,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     def meta(db: Session = Db):
         last = db.scalar(select(func.max(Change.at)).where(Change.source == "mcp"))
         return {"mcp": {"token_set": bool(cfg.mcp_token), "tools": len(mcp_server._tool_manager.list_tools()),
-                        "last_call": S._dt(last)}, "dev": cfg.dev, "version": app_version()}
+                        "last_call": S._dt(last)}, "dev": cfg.dev, "version": app_version(),
+                "public": bool(cfg.public_url), "auth": {"required": auth.required}}
 
     # ---------- строка состояния Гермеса ----------
 
@@ -207,7 +216,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     from .kb_routes import register as register_kb
 
     register_kb(app, SM, cfg)
-    app.state.digests = DigestSync(SM, app.state.hermes)
+    app.state.digests = DigestSync(SM, app.state.hermes, cfg.hermes_tz)
 
     @app.get("/api/hermes/info")
     def hermes_info():
@@ -269,12 +278,14 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 raise HTTPException(404, "Пункт не найден")
             if it.done:
                 raise HTTPException(400, "Пункт уже выполнен")
-            task_id, text = it.task_id, it.text
+            task_id = it.task_id
+            # название — для читаемости в чате: одна строка, без кавычек-ёлочек, не длиннее 80 знаков
+            name = " ".join(it.text.replace("«", "").replace("»", "").split())[:80]
         if not app.state.hermes.configured:
             raise HTTPException(409, "Гермес не подключён к Task Hub")
-        run = await app.state.chat_start(f"task:{task_id}", f"Возьми пункт чек-листа «{text}» (item_id={item_id}): сделай, что "
-                                                  "можешь сам, отметь его и запиши «Что сделано». Если нужно моё "
-                                                  "решение — спроси.")
+        run = await app.state.chat_start(f"task:{task_id}", f"Возьми пункт чек-листа «{name}» (item_id={item_id}): "
+                                                  "сделай, что можешь сам, отметь его и запиши «Что сделано». "
+                                                  "Если нужно моё решение — спроси.")
         with SM() as db:
             S.update_item(db, ME, item_id, assignee="hermes")
             db.commit()
@@ -364,12 +375,11 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         old = db.get(ChecklistItem, item_id)
         was = (old.done_note or "").strip() if old else ""
         it = S.call_with(S.update_item, db, ME, item_id, body=body)
-        text = it.text
         out = full(db, S.get_task(db, it.task_id))
         note = str(body.get("done_note") or "").strip()
         if (note and note != was and app.state.hermes.configured
                 and db.scalar(select(Registry.id).limit(1)) is not None):
-            bg.add_task(app.state.chat_after_done_note, it.task_id, text, note)
+            bg.add_task(app.state.chat_after_done_note, it.task_id, item_id)
         return out
 
     @app.post("/api/items/{item_id}/check")

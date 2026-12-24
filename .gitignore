@@ -24,9 +24,13 @@ backups/
 .impeccable/build/
 build/_*/
 build/compare/
+build/shots-auth/
 backend/.pytest_tmp/
 build/*.log
 build/g11-*.json
 build/tmp/
 dist/
 build/installer/
+# файлы переноса данных (личные данные) и копии .env с ключами — где бы ни лежали
+taskhub-data-*.zip
+env.before-*

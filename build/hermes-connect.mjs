@@ -59,16 +59,12 @@ console.log("копии .env сделаны");
 
 const h = readEnv(HENV).map;
 const apiKey = h.get("API_SERVER_KEY") || secret();
-const hookSecret = readEnv(TENV).map.get("TASKHUB_HERMES_WEBHOOK_SECRET") || secret();
 setEnv(HENV, {
   API_SERVER_KEY: apiKey, API_SERVER_HOST: "127.0.0.1", API_SERVER_PORT: "8642",
   WEBHOOK_ENABLED: "true", WEBHOOK_PORT: "8644", WEBHOOK_SECRET: h.get("WEBHOOK_SECRET") || secret(),
 });
-setEnv(TENV, {
-  TASKHUB_HERMES_URL: "http://127.0.0.1:8642", TASKHUB_HERMES_KEY: apiKey,
-  TASKHUB_HERMES_WEBHOOK_URL: "http://127.0.0.1:8644/webhooks/taskhub", TASKHUB_HERMES_WEBHOOK_SECRET: hookSecret,
-});
-console.log("ключи записаны: Hermes .env (API_SERVER_*, WEBHOOK_*), Task Hub .env (TASKHUB_HERMES_*)");
+setEnv(TENV, { TASKHUB_HERMES_URL: "http://127.0.0.1:8642", TASKHUB_HERMES_KEY: apiKey });
+console.log("ключи записаны: Hermes .env (API_SERVER_*, WEBHOOK_*), Task Hub .env (TASKHUB_HERMES_URL, _KEY)");
 
 copyFileSync(join(HOME, "config.yaml"), join(HOME, "backups", `config.yaml.before-taskhub-api-${stamp}`));
 for (const [k, v] of [["platforms.webhook.enabled", "true"], ["platforms.webhook.extra.host", "127.0.0.1"],
@@ -78,8 +74,13 @@ for (const [k, v] of [["platforms.webhook.enabled", "true"], ["platforms.webhook
 }
 console.log("config.yaml: webhook включён на 127.0.0.1:8644 (копия config.yaml сделана)");
 
+// --secret не передаём: в командной строке его видят другие программы. Гермес сам заводит секрет маршрута (или
+// оставляет прежний) и хранит его в webhook_subscriptions.json — оттуда он переносится в .env Task Hub.
 const sub = hermes(["webhook", "subscribe", "taskhub", "--deliver", "telegram", "--deliver-only", "--signature", "generic",
-  "--prompt", '"{text}"', "--description", '"Task Hub: уведомления в Telegram без модели"', "--secret", hookSecret]);
-if (sub.code !== 0) fail("hermes webhook subscribe:\n" + sub.out.replaceAll(hookSecret, "***"));
-console.log("маршрут webhook taskhub: готов");
+  "--prompt", '"{text}"', "--description", '"Task Hub: уведомления в Telegram без модели"']);
+if (sub.code !== 0) fail("hermes webhook subscribe:\n" + sub.out);
+const hookSecret = JSON.parse(readFileSync(join(HOME, "webhook_subscriptions.json"), "utf8"))?.taskhub?.secret;
+if (!hookSecret) fail("в webhook_subscriptions.json нет секрета маршрута taskhub");
+setEnv(TENV, { TASKHUB_HERMES_WEBHOOK_URL: "http://127.0.0.1:8644/webhooks/taskhub", TASKHUB_HERMES_WEBHOOK_SECRET: hookSecret });
+console.log("маршрут webhook taskhub: готов, секрет перенесён в .env Task Hub");
 console.log("HERMES CONNECT OK — перезапустите шлюз: hermes gateway restart");

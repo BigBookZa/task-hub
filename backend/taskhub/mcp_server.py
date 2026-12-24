@@ -5,12 +5,14 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+import time
+from datetime import datetime, timedelta, timezone
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.streamable_http_manager import StreamableHTTPASGIApp
 from mcp.server.transport_security import TransportSecuritySettings
-from sqlalchemy import select
+from sqlalchemy import distinct, func, select
 from starlette.routing import Route
 
 from . import digest as D
@@ -19,7 +21,7 @@ from . import proposals as P
 from . import services as S
 from .history import UndoConflict, UndoError, undo_group
 from . import registries as R
-from .models import CARRY, Chain, ChainTemplate, Record, Registry, TaskType
+from .models import CARRY, Chain, ChainTemplate, Change, Record, Registry, TaskType
 
 # в журнал сервиса — только имя вызванного инструмента, без аргументов: видно, чем Гермес пользовался
 log = logging.getLogger("taskhub.mcp")
@@ -76,14 +78,41 @@ class TokenGate:
         await self.app(scope, receive, send)
 
 
-def build_mcp(SM, cfg):
+# «один заход»: окно, в котором считаются прямые изменения Гермеса. Идёт его дело (видно по событиям плагина) — с его
+# начала, но не дальше часа назад; событий нет — последние 15 минут.
+RUN_WINDOW, RUN_MAX = timedelta(minutes=15), timedelta(hours=1)
+
+
+def run_started(activity) -> datetime:
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    since = now - RUN_WINDOW
+    if activity is not None:
+        live = [j.started for j in activity.snapshot() if j.state not in ("done", "error")]
+        if live:
+            since = datetime.fromtimestamp(min(live) - 1, timezone.utc).replace(tzinfo=None)
+    return max(since, now - RUN_MAX)
+
+
+def hermes_writes(db, since: datetime) -> int:
+    """Сколько своих действий (групп журнала) Гермес сделал через MCP с этого момента; откаты не считаются."""
+    return db.scalar(select(func.count(distinct(Change.group_id))).where(
+        Change.actor == "hermes", Change.source == "mcp", Change.at >= since, Change.undo_of.is_(None))) or 0
+
+
+def build_mcp(SM, cfg, activity=lambda: None):
     mcp = MCPServer(name="taskhub", instructions=INSTRUCTIONS, log_level="WARNING")
 
-    def run(tool: str, fn):
+    def run(tool: str, fn, write: bool = False):
         log.info("MCP-инструмент %s", tool)
         who = S.Who("hermes", "mcp", tool)
         with SM() as db:
             try:
+                if write is True or (callable(write) and write(db)):
+                    limit = S.get_settings(db)["hermes_bulk_limit"]
+                    if hermes_writes(db, run_started(activity())) >= limit:
+                        raise ToolError(f"Лимит пользователя — {limit} изменений за один заход без подтверждения, он "
+                                        "исчерпан. Остальное соберите одним propose_changes: пользователь нажмёт "
+                                        "«Подтвердить».")
                 out = fn(db, who)
                 db.commit()
                 return out
@@ -157,65 +186,89 @@ def build_mcp(SM, cfg):
                     estimate_min: int | None = None, type_id: int | None = None, kind: str = "task",
                     tag: str | None = None, until_day: str | None = None) -> dict:
         return run("create_task", lambda db, w: O.create_task(db, w, title, day, part, time, estimate_min, type_id,
-                                                              kind, tag, until_day))
+                                                              kind, tag, until_day), write=True)
 
     @mcp.tool(description="Изменить поля задачи: title, part, time, estimate_min, tag, hint, day, until_day, type_id.")
     def update_task(task_id: int, title: str | None = None, part: str | None = None, time: str | None = None,
                     estimate_min: int | None = None, tag: str | None = None, hint: str | None = None,
                     day: str | None = None, until_day: str | None = None, type_id: int | None = None) -> dict:
         return run("update_task", lambda db, w: O.update_task(db, w, task_id, title, part, time, estimate_min, tag, hint,
-                                                              day, until_day, type_id))
+                                                              day, until_day, type_id), write=True)
 
     @mcp.tool(description="Отметить задачу готовой. Если она ждёт другую по жёсткой связи — откажет. В ответе — "
                           "задачи, которые перестали ждать.")
     def complete_task(task_id: int) -> dict:
-        return run("complete_task", lambda db, w: O.complete_task(db, w, task_id))
+        return run("complete_task", lambda db, w: O.complete_task(db, w, task_id), write=True)
 
     @mcp.tool(description="Вернуть выполненную задачу в работу.")
     def reopen_task(task_id: int) -> dict:
-        return run("reopen_task", lambda db, w: O.reopen_task(db, w, task_id))
+        return run("reopen_task", lambda db, w: O.reopen_task(db, w, task_id), write=True)
 
     @mcp.tool(description="Запланировать задачу на дату (и часть дня). Так же разбираются переносы.")
     def plan_task(task_id: int, day: str, part: str | None = None, time: str | None = None) -> dict:
-        return run("plan_task", lambda db, w: O.plan_task(db, w, task_id, day, part, time))
+        return run("plan_task", lambda db, w: O.plan_task(db, w, task_id, day, part, time), write=True)
 
     @mcp.tool(description="Вернуть задачу в беклог (без даты).")
     def move_to_backlog(task_id: int) -> dict:
-        return run("move_to_backlog", lambda db, w: O.move_to_backlog(db, w, task_id))
+        return run("move_to_backlog", lambda db, w: O.move_to_backlog(db, w, task_id), write=True)
 
-    @mcp.tool(description="Убрать задачу в архив.")
+    def ask_first(db, w, task_id: int, change: dict, label: str) -> dict | None:
+        """Настройка «Удаление и архив — спрашивать»: вместо архива — предложение на «Подтвердить»."""
+        if S.get_settings(db)["hermes_delete"] != "ask":
+            return None
+        S.get_task(db, task_id)
+        p = P.create(db, label, [{**change, "label": label}], task_id, source=w.source)
+        return {"proposal_id": p.id, "state": "ждёт «Подтвердить»",
+                "note": "Архив — только с согласия пользователя: в чате задачи появилась карточка «Подтвердить»."}
+
+    @mcp.tool(description="Убрать задачу в архив. Если пользователь велел спрашивать про удаление и архив, вместо "
+                          "архива появится карточка «Подтвердить».")
     def archive_task(task_id: int) -> dict:
-        return run("archive_task", lambda db, w: O.archive_task(db, w, task_id))
+        def f(db, w):
+            return (ask_first(db, w, task_id, {"tool": "archive_task", "args": {"task_id": task_id}}, "Убрать в архив")
+                    or O.archive_task(db, w, task_id))
 
-    @mcp.tool(description="Разобрать перенос: action = today | tomorrow | date (нужен day) | backlog | archive.")
+        return run("archive_task", f, write=True)
+
+    @mcp.tool(description="Разобрать перенос: action = today | tomorrow | date (нужен day) | backlog | archive. "
+                          "archive при «спрашивать про архив» станет карточкой «Подтвердить».")
     def resolve_carry(task_id: int, action: str, day: str | None = None) -> dict:
-        return run("resolve_carry", lambda db, w: O.resolve_carry(db, w, task_id, action, day))
+        def f(db, w):
+            if action == "archive":
+                pending = ask_first(db, w, task_id, {"tool": "resolve_carry", "args": {"task_id": task_id,
+                                                                                         "action": "archive"}},
+                                    "Убрать перенос в архив")
+                if pending:
+                    return pending
+            return O.resolve_carry(db, w, task_id, action, day)
+
+        return run("resolve_carry", f, write=True)
 
     @mcp.tool(description="Добавить пункт чек-листа. parent_id — сделать подпунктом (один уровень).")
     def add_checklist_item(task_id: int, text: str, parent_id: int | None = None, estimate_min: int | None = None) -> dict:
-        return run("add_checklist_item", lambda db, w: O.add_checklist_item(db, w, task_id, text, parent_id, estimate_min))
+        return run("add_checklist_item", lambda db, w: O.add_checklist_item(db, w, task_id, text, parent_id, estimate_min), write=True)
 
     @mcp.tool(description="Отметить пункт чек-листа (done=false — снять отметку).")
     def check_item(item_id: int, done: bool = True) -> dict:
-        return run("check_item", lambda db, w: O.check_item(db, w, item_id, done))
+        return run("check_item", lambda db, w: O.check_item(db, w, item_id, done), write=True)
 
     @mcp.tool(description="Записать «Что сделано» к пункту чек-листа.")
     def add_done_note(item_id: int, text: str) -> dict:
-        return run("add_done_note", lambda db, w: O.add_done_note(db, w, item_id, text))
+        return run("add_done_note", lambda db, w: O.add_done_note(db, w, item_id, text), write=True)
 
     @mcp.tool(description="Комментарий к задаче от Гермеса.")
     def add_comment(task_id: int, text: str) -> dict:
-        return run("add_comment", lambda db, w: O.add_comment(db, w, task_id, text))
+        return run("add_comment", lambda db, w: O.add_comment(db, w, task_id, text), write=True)
 
     @mcp.tool(description="Связать задачи: blocker блокирует blocked. hard=false — мягкая связь (можно раньше, "
                           "с предупреждением).")
     def link_tasks(blocker_id: int, blocked_id: int, hard: bool = True) -> dict:
-        return run("link_tasks", lambda db, w: O.link_tasks(db, w, blocker_id, blocked_id, hard))
+        return run("link_tasks", lambda db, w: O.link_tasks(db, w, blocker_id, blocked_id, hard), write=True)
 
     @mcp.tool(description="Запустить шаблон цепочки на дату: создаст цепочку name и задачу на каждый шаг со связями. "
                           "n подставится вместо {N} (например, число аккаунтов).")
     def run_template(template_id: int, start: str, name: str, n: int | None = None) -> dict:
-        return run("run_template", lambda db, w: O.run_template(db, w, template_id, start, name, n))
+        return run("run_template", lambda db, w: O.run_template(db, w, template_id, start, name, n), write=True)
 
     # ---------- свои реестры ----------
 
@@ -260,17 +313,17 @@ def build_mcp(SM, cfg):
     @mcp.tool(description="Добавить ОДНУ запись в реестр. values — {название поля: значение}; для ссылки на запись — "
                           "её название, для списка — одно из значений. Несколько записей — через propose_changes.")
     def create_record(registry: str, values: dict) -> dict:
-        return run("create_record", lambda db, w: O.create_record(db, w, registry, values))
+        return run("create_record", lambda db, w: O.create_record(db, w, registry, values), write=True)
 
     @mcp.tool(description="Изменить ОДНУ запись: values — {название поля: новое значение}, пустая строка очищает. "
                           "Несколько записей — через propose_changes.")
     def update_record(record_id: int, values: dict) -> dict:
-        return run("update_record", lambda db, w: O.update_record(db, w, record_id, values))
+        return run("update_record", lambda db, w: O.update_record(db, w, record_id, values), write=True)
 
     @mcp.tool(description="«Оплачено» у записи с датой оплаты: дата сдвигается на следующий период (месяц, год…), "
                           "задача «Оплатить …» закрывается. Пользователь сможет откатить.")
     def mark_paid(record_id: int) -> dict:
-        return run("mark_paid", lambda db, w: O.mark_paid(db, w, record_id))
+        return run("mark_paid", lambda db, w: O.mark_paid(db, w, record_id), write=True)
 
     # ---------- цели ----------
 
@@ -306,13 +359,13 @@ def build_mcp(SM, cfg):
                           "(по умолчанию сегодня). Пользователь сможет откатить.")
     def set_goal_value(goal_id: int, value: float, day: str | None = None, milestone_id: int | None = None,
                        add: bool = False) -> dict:
-        return run("set_goal_value", lambda db, w: O.set_goal_value(db, w, goal_id, value, day, milestone_id, add))
+        return run("set_goal_value", lambda db, w: O.set_goal_value(db, w, goal_id, value, day, milestone_id, add), write=True)
 
     @mcp.tool(description="Отметить веху цели пройденной (done=false — снять отметку): «сдал тест A2», «прошёл курс». "
                           "milestone_id — из get_goal. У цели «результат по вехам» это и есть прогресс. Пользователь "
                           "сможет откатить.")
     def set_milestone_done(milestone_id: int, done: bool = True) -> dict:
-        return run("set_milestone_done", lambda db, w: O.set_milestone_done(db, w, milestone_id, done))
+        return run("set_milestone_done", lambda db, w: O.set_milestone_done(db, w, milestone_id, done), write=True)
 
     # ---------- справочник ----------
 
@@ -356,12 +409,12 @@ def build_mcp(SM, cfg):
 
             return K.propose_edit(db, w, article_id, why, edits, body, title, note, task_id)
 
-        return run("propose_article_edit", f)
+        return run("propose_article_edit", f, write=lambda db: S.get_settings(db)["hermes_kb"] == "allow")
 
     @mcp.tool(description="Комментарий к статье справочника от Гермеса (совет, наблюдение). task_id — из какой "
                           "задачи совет.")
     def comment_article(article_id: int, text: str, task_id: int | None = None) -> dict:
-        return run("comment_article", lambda db, w: O.comment_article(db, w, article_id, text, task_id))
+        return run("comment_article", lambda db, w: O.comment_article(db, w, article_id, text, task_id), write=True)
 
     # ---------- «Подтвердить» и дайджест ----------
 
@@ -400,12 +453,19 @@ def build_mcp(SM, cfg):
     def digest(kind: str = "morning") -> dict:
         return run("digest", lambda db, w: D.compose(db, kind))
 
-    @mcp.tool(description="Откатить действие из журнала по group_id. Если поле с тех пор меняли — вернёт список "
-                          "конфликтов; откат с force=true только после согласия пользователя.")
+    @mcp.tool(description="Откатить СВОЁ действие из журнала по group_id (сделанное вами через Task Hub, не "
+                          "пользователем и не по «Подтвердить»). Если поле с тех пор меняли — вернёт список конфликтов: "
+                          "тогда скажите пользователю, он откатит сам в «Журнале». force не действует.")
     def undo(group_id: str, force: bool = False) -> dict:
         with SM() as db:
+            rows = db.scalars(select(Change).where(Change.group_id == group_id)).all()
+            if not rows:
+                raise ToolError("Нет такого действия")
+            if any(c.actor != "hermes" or c.source != "mcp" for c in rows):
+                raise ToolError("Откатить можно только своё действие. Это сделал пользователь (или оно применено по "
+                                "«Подтвердить») — откатить его может только он, в «Журнале».")
             try:
-                g = undo_group(db, group_id, "hermes", "mcp", force, tool="undo")
+                g = undo_group(db, group_id, "hermes", "mcp", False, tool="undo")
                 db.commit()
                 return {"ok": True, "group_id": g}
             except UndoConflict as e:
@@ -420,7 +480,7 @@ def build_mcp(SM, cfg):
         transport_security=TransportSecuritySettings(
             enable_dns_rebinding_protection=True,
             allowed_hosts=["127.0.0.1:*", "localhost:*", "127.0.0.1", "localhost", "testserver", *cfg.allowed_hosts],
-            allowed_origins=["http://127.0.0.1:*", "http://localhost:*"],
+            allowed_origins=["http://127.0.0.1:*", "http://localhost:*", *([cfg.public_url] if cfg.public_url else [])],
         ),
     )
     asgi = TokenGate(StreamableHTTPASGIApp(mcp.session_manager), cfg.mcp_token)

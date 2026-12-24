@@ -131,7 +131,7 @@ function Values({ reg, card, today, editing, onDone }: { reg: Registry; card: Ca
           let dd: React.ReactNode = text || <span className="muted">—</span>;
           if (text && f.kind === "status") dd = <span className={CHIP[colorOf(f, v)!]}>{text}</span>;
           if (text && f.kind === "ref") dd = <Link to={`/r/${f.opts.registry_id}?rec=${v}`}>{text}</Link>;
-          if (text && f.kind === "url") dd = <a href={String(v)} target="_blank" rel="noreferrer noopener">{text}</a>;
+          if (text && f.kind === "url" && /^https?:\/\//i.test(String(v))) dd = <a href={String(v)} target="_blank" rel="noreferrer noopener">{text}</a>;
           if (text && f.kind === "tasklink") {
             const o = v as { task?: number; chain?: number };
             const ch = card.chains.find((c) => c.id === o.chain);

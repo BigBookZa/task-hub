@@ -120,10 +120,10 @@ function frontendBuild() {
   console.log("FRONTEND BUILD OK");
 }
 
-function playwright(project, word, config) {
+function playwright(project, word, config, env) {
   if (!existsSync(join(ROOT, "frontend", "dist", "index.html"))) frontendBuild();
   const args = ["playwright", "test", ...(config ? ["--config", config] : []), "--project", project, "--reporter=line"];
-  const r = run("npx", args, { cwd: join(ROOT, "e2e"), shell: true });
+  const r = run("npx", args, { cwd: join(ROOT, "e2e"), shell: true, env });
   process.stdout.write(r.out.split("\n").filter((l) => !l.startsWith("[WebServer]")).slice(-25).join("\n") + "\n");
   const m = r.out.match(/(\d+) passed/);
   if (r.code !== 0 || !m || /\d+ (failed|flaky)/.test(r.out)) fail(project);
@@ -270,6 +270,26 @@ async function deployedChat() {
   console.log("DEPLOYED CHAT OK");
 }
 
+/** Ограничения Гермеса на стороне Task Hub — через настоящий MCP (backend/tests/test_guards.py). */
+function guards() {
+  const r = run(PY, ["-m", "pytest", "-q", "tests/test_guards.py"], { cwd: join(ROOT, "backend") });
+  process.stdout.write(r.out.split("\n").slice(-6).join("\n") + "\n");
+  const m = r.out.match(/(\d+) passed/);
+  if (r.code !== 0 || !m || /\d+ (failed|error)/.test(r.out) || Number(m[1]) < 5) fail("test_guards");
+  console.log(`GUARDS OK (${m[1]} passed)`);
+}
+
+/** Вход в браузере: своя временная база, чтобы спецификация взяла ссылку настройки из той же базы. */
+function authE2e() {
+  frontendBuild();
+  const dir = mkdtempSync(join(tmpdir(), "taskhub-auth-"));
+  try {
+    playwright("auth", "AUTH E2E OK", "playwright.auth.config.ts", { TH_AUTH_DB: join(dir, "auth.sqlite3") });
+  } finally {
+    try { rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+}
+
 const modes = {
   "backend-tests": backendTests,
   "mcp-smoke": mcpSmoke,
@@ -284,6 +304,8 @@ const modes = {
   "deployed-kb": deployedKb,
   "deployed-chat": deployedChat,
   chat: () => playwright("chat", "CHAT OK", "playwright.chat.config.ts"),
+  auth: authE2e,
+  guards: guards,
   "plugin-doctor": pluginDoctor,
   design,
 };

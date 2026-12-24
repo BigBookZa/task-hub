@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Обслуживание Task Hub на сервере (от root):
+#   taskhub-ctl login-link   одноразовая ссылка: задать пароль и код из приложения (действует 30 мин)
+#   taskhub-ctl auth-status  настроен ли вход, сколько устройств
+#   taskhub-ctl status       служба, версия, ответ
+#   taskhub-ctl logs         последние строки журнала службы
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "запускать от root"; exit 1; }
+
+as_taskhub() {
+  runuser -u taskhub -- /bin/sh -c 'set -a; . /etc/taskhub/taskhub.env; set +a
+    export PYTHONPATH=/opt/taskhub/app:/opt/taskhub/site PYTHONNOUSERSITE=1 PYTHONIOENCODING=utf-8
+    cd /var/lib/taskhub && exec /usr/bin/python3 "$@"' sh "$@"
+}
+
+case "${1:-}" in
+  login-link) as_taskhub -m taskhub.auth link ;;
+  auth-status) as_taskhub -m taskhub.auth status ;;
+  status)
+    systemctl --no-pager --lines=0 status taskhub || true
+    echo "версия: $(cat /opt/taskhub/VERSION)"
+    port="$(sed -n 's/^TASKHUB_PORT=//p' /etc/taskhub/taskhub.env)"
+    echo "ответ 127.0.0.1:$port/api/health: $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/health")"
+    ;;
+  logs) journalctl -u taskhub -n "${2:-50}" --no-pager ;;
+  *) sed -n '2,6p' "$0"; exit 2 ;;
+esac

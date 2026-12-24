@@ -88,6 +88,25 @@ def test_digest_jobs_follow_settings(hclient, happ, fake_hermes):
     assert info["ok"] and info["version"] == "1.0.8" and info["digests"]["ok"] and len(info["digests"]["jobs"]) == 1
 
 
+def test_digest_jobs_in_hermes_zone(hclient, happ, fake_hermes):
+    """Hermes 0.21 не хранит пояс задания и ведёт расписание по Москве: 08:30 Екатеринбурга → 06:30, 21:00 → 19:00,
+    цели (08:45) → 06:45; повторная сверка ничего не меняет."""
+    from taskhub.digest import at
+
+    assert at(8, 30, "Asia/Yekaterinburg", "Europe/Moscow") == (6, 30)
+    assert at(1, 10, "Asia/Yekaterinburg", "Europe/Moscow") == (23, 10)  # через полночь
+    assert at(8, 30, "Asia/Yekaterinburg", "") == (8, 30)
+    happ.state.digests.hermes_tz = "Europe/Moscow"
+    assert hclient.post("/api/digest/sync").json()["ok"]
+    mine = {j["name"]: j for j in fake_hermes.STATE["jobs"].values() if j["name"].startswith(PREFIX)}
+    assert mine[PREFIX + "Утренний дайджест"]["schedule"]["expr"] == "30 6 * * *"
+    assert mine[PREFIX + "Вечерний дайджест"]["schedule"]["expr"] == "0 19 * * *"
+    assert mine[PREFIX + "Утренний дайджест"]["timezone"] == "Europe/Moscow"
+    ids = {k: dict(v) for k, v in fake_hermes.STATE["jobs"].items()}
+    hclient.post("/api/digest/sync")
+    assert {k: dict(v) for k, v in fake_hermes.STATE["jobs"].items()} == ids
+
+
 def test_digest_text_from_data(client, today):
     a = client.post("/api/tasks", json={"title": "Проверить пачку прокси", "day": today.isoformat(), "part": "morning", "time": "09:00"}).json()
     b = client.post("/api/tasks", json={"title": "Зарегистрировать 20 аккаунтов", "day": today.isoformat(), "part": "day"}).json()

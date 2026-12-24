@@ -1,4 +1,5 @@
-"""Запуск установленного Task Hub: настройки из .env рядом, журнал в logs/taskhub.log, pid в taskhub.pid.
+"""Запуск установленного Task Hub: настройки из .env рядом, журнал в logs/taskhub.log, pid в logs/taskhub.pid
+(корень папки только для чтения: права выставляет «taskhub_ctl.py secure»).
 Запускает его задание планировщика «TaskHub» (при включении компьютера) интерпретатором python\\pythonw.exe."""
 import logging
 import os
@@ -13,7 +14,7 @@ for line in (HERE / ".env").read_text(encoding="utf-8").splitlines():
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 sys.path.insert(0, str(HERE / "app"))
 (HERE / "logs").mkdir(exist_ok=True)
-(HERE / "taskhub.pid").write_text(str(os.getpid()))
+(HERE / "logs" / "taskhub.pid").write_text(str(os.getpid()))
 logging.basicConfig(filename=HERE / "logs" / "taskhub.log", level=logging.INFO, encoding="utf-8",
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 import uvicorn  # noqa: E402

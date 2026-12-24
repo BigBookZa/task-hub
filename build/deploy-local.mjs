@@ -42,16 +42,56 @@ if (!existsSync(envFile)) {
   ].join("\n"));
   step("создан .env с новым токеном MCP");
 }
+// служебный токен команд (проверка профиля и т. п.), когда включён вход по паролю; токен скриптов /api/ext/records
+// здесь не добавляется — скрипты этого ПК по-прежнему ходят с токеном MCP
+if (!/^TASKHUB_ADMIN_TOKEN=/m.test(readFileSync(envFile, "utf8"))) {
+  const t = readFileSync(envFile, "utf8").replace(/\s*$/, "\n");
+  writeFileSync(envFile, t + "# служебный токен команд установки, когда включён вход по паролю\n" +
+    `TASKHUB_ADMIN_TOKEN=${randomBytes(24).toString("hex")}\n`);
+  step("в .env добавлен служебный токен TASKHUB_ADMIN_TOKEN");
+}
 const env = Object.fromEntries(readFileSync(envFile, "utf8").split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
 const base = `http://${env.TASKHUB_HOST}:${env.TASKHUB_PORT}`;
 
-// ---------- остановить, если работает ----------
+// ---------- права папки: только администраторы, SYSTEM и этот пользователь ----------
+// Папка на диске E: наследует от диска «Прошедшие проверку: изменение» — другой пользователь Windows прочитал бы
+// .env с токенами. Наследование снимается у корня (вложенное наследует от него); хозяин папки — этот пользователь,
+// права администратора не нужны.
+const WHOAMI = join(process.env.SystemRoot || "C:/Windows", "System32", "whoami.exe"); // не whoami из Git Bash
+const sid = (spawnSync(WHOAMI, ["/user", "/fo", "csv", "/nh"], { encoding: "utf8" }).stdout.match(/S-1-[0-9-]+/) || [])[0];
+if (!sid) fail("не узнать SID пользователя");
+const acl = spawnSync("icacls", [DEST, "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F",
+  `*${sid}:(OI)(CI)F`, "/C", "/Q"], { encoding: "utf8" });
+if (acl.status !== 0) fail("права папки: " + (acl.stdout + acl.stderr).slice(-500));
+step("права папки: администраторы, SYSTEM и текущий пользователь, без наследования от диска");
+
+// ---------- сколько данных было (G8 сверяет после обновления) ----------
+const PYS = join(ROOT, "backend", ".venv", "Scripts", "python.exe");
+const COUNT = "import json,sqlite3,sys;c=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True);" +
+  "h={r[0] for r in c.execute(\"select name from sqlite_master where type='table'\")};" +
+  "print(json.dumps({t:(c.execute('select count(*) from '+t).fetchone()[0] if t in h else 0) for t in ('task','goal','kb_article','record')}))";
+if (existsSync(env.TASKHUB_DB)) {
+  const c = spawnSync(PYS, ["-c", COUNT, env.TASKHUB_DB.replace(/\\/g, "/")], { encoding: "utf8" });
+  if (c.status !== 0) fail("подсчёт данных: " + c.stderr);
+  writeFileSync(join(DEST, "logs", "deploy-counts.json"), JSON.stringify({ at: new Date().toISOString(), counts: JSON.parse(c.stdout) }));
+  step("данные до обновления: " + c.stdout.trim());
+}
+
+// ---------- остановить, если работает (только свой python из этой папки) ----------
 const pidFile = join(DEST, "taskhub.pid");
 if (existsSync(pidFile)) {
   const pid = readFileSync(pidFile, "utf8").trim();
-  spawnSync("taskkill", ["/F", "/T", "/PID", pid], { stdio: "ignore" });
+  // путь процесса — общий интерпретатор uv, поэтому сверяется командная строка: в ней run.py этой папки
+  const path = /^\d+$/.test(pid) ? spawnSync("powershell", ["-NoProfile", "-Command",
+    `[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`],
+    { encoding: "utf8" }).stdout.trim().toLowerCase() : "";
+  if (path && path.includes(join(DEST, "run.py").toLowerCase())) {
+    spawnSync("taskkill", ["/F", "/T", "/PID", pid], { stdio: "ignore" });
+    step(`остановлен прежний процесс ${pid}`);
+  } else {
+    step(`процесс ${pid} из taskhub.pid — не Task Hub этой папки (${path || "его нет"}), не трогаю`);
+  }
   rmSync(pidFile, { force: true });
-  step(`остановлен прежний процесс ${pid}`);
 }
 
 // ---------- копия базы ----------

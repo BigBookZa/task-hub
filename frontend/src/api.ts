@@ -233,7 +233,19 @@ export interface Group {
 }
 export interface Conflict { entity: string; id: string; field: string | null; message: string }
 export type Settings = Record<string, any>;
-export interface Meta { mcp: { token_set: boolean; tools: number; last_call: string | null }; dev: boolean; version: string }
+export interface Meta {
+  mcp: { token_set: boolean; tools: number; last_call: string | null }; dev: boolean; version: string;
+  public: boolean; auth: { required: boolean };
+}
+export interface AuthStatus { required: boolean; configured: boolean; logged_in: boolean; trusted_device: boolean }
+export interface AuthDevice { id: number; label: string; created_at: string; last_seen: string; current: boolean }
+export interface SetupInfo { secret: string; uri: string; qr: string; min_password: number; replaces: boolean }
+
+/** Сессия кончилась (401 с login) — показать вход: слушает main.tsx. */
+export const LOGIN_EVENT = "th-login";
+function needLogin(status: number, data: any) {
+  if (status === 401 && data?.login) window.dispatchEvent(new Event(LOGIN_EVENT));
+}
 
 /** Как подключить Гермеса: в установленном Task Hub — ярлык в «Пуске», на ПК разработки — скрипт из build/. */
 export const connectStep = (dev: boolean | undefined, devTail = "") =>
@@ -256,7 +268,10 @@ async function req<T>(method: string, url: string, body?: unknown, quiet = false
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(r.status, data);
+  if (!r.ok) {
+    needLogin(r.status, data);
+    throw new ApiError(r.status, data);
+  }
   if (!quiet) notify();
   return data as T;
 }
@@ -286,7 +301,10 @@ const qs = (p: Record<string, unknown>) => {
 
 const get = <T,>(url: string) => fetch(url).then(async (r) => {
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(r.status, d);
+  if (!r.ok) {
+    needLogin(r.status, d);
+    throw new ApiError(r.status, d);
+  }
   return d as T;
 });
 
@@ -322,6 +340,17 @@ export const api = {
   noticeTest: () => req<{ ok: true; sent_at: string }>("POST", "/api/notices/test", {}),
   counts: () => get<Counts>("/api/counts"),
   meta: () => get<Meta>("/api/meta"),
+  authStatus: () => get<AuthStatus>("/api/auth/status"),
+  login: (password: string, code: string) => req<{ ok: boolean }>("POST", "/api/auth/login", { password, code }, true),
+  logout: () => req<{ ok: boolean }>("POST", "/api/auth/logout", {}, true),
+  setupStart: (token: string) => req<SetupInfo>("POST", "/api/auth/setup/start", { token }, true),
+  setupFinish: (token: string, password: string, code: string) =>
+    req<{ ok: boolean }>("POST", "/api/auth/setup/finish", { token, password, code }, true),
+  authDevices: () => get<{ configured: boolean; required: boolean; devices: AuthDevice[] }>("/api/auth/devices"),
+  forgetDevice: (id: number) => req<{ ok: boolean; self: boolean }>("DELETE", `/api/auth/devices/${id}`, undefined, true),
+  logoutAll: () => req<{ ok: boolean }>("POST", "/api/auth/logout-all", {}, true),
+  changePassword: (current: string, next: string, code: string) =>
+    req<{ ok: boolean }>("POST", "/api/auth/password", { current, new: next, code }, true),
   day: (d?: string) => get<DayPlan>("/api/day" + qs({ d })),
   tasks: (p: { state?: State; kind?: string; q?: string; chain_id?: number }) => get<TaskBrief[]>("/api/tasks" + qs(p)),
   task: (id: number) => get<TaskFull>(`/api/tasks/${id}`),

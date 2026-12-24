@@ -8,7 +8,7 @@
 1. .env Task Hub: TASKHUB_HERMES_URL оканчивается на /p/taskhub, ключ задан.
 2. Профиль: SOUL.md и рабочая AGENTS.md совпадают с поставленными (в установке расхождение — предупреждение: их могли
    поправить руками), навыков (skills) нет, в памяти профиля и в его SOUL/AGENTS нет правил 1С, у api_server наборы
-   инструментов taskhub, memory, session_search, web, в рабочей папке нет лишних файлов.
+   инструментов taskhub, memory, session_search (без web), в рабочей папке нет лишних файлов.
 3. Hermes отвечает по адресу профиля с ключом (/v1/capabilities).
 4. Живой ход: в Task Hub создаётся пробная задача со случайным словом, в новой сессии профиля Гермес находит её
    через MCP Task Hub и называет номер; на вопрос о навыках отвечает «НЕТ».
@@ -89,20 +89,20 @@ def check_files(src: Path, workdir: Path, strict: bool) -> list[str]:
     if not tools:
         fail("в config.yaml профиля нет platform_toolsets.api_server")
     tools = sorted(tools)
-    if tools != sorted(["taskhub", "memory", "session_search", "web"]):
+    if tools != sorted(["taskhub", "memory", "session_search"]):
         fail("наборы инструментов api_server: " + ", ".join(tools))
     notes.append("наборы " + ", ".join(tools))
     return notes
 
 
-async def live(taskhub: str, url: str, key: str) -> str:
+async def live(taskhub: str, url: str, key: str, admin: dict) -> str:
     import httpx
     from taskhub.hermes_client import Hermes
 
     word = "проба-" + secrets.token_hex(3)
     sid = f"taskhub-probe-{secrets.token_hex(4)}"
     h = Hermes(url, key)
-    with httpx.Client(timeout=15) as c:
+    with httpx.Client(timeout=15, headers=admin) as c:
         t = c.post(taskhub + "/api/tasks", json={"title": f"Проверка профиля {word}"})
         if t.status_code != 200:
             fail(f"/api/tasks {t.status_code}")
@@ -164,12 +164,14 @@ def main() -> None:
         fail("Task Hub ещё смотрит не в профиль taskhub (TASKHUB_HERMES_URL не оканчивается на /p/taskhub)")
     if not key:
         fail("нет TASKHUB_HERMES_KEY")
-    meta = httpx.get(taskhub + "/api/meta", timeout=10).json()
+    # включён вход по паролю — к своему Task Hub служебным токеном установки
+    admin = {"Authorization": f"Bearer {env['TASKHUB_ADMIN_TOKEN']}"} if env.get("TASKHUB_ADMIN_TOKEN") else {}
+    meta = httpx.get(taskhub + "/api/meta", headers=admin, timeout=10).json()
     notes = check_files(Path(a.src), workdir, strict=not a.lenient)
     r = httpx.get(url + "/v1/capabilities", headers={"Authorization": f"Bearer {key}"}, timeout=10)
     if r.status_code != 200:
         fail(f"профиль не отвечает с ключом: /v1/capabilities {r.status_code}")
-    notes.append(asyncio.run(live(taskhub, url, key)))
+    notes.append(asyncio.run(live(taskhub, url, key, admin)))
     notes.append(f"Task Hub: инструментов MCP {meta.get('mcp', {}).get('tools')}")
     print("; ".join(notes + [f"внимание: {w}" for w in WARN]))
     print("LIVE PROFILE OK")

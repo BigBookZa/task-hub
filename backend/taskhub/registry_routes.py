@@ -224,7 +224,8 @@ def register(app: FastAPI, SM, cfg) -> None:
     # ---------- вход для скриптов (проверка прокси и т. п.) ----------
 
     def bearer_ok(req: Request) -> bool:
-        tok = cfg.mcp_token or ""
+        # свой токен скриптов (TASKHUB_EXT_TOKEN), если задан: тогда токен MCP здесь не действует
+        tok = cfg.ext_token or cfg.mcp_token or ""
         got = req.headers.get("authorization", "")
         return bool(tok) and hmac.compare_digest(got.encode(), f"Bearer {tok}".encode())
 

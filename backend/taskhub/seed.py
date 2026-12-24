@@ -19,7 +19,8 @@ HERMES_SCH = S.Who("hermes", "schedule")
 
 def wipe(db: Session) -> None:
     for table in reversed(Base.metadata.sorted_tables):
-        db.execute(delete(table))
+        if not table.name.startswith("auth_"):  # вход переживает сброс данных
+            db.execute(delete(table))
     db.flush()
 
 

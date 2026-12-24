@@ -77,6 +77,7 @@ function Cell({ col, row, list, today }: { col: Col; row: RecordRow; list: Recor
     return <Link to={o.task ? `/task/${o.task}` : `/chains/${o.chain}`} onClick={(e) => e.stopPropagation()}>{text}</Link>;
   }
   if (f.kind === "url") {
+    if (!/^https?:\/\//i.test(String(v))) return text; // старое значение не http(s) — текстом, без ссылки
     return <a href={String(v)} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>{text.replace(/^https?:\/\//, "")}</a>;
   }
   return <>{text}</>;

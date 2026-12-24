@@ -6,8 +6,10 @@
   backup          копия базы и скриншотов справочника в data\\backups
   install-task | remove-task   задание планировщика: при включении компьютера, без пароля (S4U)
   export          файл переноса данных (база + скриншоты) — и с ПК разработки, и с рабочей машины
-  check           отчёт «Task Hub — проверка» (без ключей) в check-report.txt
+  check           отчёт «Task Hub — проверка» (без ключей) в logs\\check-report.txt
   connect-hermes  подключить Гермеса: профиль taskhub, ключи, webhook, Telegram-бот
+  secure          права папки: код только для чтения, данные — только пользователю сервиса и администраторам
+  login-link      одноразовая ссылка: включить вход по паролю и коду из приложения (или заменить их)
 
 Ключи и токены не печатаются и в отчёт не попадают.
 """
@@ -33,6 +35,9 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 APP = TOOLS.parent
 TASK = "TaskHub"
+# инструменты профиля taskhub: без web (поиск и чтение страниц в интернете — путь утечки данных наружу) и без терминала
+TOOLSETS = "[taskhub, memory, session_search]"
+KEEP_ENV_COPIES = 3
 COUNTED = {"task": "задач", "goal": "целей", "kb_article": "статей", "record": "записей реестров"}
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 HERMES_HOME = Path(os.environ.get("LOCALAPPDATA", "")) / "hermes"
@@ -132,6 +137,9 @@ def base() -> str:
 
 def http(method: str, url: str, body: dict | None = None, headers: dict | None = None, timeout: float = 10):
     data = json.dumps(body).encode() if body is not None else None
+    admin = env().get("TASKHUB_ADMIN_TOKEN", "")
+    if admin and url.startswith(base() + "/") and not headers:  # к своему Task Hub — служебным токеном
+        headers = {"Authorization": f"Bearer {admin}"}
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"Content-Type": "application/json", **(headers or {})})
     try:
@@ -224,6 +232,10 @@ def cmd_init(a) -> None:
             f"TASKHUB_PORT={port}",
             "TASKHUB_HOST=127.0.0.1",
             f"TASKHUB_MCP_TOKEN={secrets.token_hex(24)}",
+            "# токен скриптов (POST /api/ext/records): отдельный от токена MCP",
+            f"TASKHUB_EXT_TOKEN={secrets.token_hex(24)}",
+            "# служебный токен команд установки (проверка, подключение Гермеса), когда включён вход по паролю",
+            f"TASKHUB_ADMIN_TOKEN={secrets.token_hex(24)}",
             f"TASKHUB_DB={db.as_posix()}",
             f"TASKHUB_STATIC={(APP / 'app' / 'static').as_posix()}",
             f"TASKHUB_TZ={windows_tz()}",
@@ -238,6 +250,10 @@ def cmd_init(a) -> None:
     else:
         # пути к коду могли поменяться, если папку установки перенесли; остальное — как было
         set_env(envf, {"TASKHUB_STATIC": (APP / "app" / "static").as_posix()})
+        for k, why in (("TASKHUB_EXT_TOKEN", "токен скриптов (POST /api/ext/records)"),
+                       ("TASKHUB_ADMIN_TOKEN", "служебный токен команд установки")):
+            if not read_env(envf).get(k):
+                set_env(envf, {k: secrets.token_hex(24)}, f"# {why}")
         log(".env уже есть — порт, токен и Гермес оставлены как были")
     if a.data:
         if db.exists():
@@ -252,6 +268,17 @@ def cmd_init(a) -> None:
         text = src.read_text(encoding="utf-8").replace("{APP}", str(APP)).replace("{APP/}", APP.as_posix())
         (APP / "hermes" / src.name[:-3]).write_text(text.replace("{PORT}", port), encoding="utf-8")
     log("INIT OK")
+
+
+SAFE_NAME = re.compile(r"[0-9A-Za-zА-Яа-яЁё_.-]{1,200}")
+
+
+def safe_member(folder: Path, rel: str) -> Path | None:
+    """Скриншот из файла переноса: только имя без папок («../», «C:\\», «/»), только внутри folder."""
+    if not SAFE_NAME.fullmatch(rel) or rel in (".", "..") or rel.startswith("."):
+        return None
+    out = (folder / rel).resolve()
+    return out if out.parent == folder.resolve() else None
 
 
 def import_data(zf: Path, db: Path) -> None:
@@ -275,11 +302,14 @@ def import_data(zf: Path, db: Path) -> None:
             die(f"в базе не то, что в описи файла: {n} против {man['counts']}", 4)
         tmp.rename(db)
         files = APP / "data" / "files"
+        files.mkdir(parents=True, exist_ok=True)
         k = 0
         for name in names:
             if name.startswith("files/") and not name.endswith("/"):
-                out = files / name[len("files/"):]
-                out.parent.mkdir(parents=True, exist_ok=True)
+                out = safe_member(files, name[len("files/"):])
+                if out is None:
+                    log(f"в файле переноса странное имя «{name}» — пропущено")
+                    continue
                 with z.open(name) as s, open(out, "wb") as d:
                     shutil.copyfileobj(s, d)
                 k += 1
@@ -288,13 +318,27 @@ def import_data(zf: Path, db: Path) -> None:
 
 # ---------------------------------------------------------------- сервис
 
+def our_process(pid: str) -> bool:
+    """Процесс с этим номером — наш python из папки установки (номер из файла чужого не убьёт)."""
+    if not pid.isdigit():
+        return False
+    r = run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
+             f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine"])
+    line = r.stdout.strip().lower()
+    return bool(line) and str(APP / "run.py").lower() in line
+
+
 def cmd_stop(_a=None) -> None:
     run(["schtasks", "/End", "/TN", TASK])
-    pidf = APP / "taskhub.pid"
-    if pidf.exists():
-        pid = pidf.read_text().strip()
-        run(["taskkill", "/F", "/T", "/PID", pid])
-        pidf.unlink(missing_ok=True)
+    for pidf in (APP / "logs" / "taskhub.pid", APP / "taskhub.pid"):  # второй — от версий до 1.7.0
+        if pidf.exists():
+            pid = pidf.read_text().strip()
+            if our_process(pid):
+                run(["taskkill", "/F", "/T", "/PID", pid])
+            try:
+                pidf.unlink()
+            except OSError:
+                pass
     port = int(env().get("TASKHUB_PORT", "8780") or 8780)
     for _ in range(30):
         if not port_busy(port):
@@ -348,7 +392,8 @@ def cmd_backup(_a=None) -> None:
 
 def user_sid() -> str:
     """SID текущего пользователя. Имя не берём: whoami печатает его в кодировке консоли, кириллица бьётся."""
-    r = run(["whoami", "/user", "/fo", "csv", "/nh"], check=True)
+    whoami = str(Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32" / "whoami.exe")  # не из Git Bash
+    r = run([whoami, "/user", "/fo", "csv", "/nh"], check=True)
     m = re.search(r"S-1-[0-9-]+", r.stdout)
     if not m:
         die("не узнать SID пользователя: " + r.stdout.strip()[-200:])
@@ -406,6 +451,58 @@ def cmd_install_task(_a=None) -> None:
     xml.write_text(task_xml(sid), encoding="utf-16")
     run(["schtasks", "/Create", "/TN", TASK, "/XML", str(xml), "/F"], check=True)
     log(f"задание планировщика {TASK}: при включении компьютера, от имени текущего пользователя ({sid}), без пароля")
+
+
+def cmd_secure(_a=None) -> None:
+    """Права папки установки (запускает установщик с правами администратора):
+    - наследование от диска снято: «Пользователи» и «Прошедшие проверку» не пишут в код и не читают .env;
+    - администраторы и SYSTEM — полный доступ; пользователь сервиса — чтение кода, изменение data, logs,
+      hermes-workdir и .env («Подключить Гермеса» запускается от его имени)."""
+    sid = user_sid()
+    me = f"*{sid}"
+    root = str(APP)
+    # 1) всё дерево — к наследуемым правам (убирает прежнее «Пользователи: изменение» версии 1.6.0);
+    # 2) у корня наследование от диска снято, свои права заданы — вложенные папки и файлы наследуют их;
+    # 3) пользователю сервиса — изменение data, logs, hermes-workdir и .env.
+    steps = [
+        [root, "/reset", "/T"],
+        [root, "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", f"{me}:(OI)(CI)RX"],
+    ]
+    for d in ("data", "logs", "hermes-workdir"):
+        (APP / d).mkdir(parents=True, exist_ok=True)
+        steps.append([str(APP / d), "/grant:r", f"{me}:(OI)(CI)M"])
+    if (APP / ".env").exists():
+        steps.append([str(APP / ".env"), "/grant:r", f"{me}:M"])
+    for st in steps:
+        r = run(["icacls", *st, "/C", "/Q"])
+        if r.returncode != 0:
+            die("права папки не выставились: " + (r.stdout + r.stderr).strip()[-300:])
+    log(f"права папки: код только для чтения, data/logs/hermes-workdir/.env — администраторам, SYSTEM и пользователю {sid}")
+
+
+def cmd_login_link(a) -> None:
+    """Ссылка «Включить вход по паролю»: открывает в браузере страницу, где задаются пароль и код из приложения."""
+    try:
+        e = env()
+        os.environ.update({k: v for k, v in e.items() if k.startswith("TASKHUB_")})
+        sys.path.insert(0, str(APP / "app"))
+        from taskhub import auth  # noqa: PLC0415
+
+        import io
+        from contextlib import redirect_stdout
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            auth.main(["link", "--base", e.get("TASKHUB_PUBLIC_URL") or base()])
+        url = buf.getvalue().splitlines()[0].strip()
+        log("ссылка настройки входа создана (одноразовая, 30 минут)")
+        import webbrowser
+
+        webbrowser.open(url)
+        print("Открываю страницу настройки входа в браузере. Если не открылась — скопируйте ссылку:\n" + url)
+    finally:
+        if getattr(a, "pause", False):
+            input("\nНажмите Enter, чтобы закрыть окно…")
 
 
 def cmd_remove_task(_a=None) -> None:
@@ -531,9 +628,11 @@ def cmd_check(a) -> int:
     text = [f"Task Hub — проверка, {dt.datetime.now():%d.%m.%Y %H:%M}", ""] + [f"{mark[o]} {t}" for o, t in rows] + [
         "", "ИТОГ: всё ok" if not bad else f"ИТОГ: ошибок {bad}"]
     report = "\n".join(text) + "\n"
-    (APP / "check-report.txt").write_text(report, encoding="utf-8-sig")
+    rep_file = APP / "logs" / "check-report.txt"
+    rep_file.parent.mkdir(exist_ok=True)
+    rep_file.write_text(report, encoding="utf-8-sig")
     print(report)
-    print(f"Отчёт сохранён: {APP / 'check-report.txt'} — его можно переслать, ключей в нём нет.")
+    print(f"Отчёт сохранён: {rep_file} — его можно переслать, ключей в нём нет.")
     if a.pause:
         input("Нажмите Enter, чтобы закрыть окно…")
     return 1 if bad else 0
@@ -555,6 +654,24 @@ def hermes(*args: str, check: bool = True) -> subprocess.CompletedProcess:
 def ask(q: str, default: bool) -> bool:
     a = input(f"{q} [{'Д/н' if default else 'д/Н'}]: ").strip().lower()
     return default if not a else a in ("д", "да", "y", "yes", "l")
+
+
+def route_secret(name: str) -> str:
+    """Секрет маршрута webhook из хранилища Гермеса (сам секрет не печатается)."""
+    f = HERMES_HOME / "webhook_subscriptions.json"
+    try:
+        return str(json.loads(f.read_text(encoding="utf-8")).get(name, {}).get("secret") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def prune(folder: Path, pattern: str, keep: int = KEEP_ENV_COPIES) -> None:
+    """Старые копии .env (в них ключи) не копятся: остаются последние keep."""
+    for f in sorted(folder.glob(pattern))[:-keep]:
+        try:
+            f.unlink()
+        except OSError:
+            pass
 
 
 def cmd_connect_hermes(a) -> None:
@@ -579,7 +696,10 @@ def connect_hermes() -> None:
     if (HERMES_HOME / "config.yaml").exists():
         shutil.copyfile(HERMES_HOME / "config.yaml", HERMES_HOME / "backups" / f"config.yaml.before-taskhub-{s}")
     shutil.copyfile(tenv, APP / "data" / "backups" / f"env.before-hermes-{s}")
-    log("копии .env и config.yaml Гермеса и .env Task Hub сделаны")
+    prune(HERMES_HOME / "backups", "env.before-taskhub-*")
+    prune(HERMES_HOME / "backups", "config.yaml.before-taskhub-*")
+    prune(APP / "data" / "backups", "env.before-hermes-*")
+    log(f"копии .env и config.yaml Гермеса и .env Task Hub сделаны (хранятся последние {KEEP_ENV_COPIES})")
     port = env().get("TASKHUB_PORT", "8780")
     t = env()
 
@@ -612,7 +732,8 @@ def connect_hermes() -> None:
     wd.mkdir(exist_ok=True)
     if not (wd / "AGENTS.md").exists():
         shutil.copyfile(APP / "hermes" / "profile" / "AGENTS.md", wd / "AGENTS.md")
-    for k, v in (("terminal.cwd", wd.as_posix()), ("platform_toolsets.api_server", "[taskhub, memory, session_search, web]"),
+    for k, v in (("terminal.cwd", wd.as_posix()), ("platform_toolsets.api_server", TOOLSETS),
+                 ("platform_toolsets.cron", TOOLSETS),
                  ("skills.creation_nudge_interval", "0"), ("plugins.enabled", "[taskhub-status]")):
         hermes("-p", "taskhub", "config", "set", k, v)
     pcfg = PROFILE / "config.yaml"
@@ -627,7 +748,7 @@ def connect_hermes() -> None:
         pcfg.write_text(text.rstrip("\n") + "\n" + add, encoding="utf-8")
     shutil.copytree(APP / "hermes" / "plugin" / "taskhub-status", PROFILE / "plugins" / "taskhub-status", dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns("__pycache__"))
-    log(f"профиль: инструменты taskhub, memory, session_search, web; MCP Task Hub на порту {port}; плагин строки состояния")
+    log(f"профиль: инструменты {TOOLSETS.strip('[]')} (без web и терминала); MCP Task Hub на порту {port}; плагин строки состояния")
 
     # 3. ключи профиля: свой ключ API, адрес и токен Task Hub, ключи модели из default
     penv = PROFILE / ".env"
@@ -643,7 +764,6 @@ def connect_hermes() -> None:
     log(f"ключи профиля записаны (ключей модели из default: {len([k for k in model_keys if not p.get(k)])})")
 
     # 4. Telegram: отдельный бот профиля или общий бот default; маршрут webhook для уведомлений Task Hub
-    hook = t.get("TASKHUB_HERMES_WEBHOOK_SECRET") or secrets.token_hex(24)
     p = read_env(penv)
     own_bot = bool(p.get("TELEGRAM_BOT_TOKEN"))
     if not own_bot and ask("Подключить отдельного Telegram-бота для Task Hub сейчас (нужен токен от @BotFather)?", False):
@@ -661,18 +781,21 @@ def connect_hermes() -> None:
             proxy = "" if proxy == "-" else (proxy or "http://127.0.0.1:12334")
             if proxy:
                 hermes("-p", "taskhub", "config", "set", "platforms.telegram.proxy_url", proxy)
-            hermes("-p", "taskhub", "config", "set", "platform_toolsets.telegram", "[taskhub, memory, session_search, web]")
+            hermes("-p", "taskhub", "config", "set", "platform_toolsets.telegram", TOOLSETS)
             own_bot = True
             log("бот профиля taskhub подключён" + (f", прокси {proxy}" if proxy else ", без прокси"))
     hook_url = ""
     if own_bot or h.get("TELEGRAM_BOT_TOKEN"):
         args = ["webhook", "subscribe", "taskhub", "--deliver", "telegram", "--deliver-only", "--signature", "generic",
-                "--prompt", "{text}", "--description", "Task Hub: уведомления в Telegram без модели", "--secret", hook]
+                "--prompt", "{text}", "--description", "Task Hub: уведомления в Telegram без модели"]
+        # --secret не передаём: в командной строке его видят другие программы. Гермес сам заводит секрет маршрута
+        # (или оставляет прежний) и хранит его в webhook_subscriptions.json — оттуда и берём.
         if own_bot:
             args += ["--route-profile", "taskhub"]
         r = hermes(*args, check=False)
-        if r.returncode != 0:
-            log("маршрут webhook не создан: " + (r.stdout + r.stderr).replace(hook, "***").strip()[-300:])
+        hook = route_secret("taskhub") if r.returncode == 0 else ""
+        if r.returncode != 0 or not hook:
+            log("маршрут webhook не создан: " + (r.stdout + r.stderr).strip()[-300:])
         else:
             hook_url = "http://127.0.0.1:8644" + ("/p/taskhub" if own_bot else "") + "/webhooks/taskhub"
             log("уведомления Task Hub пойдут через " + ("бота профиля taskhub" if own_bot else "общего бота Гермеса"))
@@ -715,18 +838,19 @@ def main() -> None:
     i.add_argument("--hermes-url", default="")
     i.add_argument("--hermes-key-file", default="")
     i.add_argument("--data", default="")
-    for n in ("stop", "start", "backup", "install-task", "remove-task"):
+    for n in ("stop", "start", "backup", "install-task", "remove-task", "secure"):
         sub.add_parser(n)
     e = sub.add_parser("export")
     e.add_argument("--src", default="", help="папка Task Hub (по умолчанию — эта установка)")
     e.add_argument("--out", default="")
     e.add_argument("--check", action="store_true")
-    for n in ("check", "connect-hermes", "restart"):
+    for n in ("check", "connect-hermes", "restart", "login-link"):
         sub.add_parser(n).add_argument("--pause", action="store_true")
     a = ap.parse_args()
     fn = {"init": cmd_init, "stop": cmd_stop, "start": cmd_start, "restart": cmd_restart, "backup": cmd_backup,
           "install-task": cmd_install_task, "remove-task": cmd_remove_task, "export": cmd_export,
-          "check": cmd_check, "connect-hermes": cmd_connect_hermes}[a.cmd]
+          "check": cmd_check, "connect-hermes": cmd_connect_hermes, "secure": cmd_secure,
+          "login-link": cmd_login_link}[a.cmd]
     sys.exit(fn(a) or 0)
 
 

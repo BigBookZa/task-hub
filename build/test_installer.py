@@ -76,6 +76,34 @@ def counts(db: Path) -> dict:
         c.close()
 
 
+ADMINS, SYSTEM = "S-1-5-32-544", "S-1-5-18"
+WIDE = {"S-1-5-32-545": "Пользователи", "S-1-5-11": "Прошедшие проверку", "S-1-1-0": "Все"}
+
+
+def my_sid() -> str:
+    exe = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32" / "whoami.exe"
+    r = sh([str(exe), "/user", "/fo", "csv", "/nh"])
+    return r.stdout.strip().rsplit(",", 1)[-1].strip('"')
+
+
+def acl(p: Path) -> dict:
+    """SID → права (FileSystemRights) по Get-Acl; Rights из нескольких записей склеиваются."""
+    ps = ("(Get-Acl -LiteralPath $env:ACL_PATH).Access | ForEach-Object { "
+          "$_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value + '|' + $_.FileSystemRights }")
+    r = subprocess.run(["powershell.exe", "-NoProfile", "-Command", ps], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", env={**os.environ, "ACL_PATH": str(p)}, timeout=60)
+    out: dict = {}
+    for line in r.stdout.splitlines():
+        if "|" in line:
+            sid, rights = line.strip().split("|", 1)
+            out[sid] = f"{out[sid]}, {rights}" if sid in out else rights
+    return out
+
+
+def writes(rights: str) -> bool:
+    return any(w in rights for w in ("FullControl", "Modify", "Write", "AppendData", "CreateFiles"))
+
+
 def task_xml() -> str:
     r = sh(["schtasks", "/Query", "/TN", "TaskHub", "/XML"])
     return r.stdout if r.returncode == 0 else ""
@@ -105,7 +133,7 @@ def live_snapshot() -> dict:
 
 
 def pid() -> str:
-    f = DIR / "taskhub.pid"
+    f = DIR / "logs" / "taskhub.pid"
     return f.read_text().strip() if f.exists() else ""
 
 
@@ -172,6 +200,21 @@ def main() -> None:
         rec("в «Программах и компонентах»", bool(k) and k["DisplayVersion"] == ver, f"{k}")
         env1 = env_of(DIR / ".env")
         rec(".env: порт 8791, токен MCP задан", env1.get("TASKHUB_PORT") == str(PORT) and len(env1.get("TASKHUB_MCP_TOKEN", "")) == 48)
+        rec(".env: свои токены для скриптов и для команд установки",
+            all(len(env1.get(k, "")) >= 32 for k in ("TASKHUB_EXT_TOKEN", "TASKHUB_ADMIN_TOKEN"))
+            and len({env1.get("TASKHUB_MCP_TOKEN"), env1.get("TASKHUB_EXT_TOKEN"), env1.get("TASKHUB_ADMIN_TOKEN")}) == 3)
+
+        # 1а. права папки: код меняют только администраторы, ключи читают только администраторы, система и владелец
+        me = my_sid()
+        allowed = {ADMINS, SYSTEM, me}
+        root_acl, code_acl, env_acl = acl(DIR), acl(DIR / "app" / "taskhub" / "app.py"), acl(DIR / ".env")
+        rec("права: в папке нет «Пользователей», «Прошедших проверку» и «Всех»",
+            not (set(root_acl) & set(WIDE)) and not (set(code_acl) & set(WIDE)), f"{root_acl}")
+        rec("права: код меняют только администраторы и система",
+            bool(code_acl) and all(not writes(r) for s, r in code_acl.items() if s not in (ADMINS, SYSTEM)), f"{code_acl}")
+        rec("права: .env — только администраторы, система и владелец сервиса",
+            bool(env_acl) and set(env_acl) <= allowed and me in env_acl, f"{env_acl}")
+        rec("права: в data владелец пишет", writes(acl(DIR / "data").get(me, "")))
 
         # 2. перезапуск без прав администратора — так его делает ярлык «Перезапустить Task Hub»
         p0 = pid()
@@ -187,7 +230,8 @@ def main() -> None:
 
         # 3. «Task Hub — проверка»: отчёт без ключей
         r = sh([str(py), str(DIR / "tools" / "taskhub_ctl.py"), "check"])
-        rep = (DIR / "check-report.txt").read_text(encoding="utf-8-sig") if (DIR / "check-report.txt").exists() else ""
+        rep_f = DIR / "logs" / "check-report.txt"
+        rep = rep_f.read_text(encoding="utf-8-sig") if rep_f.exists() else ""
         rec("проверка: ИТОГ всё ok", r.returncode == 0 and "ИТОГ: всё ok" in rep, rep.strip().splitlines()[-1] if rep else r.stdout[-300:])
         rec("в отчёте нет токена MCP", bool(rep) and env1["TASKHUB_MCP_TOKEN"] not in rep)
 

@@ -96,6 +96,37 @@ def test_telegram_turn(plugin, client):
     assert st["jobs"][0]["state"] == "done"
 
 
+def test_old_hermes_hooks(plugin, client, monkeypatch):
+    """Hermes 0.21 (сервер): нет on_tool_start и on_human_input_* — начало инструмента по pre_tool_call
+    (обёртка ничего не бросает и не возвращает), «ждёт ответа» — по запросу подтверждения."""
+    import sys
+
+    old = {"pre_tool_call", "post_tool_call", "pre_llm_call", "on_stream_delta", "on_session_end",
+           "agent_loop_stopped", "pre_approval_request", "post_approval_response"}
+    monkeypatch.setitem(sys.modules, "hermes_cli", SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "hermes_cli.plugins", SimpleNamespace(VALID_HOOKS=old))
+    ctx = Ctx("telegram")
+    plugin.register(ctx)
+    assert set(ctx.hooks) <= old and {"pre_tool_call", "pre_approval_request", "post_approval_response"} <= set(ctx.hooks)
+    h = ctx.hooks
+    h["pre_llm_call"](session_id="s9", turn_id="t", user_message="привет", platform="telegram")
+    assert h["pre_tool_call"](tool_name="web_search", args={}, session_id="s9", turn_id="t") is None
+    assert h["pre_tool_call"]() is None  # странный вызов — ни исключения, ни блокировки
+    st = flush(plugin, client)
+    assert st["jobs"][0]["state"] == "work"
+    h["pre_approval_request"](session_id="s9", kind="approval", prompt="удалить файл?")
+    assert flush(plugin, client)["jobs"][0]["state"] == "wait"
+    h["post_approval_response"](session_id="s9", choice="once")
+    assert flush(plugin, client)["jobs"][0]["state"] == "think"
+
+
+def test_profile_env_fallback(plugin, tmp_path):
+    f = tmp_path / ".env"
+    f.write_text('# Task Hub\nTASKHUB_URL=http://127.0.0.1:8781\nexport TASKHUB_MCP_TOKEN="abc"\nmusor\n', encoding="utf-8")
+    assert plugin._profile_env(str(f)) == {"TASKHUB_URL": "http://127.0.0.1:8781", "TASKHUB_MCP_TOKEN": "abc"}
+    assert plugin._profile_env(str(tmp_path / "нет.env")) == {}
+
+
 def test_cron_api_and_failures(plugin, client):
     cron = SimpleNamespace(job_id="job_9", job_name="Утренний дайджест", execution_id="e1")
     ctx = Ctx("telegram", cron)

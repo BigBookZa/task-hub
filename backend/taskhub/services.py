@@ -141,23 +141,61 @@ DEFAULTS: dict = {
 }
 
 
+_HHMM = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+CHOICES = {"warmup_part": PARTS, "hermes_delete": ("ask", "allow"), "hermes_kb": ("propose", "allow"),
+           "goal_push": ("soft", "daily", "hard"), "tone": ("short", "detailed")}
+BOOLS = ("digest_morning_on", "digest_evening_on", "notify_unblocked")
+INTS = {"pay_remind_days": (0, 60), "hermes_bulk_limit": (1, 100)}
+
+
+def _hhmm(v) -> bool:
+    return isinstance(v, str) and bool(_HHMM.fullmatch(v))
+
+
+def setting_error(key: str, v) -> str | None:
+    """Почему значение настройки не годится (None — годится). Неверное значение не сохраняется и не роняет запуск."""
+    if key == "tz":
+        try:
+            ZoneInfo(str(v))
+            return None
+        except Exception:
+            return "Неизвестный часовой пояс"
+    if key in ("carry_at", "digest_morning", "digest_evening"):
+        return None if _hhmm(v) else "Время в формате ЧЧ:ММ"
+    if key == "quiet":
+        return None if isinstance(v, list) and len(v) == 2 and all(map(_hhmm, v)) else "Тихие часы — два времени ЧЧ:ММ"
+    if key == "parts":
+        ok = (isinstance(v, dict) and set(v) == set(PARTS)
+              and all(isinstance(x, list) and len(x) == 2 and all(map(_hhmm, x)) for x in v.values()))
+        return None if ok else "Части дня — утро, день и вечер: начало и конец ЧЧ:ММ"
+    if key in BOOLS:
+        return None if isinstance(v, bool) else "Ожидается да или нет"
+    if key in INTS:
+        lo, hi = INTS[key]
+        return None if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi else f"Число от {lo} до {hi}"
+    if key in CHOICES:
+        return None if v in CHOICES[key] else "Одно из: " + ", ".join(CHOICES[key])
+    return None
+
+
 def get_settings(db: Session) -> dict:
     out = dict(DEFAULTS)
     for s in db.scalars(select(Setting)):
-        if s.key in DEFAULTS:
+        if s.key in DEFAULTS and setting_error(s.key, s.value) is None:
             out[s.key] = s.value
     return out
 
 
 def update_settings(db: Session, who: Who, values: dict) -> dict:
+    if not isinstance(values, dict):
+        raise ServiceError("Настройки — объект {название: значение}")
     unknown = [k for k in values if k not in DEFAULTS]
     if unknown:
         raise ServiceError(f"Нет такой настройки: {', '.join(unknown)}")
-    if "tz" in values:
-        try:
-            ZoneInfo(values["tz"])
-        except Exception as e:
-            raise ServiceError("Неизвестный часовой пояс") from e
+    for k, v in values.items():
+        e = setting_error(k, v)
+        if e:
+            raise ServiceError(f"Настройка {k}: {e}")
     with _act(db, who, "settings.update", "Изменил настройки", ", ".join(values)):
         for k, v in values.items():
             s = db.get(Setting, k)

@@ -2,7 +2,7 @@
 
 1. Интерфейс собирается (npm run build).
 2. Стадия build/installer/stage: встроенный Python 3.12 (embeddable с python.org, sha256 сверяется) с зависимостями
-   из backend/uv.lock (+ PyYAML для проверки профиля), код taskhub, интерфейс, VERSION, run.py, инструменты
+   из backend/uv.lock с sha256 (PyYAML для проверки профиля — тоже там), код taskhub, интерфейс, VERSION, run.py, инструменты
    обслуживания, файлы профиля Гермеса и плагин строки состояния, инструкции.
 3. Проба стадии: встроенный Python запускает Task Hub на свободном порту с пустой базой во временной папке —
    /api/health и /api/meta с этой версией; там же собирается и сверяется файл переноса. Значит, всё нужное внутри.
@@ -95,13 +95,13 @@ def embedded_python() -> None:
 
 def dependencies() -> None:
     req = WORK / "requirements.txt"
-    sh(["uv", "export", "--frozen", "--no-dev", "--no-hashes", "--no-emit-project", "--no-header", "-o", str(req)],
+    # версии и sha256 каждого пакета — из backend/uv.lock (PyYAML для «Task Hub — проверка» тоже там):
+    # подменённый на зеркале пакет не установится
+    sh(["uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--no-header", "-o", str(req)],
        cwd=ROOT / "backend")
-    with open(req, "a", encoding="utf-8") as f:
-        f.write("pyyaml>=6\n")  # для «Task Hub — проверка»: читает config.yaml профиля Гермеса
     site = STAGE / "python" / "Lib" / "site-packages"
     sh(["uv", "pip", "install", "--quiet", "--target", str(site), "--python-version", "3.12",
-        "--python-platform", "x86_64-pc-windows-msvc", "--only-binary", ":all:", "-r", str(req)])
+        "--python-platform", "x86_64-pc-windows-msvc", "--only-binary", ":all:", "--require-hashes", "-r", str(req)])
     n = sum(1 for p in site.iterdir() if p.name.endswith(".dist-info"))
     step(f"зависимости: {n} пакетов из backend/uv.lock")
 

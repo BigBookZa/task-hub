@@ -453,7 +453,9 @@ def test_done_note_asks_hermes_only_with_registries(hclient, fake_hermes):
         if calls:
             break
         time.sleep(0.05)
-    assert len(calls) == 1 and "«Завести почты»" in calls[0]["message"]
+    # в подсказке хода — только номера: текст пункта и заметки Гермес читает сам из get_task
+    assert len(calls) == 1 and f"item_id={item}" in calls[0]["message"]
+    assert "Завести почты" not in calls[0]["message"] and "a.0701" not in calls[0]["message"]
     assert f"task_id={t['id']}" in calls[0]["message"] and "propose_changes" in calls[0]["message"]
     assert calls[0]["session_id"].startswith(f"taskhub-task-{t['id']}-")
     # та же запись ещё раз — не дёргаем

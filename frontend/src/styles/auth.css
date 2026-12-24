@@ -1,0 +1,23 @@
+/* Вход и настройка входа: одна карточка по центру, токены DESIGN.md. */
+.auth{height:100%;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
+.auth-card{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow);padding:28px 28px 22px}
+.auth-brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;margin-bottom:22px}
+.auth h1{font-size:22px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+.auth-sub{color:var(--muted);margin:6px 0 20px;font-size:13.5px}
+.auth-form{display:flex;flex-direction:column;gap:12px}
+.auth-form label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--ink-2);font-weight:500}
+.auth-form .code{letter-spacing:.3em;font-variant-numeric:tabular-nums;font-size:17px;max-width:150px}
+.auth-form .btn.wide{margin-top:6px;padding:9px 12px}
+.auth-err{color:var(--red-text);background:var(--red-soft);border-radius:var(--r-s);padding:7px 10px;font-size:13px}
+.auth-hint{color:var(--amb-text);font-size:12.5px;margin-top:-6px}
+.auth-note{color:var(--muted);font-size:12px;margin-top:16px}
+.auth-step{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:var(--ink-2);margin-top:4px}
+.auth-step b{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--acc-soft);color:var(--acc-text);font-size:12px}
+.auth-qr{display:flex;gap:14px;align-items:center}
+.auth-qr img{flex:none;border-radius:var(--r-s);border:1px solid var(--line);background:#fff}
+.auth-qr small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+.auth-qr code{font-size:12.5px;word-break:break-all;line-height:1.6;color:var(--ink)}
+/* «Настройки → Вход» */
+.dev-list{display:flex;flex-direction:column}
+.pwform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:end;padding:10px 16px 14px}
+.pwform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-2)}

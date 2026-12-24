@@ -13,7 +13,8 @@ const offset = (z: string) => {
   const p = new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((x) => x.type === "timeZoneName");
   return (p?.value || "").replace("GMT", "UTC");
 };
-const SECS: [string, string][] = [["day", "День и время"], ["digests", "Дайджесты"], ["reminders", "Напоминания"], ["hermes", "Гермес"], ["conn", "Подключения"]];
+const SECS: [string, string][] = [["day", "День и время"], ["digests", "Дайджесты"], ["reminders", "Напоминания"], ["hermes", "Гермес"], ["login", "Вход"], ["conn", "Подключения"]];
+const seen = (ts: string) => new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 function Time({ value, label, onSave }: { value: string; label: string; onSave: (v: string) => void }) {
@@ -26,6 +27,67 @@ function Time({ value, label, onSave }: { value: string; label: string; onSave: 
 
 function Row({ title, sub, children }: { title: string; sub: ReactNode; children: ReactNode }) {
   return <div className="set"><div><b>{title}</b><small>{sub}</small></div><div className="c">{children}</div></div>;
+}
+
+/** «Вход»: устройства, «Забыть», «Выйти на остальных», смена пароля. Без пароля — как включить. */
+function LoginSection({ dev }: { dev: boolean | undefined }) {
+  const ui = useUi();
+  const [d, reload] = useData(api.authDevices);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [f, setF] = useState({ current: "", next: "", code: "" });
+  const [busy, setBusy] = useState(false);
+  if (!d) return null;
+  if (!d.configured) {
+    return (
+      <div className="panel">
+        <Row title="Вход по паролю" sub={`не включён: Task Hub открывается без пароля, но только с этого компьютера. Включить — ${dev === false ? "«Пуск → Task Hub → Включить вход по паролю»" : "python -m taskhub.auth link --base <адрес>"}: откроется страница, где задаются пароль и код из приложения.`}>
+          <span className="chip">выключен</span>
+        </Row>
+      </div>
+    );
+  }
+  const forget = (id: number) => api.forgetDevice(id).then((r) => (r.self ? location.reload() : (ui.toast("Устройство забыто: там понадобятся пароль и код"), reload()))).catch(ui.fail);
+  const others = () => api.logoutAll().then(() => { ui.toast("Остальные устройства вышли и забыты"); reload(); }).catch(ui.fail);
+  const change = async () => {
+    setBusy(true);
+    try {
+      await api.changePassword(f.current, f.next, f.code);
+      ui.toast("Пароль сменён. На остальных устройствах нужно войти заново");
+      setPwOpen(false);
+      setF({ current: "", next: "", code: "" });
+      reload();
+    } catch (e) { ui.fail(e); }
+    setBusy(false);
+  };
+  return (
+    <div className="panel">
+      <Row title="Вход по паролю" sub={`включён · сессия 30 дней · с нового устройства — ещё код из приложения${d.required ? "" : " · только на этом компьютере"}`}>
+        <button className="btn sm" onClick={() => setPwOpen(!pwOpen)}>{pwOpen ? "Отмена" : "Сменить пароль"}</button>
+        <button className="btn sm" onClick={() => api.logout().then(() => location.reload()).catch(ui.fail)}>Выйти</button>
+      </Row>
+      {pwOpen && (
+        <div className="pwform">
+          <label>Текущий пароль<input className="inp" type="password" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></label>
+          <label>Новый, от 10 знаков<input className="inp" type="password" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></label>
+          <label>Код из приложения<input className="inp num" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, "").slice(0, 6) })} /></label>
+          <button className="btn sm pri" disabled={busy || !f.current || f.next.length < 10 || f.code.length !== 6} onClick={change}>Сменить</button>
+        </div>
+      )}
+      <div className="dev-list" aria-label="Доверенные устройства">
+        {d.devices.map((x) => (
+          <Row key={x.id} title={x.label} sub={`впервые ${seen(x.created_at)} · последний раз ${seen(x.last_seen)}`}>
+            {x.current && <span className="chip teal">это устройство</span>}
+            <button className="btn sm ghost danger" onClick={() => forget(x.id)}>Забыть</button>
+          </Row>
+        ))}
+      </div>
+      {d.devices.length > 1 && (
+        <Row title="Выйти на остальных устройствах" sub="все, кроме этого, выйдут и будут забыты: там снова понадобятся пароль и код">
+          <button className="btn sm danger" onClick={others}>Выйти на остальных</button>
+        </Row>
+      )}
+    </div>
+  );
 }
 
 export default function Settings() {
@@ -117,6 +179,9 @@ export default function Settings() {
                 <Row title="Тон" sub="как Гермес пишет в чате и Telegram">{sel("tone", [["short", "коротко, по делу"], ["detailed", "подробно"]])}</Row>
               </div>
             </section>
+            <section className="sec" id="login"><h2>Вход</h2><p>Кто может открыть Task Hub и с каких устройств</p>
+              <LoginSection dev={meta?.dev} />
+            </section>
             <section className="sec" id="conn"><h2>Подключения</h2>
               <div className="panel">
                 <div className="set"><div className="conn"><i className="dot" style={{ background: meta?.mcp.last_call ? "var(--teal)" : "var(--line-2)" }} /><div><b>Гермес по MCP</b>
@@ -134,7 +199,7 @@ export default function Settings() {
                 <div className="set"><div className="conn"><i className="dot" style={{ background: info?.can_notify ? "var(--teal)" : "var(--line-2)" }} /><div><b>Telegram</b>
                   <small>{info?.can_notify ? "бот Гермеса: дайджесты и «можно начинать» приходят от него" : `уведомления не настроены. ${connectStep(meta?.dev)}`}</small></div></div>
                   <div className="c"><Link className="btn sm ghost" to="/settings/telegram">Что приходит</Link><button className="btn sm" disabled={!info?.can_notify || testing} onClick={testNotice}>Отправить пробное</button></div></div>
-                <div className="set"><div className="conn"><i className="dot" style={{ background: "var(--line-2)" }} /><div><b>Доступ</b><small>Task Hub открывается только с этого компьютера{meta ? ` · версия ${meta.version}` : ""}</small></div></div><div className="c"><span className="chip">на ПК</span></div></div>
+                <div className="set"><div className="conn"><i className="dot" style={{ background: "var(--line-2)" }} /><div><b>Доступ</b><small>{meta?.public ? `Task Hub открыт по адресу ${location.host}, вход по паролю и коду` : "Task Hub открывается только с этого компьютера"}{meta ? ` · версия ${meta.version}` : ""}</small></div></div><div className="c"><span className="chip">{meta?.public ? "в интернете" : "на ПК"}</span></div></div>
               </div>
               <div className="conn muted" style={{ fontSize: 12.5 }}><Icon n="lock" />Токен MCP, ключ API Гермеса, секрет уведомлений и токен бота лежат в .env, в интерфейсе их нет.</div>
             </section>

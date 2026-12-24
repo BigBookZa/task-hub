@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import threading
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
@@ -125,23 +126,33 @@ def goals_prompt(push: str) -> str:
     return base
 
 
-def wanted(db: Session) -> dict[str, dict]:
+def at(hh: int, mm: int, tz: str, hermes_tz: str = "") -> tuple[int, int]:
+    """Время hh:mm пользователя (tz) — во времени Hermes. Пусто — Hermes сам учитывает пояс задания.
+    Нужен Hermes, который поле timezone задания не хранит (0.21) и ведёт расписание по поясу своего сервера."""
+    if not hermes_tz or hermes_tz == tz:
+        return hh, mm
+    t = datetime.now(ZoneInfo(tz)).replace(hour=hh, minute=mm, second=0, microsecond=0).astimezone(ZoneInfo(hermes_tz))
+    return t.hour, t.minute
+
+
+def wanted(db: Session, hermes_tz: str = "") -> dict[str, dict]:
     st = S.get_settings(db)
     out = {}
+    jtz = hermes_tz or st["tz"]
     push = st.get("goal_push", "daily")
     from .goals import active_goals
 
     if push in ("daily", "hard") and active_goals(db):
         hh, mm = (int(x) for x in st["digest_morning"].split(":"))
         mm += 15
-        hh, mm = (hh + mm // 60) % 24, mm % 60
-        out[PREFIX + GOALS_JOB] = {"name": PREFIX + GOALS_JOB, "schedule": f"{mm} {hh} * * *", "timezone": st["tz"],
+        hh, mm = at((hh + mm // 60) % 24, mm % 60, st["tz"], hermes_tz)
+        out[PREFIX + GOALS_JOB] = {"name": PREFIX + GOALS_JOB, "schedule": f"{mm} {hh} * * *", "timezone": jtz,
                                    "deliver": "telegram", "prompt": goals_prompt(push)}
     for kind, title in KINDS.items():
         if not st.get(f"digest_{kind}_on", True):
             continue
-        hh, mm = st[f"digest_{kind}"].split(":")
-        out[PREFIX + title] = {"name": PREFIX + title, "schedule": f"{int(mm)} {int(hh)} * * *", "timezone": st["tz"],
+        hh, mm = at(*(int(x) for x in st[f"digest_{kind}"].split(":")), st["tz"], hermes_tz)
+        out[PREFIX + title] = {"name": PREFIX + title, "schedule": f"{mm} {hh} * * *", "timezone": jtz,
                                "deliver": "telegram", "prompt": prompt(kind)}
     return out
 
@@ -149,8 +160,8 @@ def wanted(db: Session) -> dict[str, dict]:
 class DigestSync:
     """Сверка заданий Hermes с настройками. Состояние последней сверки — для экрана настроек."""
 
-    def __init__(self, SM, hermes: Hermes):
-        self.SM, self.hermes = SM, hermes
+    def __init__(self, SM, hermes: Hermes, hermes_tz: str = ""):
+        self.SM, self.hermes, self.hermes_tz = SM, hermes, hermes_tz
         self.state: dict = {"ok": None, "at": None, "error": None, "jobs": []}
         self._lock = threading.Lock()
 
@@ -161,7 +172,7 @@ class DigestSync:
                 return self.state
             try:
                 with self.SM() as db:
-                    want = wanted(db)
+                    want = wanted(db, self.hermes_tz)
                 have = {j.get("name"): j for j in self.hermes.jobs() if str(j.get("name", "")).startswith(PREFIX)}
                 for name, body in want.items():
                     j = have.pop(name, None)

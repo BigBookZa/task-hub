@@ -28,6 +28,7 @@ from .models import (
 KIND_RU = {"guide": "Инструкция", "quick": "Экспресс-справка"}
 TARGETS = ("task", "registry", "type", "step")
 MAX_FILE = 10 * 1024 * 1024
+MAX_TOTAL = 2 * 1024 * 1024 * 1024  # все скриншоты справочника вместе: не дать забить диск
 NO_SECTION = "Без раздела"
 
 
@@ -650,5 +651,8 @@ def save_file(folder: Path, data: bytes, name: str = "") -> dict:
     stem = re.sub(r"[^0-9A-Za-zА-Яа-яЁё_-]+", "-", Path(name or "").stem).strip("-")[:40] or "скриншот"
     fn = f"{datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(3)}-{stem}.{ext}"
     folder.mkdir(parents=True, exist_ok=True)
+    used = sum(f.stat().st_size for f in folder.iterdir() if f.is_file())
+    if used + len(data) > MAX_TOTAL:
+        raise S.ServiceError("Место для скриншотов справочника закончилось (2 ГБ) — удалите старые статьи или картинки")
     (folder / fn).write_bytes(data)
     return {"path": f"files/{fn}", "name": fn, "size": len(data), "kind": ext}

@@ -1,4 +1,4 @@
-"""Плагин Hermes Agent 1.0.8: шлёт в Task Hub, что делает Гермес, — для строки состояния.
+"""Плагин Hermes Agent 1.0.8 (и 0.21 на сервере — см. register): шлёт в Task Hub, что делает Гермес, — для строки состояния.
 
 Хуки только кладут событие в очередь и сразу возвращаются; отправляет фоновый поток пачками
 (POST {url}/api/hermes/events, Authorization: Bearer <токен MCP Task Hub>). Раз в 30 с — «я на связи».
@@ -30,6 +30,23 @@ def _post(url: str, token: str, events: list[dict]) -> None:
     import requests
 
     requests.post(url, json={"events": events}, headers={"authorization": f"Bearer {token}"}, timeout=5)
+
+
+def _profile_env(path: str | None = None) -> dict:
+    """KEY=VALUE из .env профиля, в котором лежит плагин; нет файла — пусто."""
+    from pathlib import Path
+
+    f = Path(path) if path else Path(__file__).resolve().parents[2] / ".env"
+    out = {}
+    try:
+        for line in f.read_text(encoding="utf-8").splitlines():
+            k, sep, v = line.partition("=")
+            k = k.strip().removeprefix("export ").strip()
+            if sep and k.isidentifier():
+                out[k] = v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return out
 
 
 def _put(ev: dict) -> None:
@@ -108,6 +125,14 @@ def _tool_start(**kw):
         ev["args"] = {k: v for k, v in kw["args"].items() if isinstance(v, (int, str, bool)) and len(str(v)) <= 200}
     _WRITING.discard(jid)
     _put(ev)
+
+
+def _tool_start_safe(**kw):
+    try:
+        _tool_start(**kw)
+    except Exception as e:  # строка состояния не важнее инструмента
+        log.debug("taskhub-status: %s", e)
+    return None
 
 
 def _tool_done(**kw):
@@ -194,6 +219,12 @@ def register(ctx):
         return str(v or os.environ.get(env, "") or "")
 
     _CFG["url"], _CFG["token"] = cfg("url", "TASKHUB_URL"), cfg("token", "TASKHUB_MCP_TOKEN")
+    if not (_CFG["url"] and _CFG["token"]):
+        # Hermes 0.21 (сервер): .env профиля не попадает в окружение шлюза — читаем его сами
+        # (плагин лежит в <профиль>/plugins/taskhub-status/)
+        penv = _profile_env()
+        _CFG["url"] = _CFG["url"] or penv.get("TASKHUB_URL", "")
+        _CFG["token"] = _CFG["token"] or penv.get("TASKHUB_MCP_TOKEN", "")
     if not _STARTED:  # при перезагрузке плагина потоки не дублируем
         _STARTED = True
         _STOP.clear()
@@ -203,11 +234,26 @@ def register(ctx):
             ctx.on_unload(_unload)
         except Exception:
             pass
-    for hook, cb in (("pre_llm_call", _turn_start), ("on_stream_delta", _delta), ("on_tool_start", _tool_start),
-                     ("post_tool_call", _tool_done), ("on_human_input_request", _human),
-                     ("on_human_input_resolved", _human_done), ("on_session_end", _turn_end),
-                     ("agent_loop_stopped", _stopped)):
-        ctx.register_hook(hook, cb)
+    try:  # какие события знает этот Hermes (на сервере 0.21 нет on_tool_start и on_human_input_*)
+        from hermes_cli.plugins import VALID_HOOKS as known
+    except Exception:
+        known = None
+
+    def has(h):
+        return known is None or h in known
+
+    hooks = [("pre_llm_call", _turn_start), ("on_stream_delta", _delta), ("post_tool_call", _tool_done),
+             ("on_session_end", _turn_end), ("agent_loop_stopped", _stopped)]
+    # начало инструмента: on_tool_start, иначе pre_tool_call. Ошибка в pre_tool_call блокирует инструмент,
+    # поэтому там — обёртка, которая ничего не бросает и ничего не возвращает (вызов инструмента не меняется)
+    hooks.append(("on_tool_start", _tool_start) if has("on_tool_start") else ("pre_tool_call", _tool_start_safe))
+    if has("on_human_input_request"):
+        hooks += [("on_human_input_request", _human), ("on_human_input_resolved", _human_done)]
+    else:  # старый Hermes: «ждёт ответа» — только на запросе подтверждения
+        hooks += [("pre_approval_request", _human), ("post_approval_response", _human_done)]
+    for hook, cb in hooks:
+        if has(hook):
+            ctx.register_hook(hook, cb)
 
 
 def _unload():

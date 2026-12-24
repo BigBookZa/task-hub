@@ -5,6 +5,7 @@ import asyncio
 import hmac
 import json
 import logging
+import re
 import time
 from datetime import datetime, timezone
 
@@ -19,6 +20,7 @@ from . import services as S
 from .models import ChainTemplate, ChecklistItem, Change, Record, Task
 
 log = logging.getLogger("taskhub.hermes")
+SAFE_ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.:-]{0,127}")
 
 
 def register(app: FastAPI, SM, cfg) -> A.Activity:
@@ -150,10 +152,15 @@ def register(app: FastAPI, SM, cfg) -> A.Activity:
         can, note = stop_info(job)
         if not can:
             return JSONResponse({"error": "Это дело остановить нельзя" + (f": {note}" if note else "")}, status_code=409)
-        if job.run_id and cfg.hermes_url:
-            url = f"{cfg.hermes_url}/v1/runs/{job.run_id}/stop"
+        # номера приходят от плагина — в адрес попадают только простые знаки (без «/», «?», «..»)
+        rid = job.run_id if job.run_id and cfg.hermes_url else None
+        cid = None if rid else job.cron_id
+        if not SAFE_ID.fullmatch(rid or cid or ""):
+            return JSONResponse({"error": "Странный номер дела — остановить нельзя"}, status_code=400)
+        if rid:
+            url = f"{cfg.hermes_url}/v1/runs/{rid}/stop"
         else:
-            url = f"{cfg.hermes_dashboard_url}/api/cron/jobs/{job.cron_id}/cancel"
+            url = f"{cfg.hermes_dashboard_url}/api/cron/jobs/{cid}/cancel"
         headers = {"authorization": f"Bearer {cfg.hermes_key}"} if cfg.hermes_key else {}
         try:
             r = httpx.post(url, headers=headers, timeout=10)

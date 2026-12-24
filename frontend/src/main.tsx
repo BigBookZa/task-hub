@@ -1,7 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { api } from "./api";
+import { api, LOGIN_EVENT, type AuthStatus } from "./api";
+import { Login, Setup } from "./pages/Auth";
 import { UiProvider } from "./components/ui";
 import Backlog from "./pages/Backlog";
 import Carry from "./pages/Carry";
@@ -27,10 +28,12 @@ import "./styles/screens.css";
 import "./styles/registries.css";
 import "./styles/goals.css";
 import "./styles/kb.css";
+import "./styles/auth.css";
 
 const TITLES: [RegExp, string][] = [[/^\/goals\/new/, "Новая цель"], [/^\/goals/, "Цели"], [/^\/task/, "Задача"], [/^\/carry/, "Переносы"], [/^\/backlog/, "Беклог и идеи"], [/^\/chains/, "Цепочки"],
   [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/kb\/new/, "Новая статья"], [/^\/kb\/\d+\/edit/, "Правка статьи"], [/^\/kb\/\d+\/compare/, "Сравнение версий"], [/^\/kb/, "Справочник"], [/^\/registries/, "Новый реестр"], [/^\/r\//, "Реестр"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"]];
 const title = () => {
+  if (document.querySelector(".auth")) return; // форма входа держит свой заголовок
   const t = TITLES.find(([r]) => r.test(location.pathname))?.[1] || "Мой день";
   const mark = getTitleMark();
   const next = mark ? `${mark} — Task Hub` : `${t} — Task Hub`;
@@ -38,8 +41,29 @@ const title = () => {
 };
 onTitleMark(title);
 
-api.settings().then((s) => setTz(s.tz)).catch(() => undefined).finally(() => {
-  createRoot(document.getElementById("root")!).render(
+const root = createRoot(document.getElementById("root")!);
+
+/** Вход нужен, а сессии нет (или она кончилась посреди работы) — форма входа вместо приложения. */
+function showLogin(st: AuthStatus | null) {
+  document.title = "Вход — Task Hub";
+  root.render(<StrictMode><Login trusted={!!st?.trusted_device} /></StrictMode>);
+}
+window.addEventListener(LOGIN_EVENT, () => api.authStatus().then((st) => st.required && !st.logged_in && showLogin(st)).catch(() => undefined));
+
+async function boot() {
+  if (location.pathname === "/setup") {
+    document.title = "Настройка входа — Task Hub";
+    root.render(<StrictMode><Setup /></StrictMode>);
+    return;
+  }
+  const st = await api.authStatus().catch(() => null);
+  if (st && st.required && !st.logged_in) return showLogin(st);
+  await api.settings().then((s) => setTz(s.tz)).catch(() => undefined);
+  renderApp();
+}
+
+function renderApp() {
+  root.render(
     <StrictMode>
       <BrowserRouter>
         <UiProvider>
@@ -82,4 +106,6 @@ api.settings().then((s) => setTz(s.tz)).catch(() => undefined).finally(() => {
   );
   title();
   new MutationObserver(title).observe(document.getElementById("root")!, { childList: true, subtree: true });
-});
+}
+
+boot();

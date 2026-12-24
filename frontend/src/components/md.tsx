@@ -51,7 +51,12 @@ export function parseBlocks(md: string): Block[] {
 export interface MdCtx { titles?: Record<string, number> }
 
 const norm = (s: string) => s.toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
-const src = (s: string) => (/^files\//.test(s) ? "/" + s : /^(https?:)?\/\//.test(s) || s.startsWith("/") ? s : "");
+// Картинки — только свои скриншоты (files/…): чужой адрес в статье не узнает, что её открыли, и не подменит картинку.
+const FILE = /^\/?files\/[^/\\?#]+$/;
+const src = (s: string) => (FILE.test(s) ? (s.startsWith("/") ? s : "/" + s) : "");
+/** Ссылка внутри Task Hub («/kb/3») — без «//» и «/\\» (это уже чужой сайт); внешняя — только http(s). */
+export const safeHref = (s: string): { href: string; external: boolean } | null =>
+  /^\/(?![/\\])/.test(s) ? { href: s, external: false } : /^https?:\/\/[^\s]+$/i.test(s) ? { href: s, external: true } : null;
 
 const INL = /(\*\*[^*]+\*\*|`[^`]+`|!\[[^\]]*\]\([^)\s]+\)|\[\[[^\]]+\]\]|\[[^\]]+\]\([^)\s]+\))/g;
 
@@ -75,8 +80,10 @@ export function inline(text: string, ctx: MdCtx = {}, key = "i"): ReactNode[] {
       out.push(aid ? <Link key={id} to={`/kb/${aid}`} className="kbref">{t}</Link> : <span key={id} className="kbref none" title="Такой статьи нет">{t}</span>);
     } else {
       const mm = s.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/)!;
-      const url = /^https?:\/\//.test(mm[2]) ? mm[2] : mm[2].startsWith("/") ? mm[2] : "";
-      out.push(url ? <a key={id} href={url} target={url.startsWith("/") ? undefined : "_blank"} rel="noreferrer">{mm[1]}</a> : mm[1]);
+      const u = safeHref(mm[2]);
+      out.push(!u ? mm[1] : u.external
+        ? <a key={id} href={u.href} target="_blank" rel="noopener noreferrer">{mm[1]}</a>
+        : <Link key={id} to={u.href}>{mm[1]}</Link>);
     }
     last = m.index! + s.length;
   }

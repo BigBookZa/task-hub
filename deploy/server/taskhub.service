@@ -1,0 +1,48 @@
+# Task Hub на сервере: отдельный пользователь taskhub, только 127.0.0.1 (снаружи — через nginx на task.example.com).
+# Код и пакеты /opt/taskhub (root, только чтение), данные /var/lib/taskhub (taskhub, 700),
+# ключи /etc/taskhub/taskhub.env (root:taskhub, 640). Пакеты — готовые колёса из комплекта, pip на сервере не нужен.
+[Unit]
+Description=Task Hub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=taskhub
+Group=taskhub
+EnvironmentFile=/etc/taskhub/taskhub.env
+Environment=PYTHONPATH=/opt/taskhub/app:/opt/taskhub/site PYTHONDONTWRITEBYTECODE=1 PYTHONIOENCODING=utf-8 PYTHONNOUSERSITE=1
+WorkingDirectory=/var/lib/taskhub
+# адрес клиента и https — из заголовков nginx (только с 127.0.0.1): блокировка входа по адресу, cookie Secure
+ExecStart=/usr/bin/python3 -m uvicorn taskhub.app:create_app --factory --host 127.0.0.1 --port ${TASKHUB_PORT} --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log --log-level warning
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+
+# ограничения: писать можно только в свою папку данных
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/taskhub
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target

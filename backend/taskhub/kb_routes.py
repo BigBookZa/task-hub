@@ -131,4 +131,5 @@ def register(app: FastAPI, SM, cfg) -> None:
         f = (folder / name).resolve()
         if f.parent != folder.resolve() or not f.is_file():
             return JSONResponse({"error": "Файл не найден"}, status_code=404)
-        return FileResponse(f, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+        # private: скриншоты закрыты входом — общие кэши (прокси) их хранить не должны
+        return FileResponse(f, headers={"Cache-Control": "private, max-age=31536000, immutable"})
