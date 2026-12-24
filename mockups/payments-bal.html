@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Оплаты с балансами (1.8.2) — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<script src="assets/hstatus.js"></script>
+<style>
+  .vtabs{display:flex;gap:4px;padding:0 24px 12px}
+  .vtabs a{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:13px;color:var(--ink-2);text-decoration:none;border:1px solid transparent}
+  .vtabs a:hover{background:var(--sunk)}
+  .vtabs a.on{background:var(--ink);color:var(--surface)}
+  .vtabs a span{font-variant-numeric:tabular-nums;opacity:.7}
+  .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 24px 16px}
+  .tile{border:1px solid var(--line);border-radius:var(--r-l);padding:11px 13px;background:var(--raise);min-width:0;text-decoration:none;color:var(--ink)}
+  .tile small{color:var(--muted);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile b{display:block;font-size:20px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile b span{font-size:12.5px;font-weight:500;color:var(--muted)}
+  .tile em{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile.due em{color:var(--amb-text)}
+  .tile.low em{color:var(--red-text)}
+  .tile.due{background:var(--amb-soft);border-color:transparent}
+  .tile.due small{color:var(--amb-text)}
+  .tile.low{background:var(--red-soft);border-color:transparent}
+  .tile.low small{color:var(--red-text)}
+  .tile.low:hover{filter:brightness(.98)}
+  .svc{display:grid;grid-template-columns:34px minmax(0,1fr) 104px 152px 120px 96px;gap:12px;align-items:center;padding:11px 20px;border-bottom:1px solid var(--line)}
+  .svc.b{grid-template-columns:34px minmax(0,1fr) 104px 96px 92px 112px 96px}
+  .svc.hd{padding-top:9px;padding-bottom:9px;font-size:12px;color:var(--muted)}
+  .svc.sel{background:var(--acc-soft)}
+  .lg{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--sunk);border:1px solid var(--line);color:var(--ink-2)}
+  .svc .n{min-width:0}
+  .svc .n b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .svc .n small{color:var(--muted);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .svc .r{text-align:right}
+  .svc small.p{color:var(--muted);display:block;font-size:12px}
+  .due-t{color:var(--amb-text);font-weight:600}
+  .svc>.num{white-space:nowrap}
+  .bl b{display:block;font-weight:600;font-variant-numeric:tabular-nums}
+  .bl small{display:block;font-size:12px;color:var(--muted)}
+  .bl.low b{color:var(--red-text)}
+  .bl.err small{color:var(--red-text)}
+  .dash{color:var(--line-2)}
+  .list-w{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line)}
+  .side{padding:0 18px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+  .fg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .hist{width:100%;font-size:13px;border-collapse:collapse}
+  .hist td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  .hist td:last-child{padding-right:0}
+  .hist tr:last-child td{border-bottom:0}
+  .hist td.r{text-align:right;white-space:nowrap}
+  .hist .up{color:var(--teal-text)}
+  .rowtg{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px}
+  .balv{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .balv b{font-size:28px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  .balv b.low{color:var(--red-text)}
+  .meta{color:var(--muted);font-size:12.5px;line-height:1.5}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .btns .lnk{margin-left:auto;font-size:13px}
+  .kv2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .kv2 div{background:var(--sunk);border-radius:10px;padding:8px 10px}
+  .kv2 small{display:block;color:var(--muted);font-size:12px}
+  .kv2 b{font-weight:600;font-variant-numeric:tabular-nums}
+  .spark{display:flex;align-items:flex-end;gap:3px;height:34px}
+  .spark i{flex:1;background:var(--acc);opacity:.35;border-radius:2px 2px 0 0}
+  .spark i.l{opacity:1;background:var(--red)}
+  .follow{display:flex;gap:12px;align-items:flex-start}
+  .follow .ico2{width:34px;height:34px;border-radius:10px;background:var(--sunk);display:grid;place-items:center;flex:0 0 auto;color:var(--muted)}
+  .follow p{color:var(--muted);font-size:13px;margin-top:2px}
+  .safe{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:flex-start}
+  .safe svg{width:14px;height:14px;flex:0 0 auto;margin-top:1px}
+  .trow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13.5px}
+  .trow .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  [data-v],[data-c]{display:none}
+</style>
+</head>
+<body data-page="payments" data-nav="payments">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+
+  <main class="main">
+    <div class="top"><h1>Оплаты</h1><span class="sub" data-show="data">8 записей · 3 с балансом</span><span class="sp"></span><a class="btn" href="fields.html">Поля</a><button class="btn pri">+ Запись</button></div>
+
+    <div data-show="data" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="vtabs" role="tablist"><a href="?view=all" data-tab="all">Все <span>8</span></a><a href="?view=bal" data-tab="bal">Балансы <span>3</span></a></div>
+      <div class="tiles">
+        <div class="tile"><small>В месяц на всё</small><b class="num">14 580 <span>₽</span></b><em>подписки и платежи</em></div>
+        <div class="tile due"><small>Следующий платёж</small><b class="num">1 290 <span>₽</span></b><em>VPS · 26.12, через 2 дня</em></div>
+        <div class="tile"><small>Оплатить за 7 дней</small><b class="num">4 780 <span>₽</span></b><em>2 платежа</em></div>
+        <a class="tile low" href="?view=bal"><small>Ниже порога</small><b class="num">1 <span>сервис</span></b><em>AITUNNEL · 312 из 500 ₽</em></a>
+      </div>
+
+      <!-- вид «Все» -->
+      <div data-v="all" style="flex:1;min-height:0;flex-direction:column">
+        <div class="svc hd"><span></span><span>Сервис</span><span class="r">Сумма · период</span><span>Следующий платёж</span><span>Баланс</span><span></span></div>
+        <div class="list-w">
+          <div class="svc" data-row="vps"><span class="lg">VU</span><span class="n"><b>VPS · Ubuntu 24.04</b><small>Task Hub, Гермес, антидетект</small></span><span class="r num">1 290 ₽<small class="p">месяц</small></span><span class="num due-t">26.12 · через 2 дня</span><span class="dash">—</span><span class="r"><button class="btn sm teal">Оплачено</button></span></div>
+          <div class="svc sel" data-row="ait"><span class="lg">AI</span><span class="n"><b>AITUNNEL</b><small>модели для Гермеса</small></span><span class="r dash">—</span><span class="dash">—</span><span class="bl low"><b>312 ₽</b><small>ниже 500 ₽</small></span><span class="r"><button class="btn sm">Проверить</button></span></div>
+          <div class="svc"><span class="lg">KI</span><span class="n"><b>KIE</b><small>картинки и видео</small></span><span class="r dash">—</span><span class="dash">—</span><span class="bl"><b>4 860 кр.</b><small>≈ $24 · порог 1 000</small></span><span class="r"><button class="btn sm">Проверить</button></span></div>
+          <div class="svc"><span class="lg">MO</span><span class="n"><b>MobileProxy</b><small>30 мобильных прокси</small></span><span class="r num">3 490 ₽<small class="p">месяц</small></span><span class="num">30.12 · через 6 дней</span><span class="dash">—</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+          <div class="svc" data-row="ely"><span class="lg">EL</span><span class="n"><b>Elysium · модели Гермеса</b><small>подписка и баланс запросов</small></span><span class="r num">1 400 ₽<small class="p">месяц</small></span><span class="num">18.01.27</span><span class="bl"><b>$38,20</b><small>хватит на ≈ 21 день</small></span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+          <div class="svc"><span class="lg">PS</span><span class="n"><b>Proxy-Seller</b><small>20 резидентных DE</small></span><span class="r num">4 100 ₽<small class="p">месяц</small></span><span class="num">08.01.27</span><span class="dash">—</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+          <div class="svc"><span class="lg">AH</span><span class="n"><b>Антидетект</b><small>тариф на 100 профилей</small></span><span class="r num">2 900 ₽<small class="p">месяц</small></span><span class="num">14.01.27</span><span class="dash">—</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+          <div class="svc"><span class="lg">SH</span><span class="n"><b>serv.host</b><small>домен example.com</small></span><span class="r num">1 100 ₽<small class="p">год</small></span><span class="num">20.01.27</span><span class="dash">—</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+        </div>
+      </div>
+
+      <!-- вид «Балансы» -->
+      <div data-v="bal" style="flex:1;min-height:0;flex-direction:column">
+        <div class="svc b hd"><span></span><span>Сервис</span><span class="r">Баланс</span><span class="r">Порог</span><span class="r">Хватит на</span><span>Состояние</span><span></span></div>
+        <div class="list-w">
+          <div class="svc b sel"><span class="lg">AI</span><span class="n"><b>AITUNNEL</b><small>проверено в 08:00</small></span><span class="r num" style="color:var(--red-text);font-weight:600">312 ₽</span><span class="r num">500 ₽</span><span class="r num">≈ 9 дн.</span><span><span class="chip red">ниже порога</span></span><span class="r"><button class="btn sm">Проверить</button></span></div>
+          <div class="svc b"><span class="lg">EL</span><span class="n"><b>Elysium · модели Гермеса</b><small>проверено в 08:00</small></span><span class="r num">$38,20</span><span class="r num">$10</span><span class="r num">≈ 21 дн.</span><span><span class="chip teal">в норме</span></span><span class="r"><button class="btn sm">Проверить</button></span></div>
+          <div class="svc b"><span class="lg">KI</span><span class="n"><b>KIE</b><small>проверено в 08:00</small></span><span class="r num">4 860 кр.</span><span class="r num">1 000</span><span class="r num">≈ 40 дн.</span><span><span class="chip teal">в норме</span></span><span class="r"><button class="btn sm">Проверить</button></span></div>
+        </div>
+      </div>
+
+      <div class="note-safe"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Карты и логины здесь не хранятся. Ключ API для проверки баланса хранится зашифрованным — его не видят ни экран, ни Гермес, видны только последние 4 знака.</div>
+    </div>
+
+    <div data-show="empty" class="scroll" style="display:flex"><div class="empty">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></div>
+      <h2>Сервисов пока нет</h2><p>Добавьте VPS, прокси и подписки — Гермес напомнит о платеже. Для сервисов с балансом на счёте (aitunnel, kie, elysiumai) включите «Следить за балансом» — Task Hub поставит задачу «Пополнить», когда баланс станет ниже порога.</p>
+      <div class="a"><button class="btn pri">+ Запись</button></div></div></div>
+  </main>
+
+  <aside class="aside">
+    <!-- карточка сервиса с балансом -->
+    <div data-c="bal" style="flex-direction:column;flex:1;min-height:0">
+      <div class="ah"><div><b>AITUNNEL</b><span>баланс 312 ₽ · ниже порога</span></div><button class="btn sm r">Изменить</button></div>
+      <div class="side">
+        <section class="panel"><div class="ph"><b>Баланс</b><span class="muted">AITUNNEL · раз в час</span></div><div class="pb" style="display:flex;flex-direction:column;gap:12px">
+          <div class="balv"><b class="low num">312 ₽</b><span class="chip red">ниже порога</span></div>
+          <div class="meta">проверено сегодня, 08:00 · хватит на ≈ 9 дней · бюджет ключа 1 000 ₽ · ключ …wxyz</div>
+          <div class="spark" aria-label="Баланс за 14 дней"><i style="height:92%"></i><i style="height:86%"></i><i style="height:80%"></i><i style="height:74%"></i><i style="height:69%"></i><i style="height:63%"></i><i style="height:58%"></i><i style="height:52%"></i><i style="height:47%"></i><i style="height:41%"></i><i style="height:36%"></i><i style="height:30%"></i><i class="l" style="height:26%"></i><i class="l" style="height:22%"></i></div>
+          <div class="kv2"><div><small>Порог</small><b>500 ₽</b></div><div><small>Порог, дней</small><b>7</b></div></div>
+          <div class="btns"><button class="btn sm teal">Проверить сейчас</button><button class="btn sm">Ключ и подключение</button><a class="lnk" href="#">Пополнить ↗</a></div>
+        </div></section>
+        <section class="panel"><div class="ph"><b>Задачи</b><span class="muted">1</span></div><div class="pb">
+          <div class="trow"><i class="ic"></i><span class="t">Пополнить «AITUNNEL» — 312 ₽, ниже 500 ₽</span><span class="chip">24.12</span></div>
+        </div></section>
+        <section class="panel"><div class="ph"><b>История оплат</b><span class="muted">2</span></div><div class="pb" style="padding-top:4px;padding-bottom:4px">
+          <table class="hist">
+            <tr><td class="num">12.12</td><td>пополнено: 45 → 1 045 ₽</td><td class="r num up">+1 000 ₽</td></tr>
+            <tr><td class="num">28.11</td><td>пополнено: 120 → 920 ₽</td><td class="r num up">+800 ₽</td></tr>
+          </table></div></section>
+      </div>
+    </div>
+
+    <!-- карточка платежа без баланса: «Следить за балансом» -->
+    <div data-c="pay" style="flex-direction:column;flex:1;min-height:0">
+      <div class="ah"><div><b>VPS · Ubuntu 24.04</b><span>платёж 26.12 · через 2 дня</span></div><button class="btn sm r">Изменить</button></div>
+      <div class="side">
+        <section class="panel"><div class="pb" style="display:flex;flex-direction:column;gap:12px">
+          <div class="fg">
+            <div class="field"><label>Сумма</label><div class="inp num">1 290 ₽</div></div>
+            <div class="field"><label>Период</label><div class="inp select">месяц</div></div>
+            <div class="field"><label>Следующий платёж</label><div class="inp num">26.12.2026</div></div>
+            <div class="field"><label>Задача и напоминание</label><div class="inp select">за 3 дня</div></div>
+          </div>
+          <div style="display:flex;gap:8px"><button class="btn teal">Оплачено сегодня</button><button class="btn">Сохранить</button></div>
+        </div></section>
+        <section class="panel"><div class="pb follow">
+          <span class="ico2"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>
+          <div style="flex:1;min-width:0"><b>Баланс на счёте</b><p>Если у сервиса есть баланс, Task Hub будет проверять его раз в час и поставит задачу «Пополнить», когда он станет ниже порога.</p>
+            <button class="btn sm" style="margin-top:10px">Следить за балансом</button></div>
+        </div></section>
+        <section class="panel"><div class="ph"><b>История оплат</b><span class="muted">3</span></div><div class="pb" style="padding-top:4px;padding-bottom:4px">
+          <table class="hist">
+            <tr><td class="num">26.11</td><td>Гермес из Telegram</td><td class="r num">1 290 ₽</td></tr>
+            <tr><td class="num">26.10</td><td>вы</td><td class="r num">1 290 ₽</td></tr>
+            <tr><td class="num">26.09</td><td>вы</td><td class="r num">990 ₽</td></tr>
+          </table></div></section>
+      </div>
+    </div>
+
+    <!-- форма «Следить за балансом» -->
+    <div data-c="form" style="flex-direction:column;flex:1;min-height:0">
+      <div class="ah"><div><b>Elysium · модели Гермеса</b><span>платёж 18.01 · через 25 дней</span></div><button class="btn sm r">Изменить</button></div>
+      <div class="side">
+        <section class="panel"><div class="ph"><b>Следить за балансом</b></div><div class="pb" style="display:flex;flex-direction:column;gap:12px">
+          <div class="field"><label>Подключение</label><div class="inp select">ElysiumAI — баланс в $</div></div>
+          <div class="field"><label>Ключ API</label><div class="inp" style="color:var(--muted)">вставьте ключ — он не будет виден после сохранения</div></div>
+          <div class="fg">
+            <div class="field"><label>Порог</label><div class="inp num">$10</div></div>
+            <div class="field"><label>Порог, дней</label><div class="inp num" style="color:var(--muted)">не задан</div></div>
+          </div>
+          <div class="field"><label>Где пополнить</label><div class="inp">https://elysiumai.net/</div></div>
+          <div class="safe"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Ключ хранится зашифрованным и уходит только в ElysiumAI. Гермес видит баланс и порог, ключ — нет.</div>
+          <div class="btns"><button class="btn sm pri">Сохранить и проверить</button><button class="btn sm">Отмена</button></div>
+        </div></section>
+        <section class="panel"><div class="ph"><b>История оплат</b><span class="muted">1</span></div><div class="pb" style="padding-top:4px;padding-bottom:4px">
+          <table class="hist"><tr><td class="num">18.12</td><td>вы</td><td class="r num">1 400 ₽</td></tr></table></div></section>
+      </div>
+    </div>
+
+    <div data-show="empty" style="display:flex;flex:1"><div class="empty sm">
+      <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg></div>
+      <p>Здесь будут сумма, дата платежа, баланс на счёте и история оплат выбранного сервиса.</p></div></div>
+  </aside>
+</div>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search);
+  const view = q.get('view') || 'all';
+  const card = q.get('card') || (view === 'bal' ? 'bal' : 'bal');
+  const empty = document.body.dataset.state === 'empty' || (new URLSearchParams(location.search).get('state') || localStorage.getItem('th-state')) === 'empty';
+  document.querySelectorAll('[data-tab]').forEach((a) => a.classList.toggle('on', a.dataset.tab === view));
+  // меню строит app.js по DOMContentLoaded — число у «Оплат» поправить после него
+  document.addEventListener('DOMContentLoaded', () => {
+    const pn = [...document.querySelectorAll('#nav a')].find((a) => a.textContent.includes('Оплаты'));
+    if (pn) pn.innerHTML = pn.innerHTML.replace(/>6</, empty ? '><' : '>8<');
+  });
+  if (empty) return;
+  document.querySelectorAll('[data-v="' + view + '"]').forEach((e) => (e.style.display = 'flex'));
+  document.querySelectorAll('[data-c="' + card + '"]').forEach((e) => (e.style.display = 'flex'));
+  if (view === 'all') {
+    const sel = card === "pay" ? "vps" : card === "bal" ? "ait" : "ely";
+    document.querySelectorAll('[data-v="all"] .svc[data-row]').forEach((r) => r.classList.toggle('sel', r.dataset.row === sel));
+  }
+})();
+</script>
+</body>
+</html>

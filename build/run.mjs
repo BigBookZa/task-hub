@@ -52,7 +52,8 @@ function stop(srv) {
 }
 
 async function backendTests() {
-  const r = run(PY, ["-m", "pytest", "-q"], { cwd: join(ROOT, "backend") });
+  // весь набор идёт 11–17 мин (213 тестов на 24.12.2026): общий предел run() в 15 мин его обрывал
+  const r = run(PY, ["-m", "pytest", "-q"], { cwd: join(ROOT, "backend"), timeout: 2400000 });
   process.stdout.write(r.out.split("\n").slice(-6).join("\n") + "\n");
   const m = r.out.match(/(\d+) passed/);
   if (r.code !== 0 || !m || /\d+ (failed|error)/.test(r.out)) fail("pytest");
@@ -60,13 +61,13 @@ async function backendTests() {
   console.log(`BACKEND TESTS OK (${m[1]} passed)`);
 }
 
-/** Балансы сервисов и платежи «за N дней»: свой набор тестов, не меньше 20. */
+/** Балансы сервисов (в «Оплатах» с 1.8.2) и платежи «за N дней»: свой набор тестов, не меньше 36. */
 async function balancesTests() {
   const r = run(PY, ["-m", "pytest", "-q", "tests/test_balances.py"], { cwd: join(ROOT, "backend") });
   process.stdout.write(r.out.split("\n").slice(-6).join("\n") + "\n");
   const m = r.out.match(/(\d+) passed/);
   if (r.code !== 0 || !m || /\d+ (failed|error)/.test(r.out)) fail("pytest balances");
-  if (Number(m[1]) < 20) fail(`мало тестов балансов: ${m[1]}`);
+  if (Number(m[1]) < 36) fail(`мало тестов балансов: ${m[1]}`);
   console.log(`BALANCES TESTS OK (${m[1]} passed)`);
 }
 

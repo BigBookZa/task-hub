@@ -1,4 +1,4 @@
-// G9: Task Hub 1.8.0 на сервере 203.0.113.10 — проверка по ssh, ничего не меняет. Секреты читаются на сервере
+// G9: Task Hub на сервере 203.0.113.10 (версия — из VERSION) — проверка по ssh, ничего не меняет. Секреты читаются на сервере
 // в переменные и не печатаются. Задач и статей не меньше, чем до обновления (/root/th-counts-before.txt пишет шаг
 // выкладки). Печатает SERVER OK.
 // node build/server-check.mjs
@@ -37,8 +37,9 @@ H='-H Content-Type:application/json -H Accept:application/json,text/event-stream
 curl -s -m 15 $H -H "Authorization: Bearer $MCPT" http://127.0.0.1:$PORT/mcp -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"server-check","version":"1"}}}' -o /dev/null
 R=$(curl -s -m 15 $H -H "Authorization: Bearer $MCPT" http://127.0.0.1:$PORT/mcp -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_registries","arguments":{}}}')
 echo "mcp_ok=$(echo "$R" | grep -c '"result"')"
-echo "mcp_balances=$(echo "$R" | grep -c 'Балансы')"
-echo "balances_registry=$(/usr/bin/python3 -c 'import sqlite3,sys,json; c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True); print(sum(1 for (o,) in c.execute("select opts from registry") if (json.loads(o or "{}") or {}).get("system")=="balances"))' "$DB")"
+echo "mcp_pay=$(echo "$R" | grep -c 'Оплаты')"
+echo "mcp_old=$(echo "$R" | grep -c 'Балансы')"
+echo "systems=$(/usr/bin/python3 -c 'import sqlite3,sys,json; c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True); print(",".join(sorted(str((json.loads(o or "{}") or {}).get("system")) for (o,) in c.execute("select opts from registry") if (json.loads(o or "{}") or {}).get("system"))))' "$DB")"
 unset ADMIN MCPT
 `;
 
@@ -66,9 +67,8 @@ for (const h of ["api.aitunnel.ru", "api.kie.ai", "elysiumai.net"]) {
 ok(v.unit_ipdeny === "0", "у службы нет запрета исходящих адресов (IPAddressDeny)");
 ok(/HTTPS OK/.test(v.https || ""), `https на 4443: ${v.https}`);
 ok(v.mcp_ok === "1", "Гермес по MCP: list_registries отвечает");
-ok(v.balances_registry === "0" || v.mcp_balances === "1", v.balances_registry === "0"
-  ? "реестра «Балансы» ещё нет (появится с первым сервисом) — MCP проверен на списке реестров"
-  : "Гермес видит реестр «Балансы» через MCP");
+ok(v.systems === "payments", `«Оплаты» с отметкой, реестра «Балансы» нет (отметки реестров: ${v.systems || "нет"})`);
+ok(v.mcp_pay === "1" && v.mcp_old === "0", "Гермес по MCP видит «Оплаты», реестра «Балансы» в списке нет");
 if (failed) {
   console.log(`не прошло: ${failed}`);
   process.exit(1);

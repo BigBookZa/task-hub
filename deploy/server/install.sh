@@ -66,7 +66,7 @@ TASKHUB_ALLOWED_HOSTS=$HOST_NAME
 TASKHUB_MCP_TOKEN=$(tok)
 TASKHUB_EXT_TOKEN=$(tok)
 TASKHUB_ADMIN_TOKEN=$(tok)
-# ключ шифрования ключей сервисов («Настройки → Ключи сервисов»); смена — ключи вводить заново
+# ключ шифрования ключей сервисов («Оплаты», блок «Баланс»); смена — ключи вводить заново
 TASKHUB_SECRET_KEY=$(tok)
 EOF
   umask 022

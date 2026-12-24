@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type FilterCond, type RecordList, type RegField, type Registry as Reg, type Reminder } from "../api";
+import { BalanceRows, BalCell, bmoney, CheckBtn } from "../components/Balances";
 import { Board } from "../components/reg/Board";
 import { Fields } from "../components/reg/Fields";
 import { ImportDialog } from "../components/reg/ImportDialog";
@@ -12,10 +13,11 @@ import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { ArticleChips } from "../components/kb";
 import { Dialog, Empty, useData, useOutside, useUi } from "../components/ui";
-import { daysRu, DOT, initials, isRem, leftWords, money, REPEAT_RU, dayRu } from "../reg";
+import { DOT, initials, isRem, leftWords, money, REPEAT_RU, dayRu } from "../reg";
 import { plural, shortDay } from "../util";
 
 type Mode = "table" | "board" | "fields";
+type PayView = "all" | "bal";
 
 const OPS: Record<string, [string, string][]> = {
   text: [["contains", "содержит"], ["eq", "равно"], ["empty", "пусто"], ["filled", "заполнено"]],
@@ -71,21 +73,33 @@ function FilterPop({ reg, onApply, onClose }: { reg: Reg; onApply: (c: FilterCon
   );
 }
 
-/** Плитки: у оплат — в месяц, следующий платёж, за 7 дней; у реестра с плитками — по значениям списка. */
-function Tiles({ reg, today, onPick, onFilter }: { reg: Reg; today: string; onPick: (id: number) => void; onFilter: (c: FilterCond) => void }) {
+const rub = (n: number) => <>{(money(n) || "0").replace(/\u00a0₽$/, "")} <span>₽</span></>;
+
+/** Плитки: у оплат — в месяц, следующий платёж, за 7 дней и «Ниже порога»; у реестра с плитками — по значениям списка. */
+function Tiles({ reg, today, onPick, onFilter, onLow }: {
+  reg: Reg; today: string; onPick: (id: number) => void; onFilter: (c: FilterCond) => void; onLow: () => void;
+}) {
   const s = reg.summary;
   if (!s) return null;
   if (s.kind === "pay") {
     const w = s.week;
+    const low = s.low && s.low.followed > 0 ? s.low : null;
     return (
-      <div className="rtiles t3">
-        <div className="tile"><small>В месяц на всё</small><b className="num">{money(s.month).replace(/\u00a0₽$/, "")} <span>₽</span></b></div>
+      <div className={"rtiles " + (low ? "t4" : "t3")}>
+        <div className="tile"><small>В месяц на всё</small><b className="num">{rub(s.month)}</b><em>подписки и платежи</em></div>
         {s.next ? (
           <button className={"tile" + (s.next.days <= 3 ? " due" : "")} onClick={() => onPick(s.next!.record_id)}>
-            <small>Следующий платёж · {leftWords(s.next.date, today)}</small>
-            <b className="num">{money(s.next.amount).replace(/\u00a0₽$/, "")} <span>₽ · {s.next.title}, {shortDay(s.next.date)}</span></b></button>
-        ) : <div className="tile"><small>Следующий платёж</small><b><span>дат нет</span></b></div>}
-        <div className="tile"><small>Оплатить за 7 дней</small><b className="num">{w.count} {plural(w.count, "расход", "расхода", "расходов")} {w.count > 0 && <span>· {money(w.amount)}</span>}</b></div>
+            <small>Следующий платёж</small><b className="num">{rub(s.next.amount)}</b>
+            <em>{s.next.title} · {shortDay(s.next.date)}{s.next.days <= 7 ? `, ${leftWords(s.next.date, today)}` : ""}</em></button>
+        ) : <div className="tile"><small>Следующий платёж</small><b className="num">—</b><em>дат нет</em></div>}
+        <div className="tile"><small>Оплатить за 7 дней</small><b className="num">{rub(w.amount)}</b>
+          <em>{w.count ? `${w.count} ${plural(w.count, "платёж", "платежа", "платежей")}` : "платежей нет"}</em></div>
+        {low && (
+          <button className={"tile" + (low.count ? " low" : "")} onClick={onLow} aria-label={`Ниже порога: ${low.count}`}>
+            <small>Ниже порога</small><b className="num">{low.count} <span>{plural(low.count, "сервис", "сервиса", "сервисов")}</span></b>
+            <em>{low.first ? `${low.first.title} · ${bmoney(low.first.balance, low.first.unit === "₽" ? "" : low.first.unit)} из ${bmoney(low.first.threshold, low.first.unit)}`
+              : `все ${low.followed} в норме`}</em></button>
+        )}
       </div>
     );
   }
@@ -110,8 +124,20 @@ const addDaysIso = (iso: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-/** Оплаты: сервис с подписью, сумма и период, следующий платёж, «напомнить за», «Оплачено». */
-function PayList({ reg, list, sel, onSel, today }: { reg: Reg; list: RecordList; sel: number | null; onSel: (id: number) => void; today: string }) {
+/** Вкладки «Все» и «Балансы» над плитками «Оплат». */
+function PayTabs({ reg, list, view, setView }: { reg: Reg; list: RecordList | undefined | null; view: PayView; setView: (v: PayView) => void }) {
+  const nb = Object.keys(list?.balances || {}).length;
+  if (!nb && view === "all") return null;
+  return (
+    <div className="paytabs" role="tablist" aria-label="Вид оплат">
+      <button role="tab" aria-selected={view === "all"} className={view === "all" ? "on" : ""} onClick={() => setView("all")}>Все <span>{reg.count}</span></button>
+      <button role="tab" aria-selected={view === "bal"} className={view === "bal" ? "on" : ""} onClick={() => setView("bal")}>Балансы <span>{nb}</span></button>
+    </div>
+  );
+}
+
+/** Оплаты: сервис с подписью, сумма и период, следующий платёж, баланс, «Оплачено» или «Проверить». */
+function PayList({ reg, list, sel, onSel, today, view }: { reg: Reg; list: RecordList; sel: number | null; onSel: (id: number) => void; today: string; view: PayView }) {
   const ui = useUi();
   const title = reg.fields[0];
   const subF = reg.fields.find((f) => f.opts.sub);
@@ -124,21 +150,35 @@ function PayList({ reg, list, sel, onSel, today }: { reg: Reg; list: RecordList;
       ui.toast(`Оплачено: «${c.title}»${nd ? `, следующий ${dayRu(nd, today)}` : ""}`, { undoLast: true });
     } catch (e) { ui.fail(e); }
   };
+  const bals = list.balances || {};
+  if (view === "bal") {
+    // ниже порога и с ошибкой — сверху, дальше в порядке реестра
+    const items = list.rows.filter((r) => bals[String(r.id)]).map((r) => ({ ...bals[String(r.id)], title: r.title }))
+      .sort((a, b) => Number(b.low || b.state === "ошибка проверки") - Number(a.low || a.state === "ошибка проверки"));
+    if (!items.length) return <div className="scroll fill"><Empty sm icon="card" title="Балансов пока нет" text="Откройте сервис и нажмите «Следить за балансом» — Task Hub будет проверять баланс раз в час." /></div>;
+    return <BalanceRows items={items} sel={sel} onSel={onSel} today={today} initials={initials} />;
+  }
   return (<>
-    <div className="svc hd"><span /><span>{title.name}</span><span className="r">Сумма · период</span><span>{rf.name}</span><span>Напомнить за</span><span /></div>
+    <div className="svc hd"><span /><span>{title.name}</span><span className="r">Сумма · период</span><span>{rf.name}</span><span>Баланс</span><span /></div>
     <div className="list-w">
       {list.rows.map((r) => {
         const rem = r.data[String(rf.id)];
         const rv = isRem(rem) ? rem : null;
         const due = rv?.date && (rv.date <= addDaysIso(today, rv.remind));
+        const b = bals[String(r.id)];
+        const amount = mf ? money(r.data[String(mf.id)]) : "";
+        const balOnly = !!b && !rv?.date && !amount;  // сервис только с балансом: ни суммы, ни даты
         return (
           <div key={r.id} className={"svc" + (sel === r.id ? " sel" : "")} onClick={() => onSel(r.id)} data-id={r.id}>
             {reg.opts.avatars ? <span className="lg">{initials(r.title)}</span> : <span />}
             <span className="n"><b>{r.title}</b>{subF && r.data[String(subF.id)] ? <small>{String(r.data[String(subF.id)])}</small> : null}</span>
-            <span className="r num">{mf ? money(r.data[String(mf.id)]) : ""}<small>{rv ? (rv.repeat === "none" ? "разово" : REPEAT_RU[rv.repeat]) : ""}</small></span>
-            <span className={"num" + (due ? " due-t" : "")}>{rv?.date ? `${dayRu(rv.date, today)}${rv.date <= addDaysIso(today, 14) ? ` · ${leftWords(rv.date, today)}` : ""}` : <span className="muted">дата не задана</span>}</span>
-            <span>{rv ? daysRu(rv.remind) : ""}</span>
-            <span className="r"><button className={"btn sm" + (due ? " teal" : "")} onClick={(e) => { e.stopPropagation(); void paid(r.id); }}>Оплачено</button></span>
+            {balOnly ? <span className="r dash">—</span>
+              : <span className="r num">{amount}<small>{rv ? (rv.repeat === "none" ? "разово" : REPEAT_RU[rv.repeat]) : ""}</small></span>}
+            <span className={"num" + (due ? " due-t" : "")}>{rv?.date ? `${dayRu(rv.date, today)}${rv.date <= addDaysIso(today, 14) ? ` · ${leftWords(rv.date, today)}` : ""}`
+              : balOnly ? <span className="dash">—</span> : <span className="muted">дата не задана</span>}</span>
+            <BalCell x={b} />
+            <span className="r">{balOnly ? <CheckBtn x={b} />
+              : <button className={"btn sm" + (due ? " teal" : "")} onClick={(e) => { e.stopPropagation(); void paid(r.id); }}>Оплачено</button>}</span>
           </div>
         );
       })}
@@ -170,8 +210,9 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
   const [imp, setImp] = useState(false);
   const [bulk, setBulk] = useState<RegField | null>(null);
   const [delReg, setDelReg] = useState(false);
+  const [payView, setPayView] = useState<PayView>("all");
   useEffect(() => { const t = window.setTimeout(() => setQq(q), 200); return () => window.clearTimeout(t); }, [q]);
-  useEffect(() => { setView(0); setQuick({}); setExtra([]); setChecked(new Set()); setSort(null); setQ(""); setCardOpen(null); }, [id]);
+  useEffect(() => { setView(0); setQuick({}); setExtra([]); setChecked(new Set()); setSort(null); setQ(""); setCardOpen(null); setPayView("all"); }, [id]);
   useEffect(() => {
     if (search.get("new")) { setSelState("new"); setCardOpen(true); return; }
     if (recParam) { setSelState(Number(recParam)); setCardOpen(true); } else setSelState((s) => (s === "new" ? s : null));
@@ -205,7 +246,8 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
         <h1>{reg.name}</h1>
         {!emptyReg && <span className="sub">{reg.count} {plural(reg.count, "запись", "записи", "записей")}
           {mode === "board" && reg.board_field ? ` · колонки по полю «${reg.fields.find((f) => f.id === reg.board_field)!.name}»` : ""}
-          {mode === "table" && reg.pay ? ` · «${reg.fields.find((f) => f.id === reg.pay!.reminder)!.name}» — поле «дата с напоминанием»` : ""}</span>}
+          {mode === "table" && reg.pay ? (reg.summary?.kind === "pay" && reg.summary.low?.followed ? ` · ${reg.summary.low.followed} с балансом`
+            : ` · «${reg.fields.find((f) => f.id === reg.pay!.reminder)!.name}» — поле «дата с напоминанием»`) : ""}</span>}
         <span className="sp" />
         {!emptyReg && reg.board_field && !reg.pay && (
           <span className="seg" role="tablist" aria-label="Вид">
@@ -305,7 +347,7 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
       } else if (mode === "board") {
         content = reg.board_field ? <Board reg={reg} list={list} today={today} /> : null;
       } else if (reg.pay && reg.opts.avatars) {
-        content = <PayList reg={reg} list={list} sel={typeof sel === "number" ? sel : null} onSel={setSel} today={today} />;
+        content = <PayList reg={reg} list={list} sel={typeof sel === "number" ? sel : null} onSel={setSel} today={today} view={payView} />;
       } else {
         content = <RegTable reg={reg} list={list} sel={typeof sel === "number" ? sel : null} onSel={setSel} checked={checked} setChecked={setChecked}
           sort={sort} desc={desc} today={today} onAddField={() => nav(`/r/${reg.id}/fields`)}
@@ -319,7 +361,9 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
             <Link className="btn pri" to={`/r/${reg.id}/fields`}>Добавить поле-список</Link><Link className="btn" to={`/r/${reg.id}`}>Таблица</Link></Empty></div>
         ) : (<>
           {hermes}
-          {mode === "table" && <Tiles reg={reg} today={today} onPick={(r) => setSel(r)} onFilter={(c) => setExtra([...extra.filter((x) => x.field_id !== c.field_id), c])} />}
+          {mode === "table" && reg.pay && reg.opts.avatars && <PayTabs reg={reg} list={list} view={payView} setView={setPayView} />}
+          {mode === "table" && <Tiles reg={reg} today={today} onPick={(r) => setSel(r)} onLow={() => setPayView("bal")}
+            onFilter={(c) => setExtra([...extra.filter((x) => x.field_id !== c.field_id), c])} />}
           {!(reg.pay && reg.opts.avatars) && tabs}
           {!(reg.pay && reg.opts.avatars) && tools}
           {content}

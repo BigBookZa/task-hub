@@ -1,11 +1,16 @@
-"""Балансы сервисов (1.8.0): реестр «Балансы», подключения aitunnel / kie / elysiumai / свой сервис / вручную.
+"""Балансы сервисов (1.8.0, с 1.8.2 — в реестре «Оплаты»): aitunnel / kie / elysiumai / свой сервис / вручную.
+
+С 1.8.2 сервис с балансом — запись «Оплат» с подключением (service_source). Реестр «Оплаты» узнаётся по системной
+отметке opts.system = "payments", переименование её не ломает. Поля баланса (Баланс, Порог, Состояние …, opts.sys)
+Task Hub добавляет в «Оплаты» при первом «Следить за балансом». Старый реестр «Балансы» (1.8.0) при запуске
+переносится в «Оплаты» на месте: id записей те же, поэтому ключи, показания и задачи «Пополнить» остаются при них.
 
 Раз в час Task Hub сам спрашивает сервисы. Баланс ниже порога (суммой или «хватит на ≈ N дней») — задача «Пополнить …»
 на сегодня и сообщение в Telegram, одна на срабатывание. Баланс снова выше порога — задача закрывается сама с
 «Пополнено: было → стало». Закрыта руками раньше — новой нет, пока баланс не поднимется выше порога и снова не упадёт.
-3 неудачи проверки подряд — одно сообщение. Ключи — только в service_source, зашифрованные (secretbox); ни в реестре,
-ни в журнале, ни в MCP их нет. Значения реестра Task Hub пишет «тихо», вне действий: ежечасная проверка не засоряет
-историю записи и откат."""
+Заметный рост баланса — строка «пополнено: было → стало» в «Истории оплат». 3 неудачи проверки подряд — одно
+сообщение. Ключи — только в service_source, зашифрованные (secretbox); ни в реестре, ни в журнале, ни в MCP их нет.
+Значения баланса Task Hub пишет «тихо», вне действий: ежечасная проверка не засоряет историю записи и откат."""
 from __future__ import annotations
 
 import ipaddress
@@ -23,28 +28,28 @@ from sqlalchemy.orm import Session
 from . import registries as R
 from . import secretbox
 from . import services as S
-from .models import ARCHIVED, DONE, BalanceReading, RegField, Record, Registry, ServiceSource, Task, utcnow
+from .models import (ARCHIVED, DONE, BalanceReading, Change, RegField, RegView, Record, Registry, ServiceSource, Task,
+                     utcnow)
 
 log = logging.getLogger("taskhub.balances")
 
-SYSTEM_KEY = "balances"
-REG_NAME = "Балансы"
+SYSTEM_KEY = "payments"  # отметка реестра «Оплаты»
+OLD_SYSTEM_KEY = "balances"  # реестр «Балансы» 1.8.0 — переносится в «Оплаты»
 STATE_OK, STATE_LOW, STATE_ERR, STATE_NOKEY, STATE_STALE = ("в норме", "ниже порога", "ошибка проверки", "нет ключа",
                                                             "давно не обновляли")
-# (ключ, название, тип, в таблице, opts)
+# (ключ, название, тип, opts). Название сервиса — заголовок записи «Оплат», своего поля у баланса нет.
 FIELDS = [
-    ("name", "Сервис", "text", True, {}),
-    ("balance", "Баланс", "number", True, {}),
-    ("unit", "Единица", "text", True, {}),
-    ("threshold", "Порог", "number", True, {}),
-    ("days_threshold", "Порог, дней", "number", False, {}),
-    ("days_left", "Хватит на, дней", "number", True, {}),
-    ("budget", "Бюджет ключа", "number", False, {}),
-    ("checked", "Проверено", "text", False, {}),
-    ("state", "Состояние", "status", True, {"values": [{"v": STATE_OK, "c": "teal"}, {"v": STATE_LOW, "c": "amber"},
-                                                        {"v": STATE_ERR, "c": "red"}, {"v": STATE_NOKEY, "c": "gray"},
-                                                        {"v": STATE_STALE, "c": "gray"}]}),
-    ("topup", "Где пополнить", "url", False, {}),
+    ("balance", "Баланс", "number", {}),
+    ("unit", "Единица", "text", {}),
+    ("threshold", "Порог", "number", {}),
+    ("days_threshold", "Порог, дней", "number", {}),
+    ("days_left", "Хватит на, дней", "number", {}),
+    ("budget", "Бюджет ключа", "number", {}),
+    ("checked", "Проверено", "text", {}),
+    ("state", "Состояние", "status", {"values": [{"v": STATE_OK, "c": "teal"}, {"v": STATE_LOW, "c": "amber"},
+                                                 {"v": STATE_ERR, "c": "red"}, {"v": STATE_NOKEY, "c": "gray"},
+                                                 {"v": STATE_STALE, "c": "gray"}]}),
+    ("topup", "Где пополнить", "url", {}),
 ]
 SYS_KEYS = tuple(k for k, *_ in FIELDS)
 
@@ -66,6 +71,7 @@ FAILS_NOTIFY = 3
 STALE_DAYS = 30
 RATE_DAYS = 14
 KEEP_DAYS = 90
+KEEP_TOPUPS = 24
 CHECK_GAP = 30  # секунд между «Проверить сейчас» одного сервиса
 MAX_BODY = 1_000_000
 _HEADER_RE = re.compile(r"[A-Za-z0-9-]{1,60}")
@@ -82,33 +88,65 @@ class BalanceError(Exception):
         self.message = message
 
 
-# ---------------- реестр ----------------
+# ---------------- реестр «Оплаты» ----------------
+
+def _system_of(r: Registry) -> str | None:
+    return (r.opts or {}).get("system")
+
 
 def find_registry(db: Session) -> Registry | None:
-    for r in db.scalars(select(Registry).order_by(Registry.id)):
-        if (r.opts or {}).get("system") == SYSTEM_KEY:
+    """Реестр «Оплаты» по отметке. Отметки нет (реестр заведён до 1.8.2) — ставится тихо: реестр с названием «Оплаты»
+    и полем «дата с напоминанием»."""
+    regs = list(db.scalars(select(Registry).order_by(Registry.id)))
+    for r in regs:
+        if _system_of(r) == SYSTEM_KEY:
+            return r
+    for r in regs:
+        if r.name.strip().lower() == "оплаты" and not _system_of(r) and R.pay_fields(R.fields_of(db, r.id))[1]:
+            mark_registry(r)
+            db.flush()
             return r
     return None
 
 
+def mark_registry(r: Registry) -> None:
+    """Отметка и новый текст подвала и пустого экрана — если они остались от заготовки до 1.8.2."""
+    o = dict(r.opts or {})
+    o["system"] = SYSTEM_KEY
+    if o.get("note") == R.PAY_NOTE_OLD:
+        o["note"] = R.PAY_NOTE
+    em = o.get("empty")
+    if isinstance(em, dict):
+        em = {**em, **({"text": R.PAY_EMPTY} if em.get("text") == R.PAY_EMPTY_OLD else {}),
+              **({"card_hint": R.PAY_HINT} if em.get("card_hint") == R.PAY_HINT_OLD else {})}
+        o["empty"] = em
+    r.opts = o
+
+
+def is_payments(r: Registry | None) -> bool:
+    return r is not None and _system_of(r) == SYSTEM_KEY
+
+
 def ensure_registry(db: Session, who: S.Who) -> Registry:
     r = find_registry(db)
-    if r is not None:
-        have = {(f.opts or {}).get("sys") for f in R.fields_of(db, r.id)}
-        missing = [x for x in FIELDS if x[0] not in have]
-        if missing:  # поле удалили руками — вернуть (без него порог или баланс негде показать)
-            names = {f.name.lower() for f in R.fields_of(db, r.id)}
-            with S._act(db, who, "balances.fields", f"Вернул поля реестра «{r.name}»"):
-                pos = len(names) + 1
-                for k, name, kind, in_table, opts in missing:
-                    nm = name if name.lower() not in names else f"{name} (Task Hub)"
-                    R._new_field(db, r, {"name": nm, "kind": kind, "in_table": in_table, "opts": {**opts, "sys": k}}, pos)
-                    pos += 1
-        return r
-    taken = {x.name.lower() for x in db.scalars(select(Registry))}
-    name = REG_NAME if REG_NAME.lower() not in taken else "Балансы сервисов"
-    return R.create_registry(db, who, name, [{"name": n, "kind": kd, "in_table": it, "opts": {**o, "sys": k}}
-                                             for k, n, kd, it, o in FIELDS], icon="card", opts={"system": SYSTEM_KEY})
+    return r if r is not None else R.from_template(db, who, "payments")
+
+
+def ensure_fields(db: Session, who: S.Who, r: Registry) -> dict[str, RegField]:
+    """Поля баланса в «Оплатах»: недостающие (ещё не было или удалили руками) — добавить."""
+    fm = fmap(db, r.id)
+    missing = [x for x in FIELDS if x[0] not in fm]
+    if missing:
+        names = {f.name.lower() for f in R.fields_of(db, r.id)}
+        db.flush()  # тихие значения — до действия
+        with S._act(db, who, "balances.fields", f"Добавил в «{r.name}» поля баланса"):
+            pos = max([f.pos for f in R.fields_of(db, r.id)] or [0]) + 1
+            for k, name, kind, opts in missing:
+                nm = name if name.lower() not in names else f"{name} (баланс)"
+                R._new_field(db, r, {"name": nm, "kind": kind, "in_table": False, "opts": {**opts, "sys": k}}, pos)
+                pos += 1
+        fm = fmap(db, r.id)
+    return fm
 
 
 def fmap(db: Session, reg_id: int) -> dict[str, RegField]:
@@ -116,8 +154,13 @@ def fmap(db: Session, reg_id: int) -> dict[str, RegField]:
 
 
 def is_balance_record(db: Session, rec: Record) -> bool:
-    r = db.get(Registry, rec.registry_id)
-    return r is not None and (r.opts or {}).get("system") == SYSTEM_KEY
+    """Запись «Оплат», у которой включено «Следить за балансом»."""
+    return is_payments(db.get(Registry, rec.registry_id)) and db.get(ServiceSource, rec.id) is not None
+
+
+def followed_ids(db: Session, reg_id: int) -> set[int]:
+    ids = set(db.scalars(select(Record.id).where(Record.registry_id == reg_id)))
+    return {x for x in db.scalars(select(ServiceSource.record_id)) if x in ids}
 
 
 def _get(rec: Record, fm: dict, k: str):
@@ -173,6 +216,111 @@ def _local_now(db: Session) -> datetime:
 
 def _stamp(db: Session) -> str:
     return _local_now(db).strftime("%d.%m.%Y %H:%M")
+
+
+# ---------------- перенос «Балансов» 1.8.0 в «Оплаты» ----------------
+
+def _remap(data: dict | None, ids: dict[str, str]) -> dict:
+    return {ids[k]: v for k, v in (data or {}).items() if k in ids}
+
+
+def migrate(db: Session) -> dict:
+    """При запуске: отметить «Оплаты»; записи старого реестра «Балансы» перенести в «Оплаты» (те же id), сам реестр
+    удалить. Всё тихо, вне журнала: откат старых действий не вернёт запись в несуществующий реестр — снимки в журнале
+    переписываются на новые поля. Возвращает, что сделано (для тестов и лога)."""
+    pay = find_registry(db)
+    old = next((r for r in db.scalars(select(Registry).order_by(Registry.id)) if _system_of(r) == OLD_SYSTEM_KEY), None)
+    if old is None:
+        return {"moved": 0, "dropped": False}
+    old_fields = R.fields_of(db, old.id)
+    recs = list(db.scalars(select(Record).where(Record.registry_id == old.id).order_by(Record.pos, Record.id)))
+    moved = 0
+    if recs:
+        if pay is None:
+            pay = R.from_template(db, S.SYSTEM, "payments")
+        fm = ensure_fields(db, S.SYSTEM, pay)
+        pay_fields = R.fields_of(db, pay.id)
+        tf = R.title_field(pay_fields)
+        ids: dict[str, str] = {}
+        by_name = {f.name.strip().lower(): f for f in pay_fields if not (f.opts or {}).get("sys")}
+        pos = max([f.pos for f in pay_fields] or [0]) + 1
+        for f in old_fields:
+            k = (f.opts or {}).get("sys")
+            if k == "name":
+                if tf is not None:
+                    ids[str(f.id)] = str(tf.id)
+            elif k in fm:
+                ids[str(f.id)] = str(fm[k].id)
+            else:  # поле, добавленное руками: такое же в «Оплатах» или новое
+                same = by_name.get(f.name.strip().lower())
+                if same is not None and same.kind == f.kind:
+                    ids[str(f.id)] = str(same.id)
+                elif f.kind != "reminder":
+                    nm = f.name if same is None else f"{f.name} (баланс)"
+                    try:
+                        nf = R._new_field(db, pay, {"name": nm, "kind": f.kind, "in_table": False,
+                                                    "opts": dict(f.opts or {})}, pos)
+                    except S.ServiceError:
+                        continue
+                    pos += 1
+                    ids[str(f.id)] = str(nf.id)
+        taken = {str((r.data or {}).get(str(tf.id), "")).strip().lower()
+                 for r in db.scalars(select(Record).where(Record.registry_id == pay.id))} if tf else set()
+        top = max([r.pos for r in db.scalars(select(Record).where(Record.registry_id == pay.id))] or [0])
+        for rec in recs:
+            data = _remap(rec.data, ids)
+            if tf is not None:
+                title = str(data.get(str(tf.id)) or "").strip() or "Сервис"
+                base, n = title, 1
+                while title.lower() in taken:
+                    title = f"{base} (баланс)" if n == 1 else f"{base} (баланс {n})"
+                    n += 1
+                data[str(tf.id)] = title
+                taken.add(title.lower())
+            top += 1
+            rec.registry_id, rec.data, rec.pos = pay.id, data, top
+            for c in db.scalars(select(Change).where(Change.entity == "record", Change.entity_id == str(rec.id))):
+                c.before, c.after = _fix_snap(c.before, ids, pay.id), _fix_snap(c.after, ids, pay.id)
+            if db.get(ServiceSource, rec.id) is None:  # «вручную» в 1.8.0 мог быть без подключения
+                db.add(ServiceSource(record_id=rec.id, provider="manual", fails=0))
+            moved += 1
+        db.flush()
+    from .kb import drop_links_of
+
+    drop_links_of(db, "registry", old.id)
+    for f in db.scalars(select(RegField).where(RegField.kind == "ref")):
+        if (f.opts or {}).get("registry_id") == old.id and f.registry_id != old.id:
+            R._drop_field(db, f)
+    for v in db.scalars(select(RegView).where(RegView.registry_id == old.id)):
+        db.delete(v)
+    db.flush()
+    for f in old_fields:
+        db.delete(f)
+    db.flush()
+    db.delete(old)
+    db.flush()
+    log.info("balances registry moved to payments: %s records", moved)
+    return {"moved": moved, "dropped": True, "registry_id": pay.id if pay else None}
+
+
+def _fix_snap(snap: dict | None, ids: dict[str, str], reg_id: int) -> dict | None:
+    if not isinstance(snap, dict):
+        return snap
+    out = dict(snap)
+    if "registry_id" in out:
+        out["registry_id"] = reg_id
+    if isinstance(out.get("data"), dict):
+        out["data"] = _remap(out["data"], ids)
+    return out
+
+
+def startup(SM) -> None:
+    try:
+        with SM() as db:
+            migrate(db)
+            db.commit()
+    except Exception:  # перенос не должен мешать запуску
+        log.exception("balances migrate")
 
 
 # ---------------- запрос к сервису ----------------
@@ -314,6 +462,28 @@ def _days_word(n: float) -> str:
     return R.days_word(int(n))
 
 
+def _note_topup(db: Session, rec: Record, was: float | None, now: float, unit: str) -> bool:
+    """Заметный рост баланса (больше 1 % и больше 1) — строка «пополнено: было → стало» в «Истории оплат»."""
+    if was is None or now - was <= max(1.0, abs(was) * 0.01):
+        return False
+    m = dict(rec.meta or {})
+    items = list(m.get("topups") or [])
+    items.insert(0, {"at": S._dt(utcnow()), "from": round(was, 2), "to": round(now, 2), "unit": unit})
+    m["topups"] = items[:KEEP_TOPUPS]
+    rec.meta = m
+    return True
+
+
+def topups(rec: Record) -> list[dict]:
+    out = []
+    for x in (rec.meta or {}).get("topups") or []:
+        u = f" {x.get('unit')}" if x.get("unit") else ""
+        out.append({"at": x.get("at"), "kind": "topup", "actor": "system", "source": "balance",
+                    "amount": f"+{fmt(x['to'] - x['from'])}{u}", "for": None, "group_id": None,
+                    "text": f"пополнено: {fmt(x['from'])} → {fmt(x['to'])}{u}"})
+    return out
+
+
 def evaluate(db: Session, rec: Record, fm: dict, src: ServiceSource | None) -> str:
     """Пороги по текущему балансу записи: задача и сообщение на срабатывание, автозакрытие при восстановлении."""
     from .notices import add as add_notice
@@ -383,11 +553,13 @@ def apply_success(db: Session, rec_id: int, value: float, budget: float | None) 
     if rec is None or not is_balance_record(db, rec):
         return "gone"
     fm = fmap(db, rec.registry_id)
+    was = _num(_get(rec, fm, "balance"))
     pts = _reading(db, rec_id, value)
     _put(rec, fm, {"balance": round(value, 2), "budget": round(budget, 2) if budget is not None else None,
                    "days_left": days_left(pts, value), "checked": _stamp(db)})
     if not _get(rec, fm, "unit"):
         _put(rec, fm, {"unit": _unit(rec, fm, src)})
+    _note_topup(db, rec, was, value, _unit(rec, fm, src))
     if src is not None:
         src.checked_at = src.ok_at = utcnow()
         src.error, src.fails = None, 0
@@ -408,32 +580,34 @@ def apply_failure(db: Session, rec_id: int, message: str) -> bool:
     _put(rec, fm, {"state": STATE_ERR})
     db.flush()
     if src.fails == FAILS_NOTIFY:
+        reg = db.get(Registry, rec.registry_id)
         name = R.rec_title(R.fields_of(db, rec.registry_id), rec)
-        add_notice(db, "balance", f"Не могу проверить баланс «{name}»: {message}. Ключ и подключение — "
-                                  "«Настройки → Ключи сервисов».")
+        add_notice(db, "balance", f"Не могу проверить баланс «{name}»: {message}. Ключ и подключение — в карточке "
+                                  f"«{name}» в «{reg.name if reg else 'Оплаты'}», блок «Баланс».")
         return True
     return False
 
 
 def on_record_saved(db: Session, rec: Record, before: dict | None) -> None:
-    """Правка записи «Балансов» руками или Гермесом: баланс «вручную» — показание и «Проверено»; изменили баланс или
-    порог — пересчитать пороги."""
-    if not is_balance_record(db, rec):
+    """Правка записи «Оплат» со «Следить за балансом» руками или Гермесом: баланс «вручную» — показание, «Проверено»
+    и пополнение; изменили баланс или порог — пересчитать пороги."""
+    src = db.get(ServiceSource, rec.id)
+    if src is None:
         return
     fm = fmap(db, rec.registry_id)
-    src = db.get(ServiceSource, rec.id)
     before = before or {}
 
     def changed(k: str) -> bool:
         f = fm.get(k)
         return f is not None and (before.get(str(f.id)) != (rec.data or {}).get(str(f.id)))
 
-    manual = src is None or src.provider == "manual"
-    if manual and changed("balance"):
+    if src.provider == "manual" and changed("balance"):
         v = _num(_get(rec, fm, "balance"))
         if v is not None:
             pts = _reading(db, rec.id, v)
             _put(rec, fm, {"days_left": days_left(pts, v), "checked": _stamp(db)})
+            f = fm.get("balance")
+            _note_topup(db, rec, _num(before.get(str(f.id))) if f else None, v, _unit(rec, fm, src))
             m = dict(rec.meta or {})
             m["manual_at"] = utcnow().isoformat(timespec="seconds")
             rec.meta = m
@@ -441,7 +615,7 @@ def on_record_saved(db: Session, rec: Record, before: dict | None) -> None:
         evaluate(db, rec, fm, src)
 
 
-# ---------------- подключения (только интерфейс, не MCP) ----------------
+# ---------------- «Следить за балансом» (только интерфейс, не MCP) ----------------
 
 def _clean_key(key: str) -> str:
     k = (key or "").strip()
@@ -490,12 +664,108 @@ def _store_key(src: ServiceSource, key: str) -> None:
         raise S.ServiceError(str(e)) from None
     src.key_hint, src.key_set_at = k[-4:], utcnow()
     src.fails, src.error = 0, None
+    src.checked_at = None  # новый ключ проверяется сразу, без паузы между проверками
 
 
 def balance_record(db: Session, rec_id: int) -> Record:
     rec = R.get_record(db, rec_id)
     if not is_balance_record(db, rec):
-        raise S.ServiceError("Это не запись реестра «Балансы»")
+        raise S.ServiceError("У этой записи не включено «Следить за балансом»")
+    return rec
+
+
+def _check_key_possible(provider: str, key: str | None) -> None:
+    if key and provider == "manual":
+        raise S.ServiceError("У «вручную» ключа нет")
+    if key:
+        _clean_key(key)
+        if not secretbox.available():
+            raise S.ServiceError("На этом Task Hub не задан ключ шифрования (TASKHUB_SECRET_KEY) — ключи сервисов "
+                                 "хранить нельзя")
+
+
+def follow(db: Session, who: S.Who, rec_id: int, provider: str | None = None, key: str | None = None,
+           url: str | None = None, header: str | None = None, prefix: str | None = None, path: str | None = None,
+           unit: str | None = None, threshold=None, days_threshold=None, topup: str | None = None,
+           balance=None) -> Record:
+    """«Следить за балансом» у записи «Оплат»: включить или изменить подключение, ключ, порог и «Где пополнить».
+    Пустое поле ключа — ключ не меняется. Порог, «Порог, дней», «Где пополнить» и баланс «вручную» — обычные значения
+    записи, правка идёт в историю (её видно и можно откатить); ключ и подключение — нет."""
+    rec = R.get_record(db, rec_id)
+    reg = find_registry(db)  # ставит отметку «Оплатам», заведённым до 1.8.2
+    if reg is None or reg.id != rec.registry_id:
+        raise S.ServiceError("«Следить за балансом» есть только у записей реестра «Оплаты»")
+    src = db.get(ServiceSource, rec.id)
+    new = provider or (src.provider if src else "aitunnel")
+    if new not in PROVIDERS:
+        raise S.ServiceError("Подключение: " + ", ".join(PROVIDERS))
+    _check_key_possible(new, key)
+    probe = ServiceSource(record_id=rec.id, provider=src.provider if src else new, url=src.url if src else None,
+                          header=src.header if src else None, prefix=src.prefix if src else None,
+                          path=src.path if src else None)
+    _set_source(probe, new, url, header, prefix, path)  # ошибки адреса — до любых изменений
+    fm = ensure_fields(db, who, reg)
+    first = src is None
+    if first:
+        src = ServiceSource(record_id=rec.id, provider=new, fails=0)
+        db.add(src)
+    if first or new != src.provider or any(x is not None for x in (url, header, prefix, path)):
+        _set_source(src, new, url, header, prefix, path)
+        src.fails, src.error = 0, None
+    if new == "manual":
+        src.key_enc = src.key_hint = src.key_set_at = None
+    elif key:
+        _store_key(src, key)
+    db.flush()
+    p = PROVIDERS[new]
+    vals: dict = {}
+    for k, v in (("threshold", threshold), ("days_threshold", days_threshold)):
+        if v is not None:
+            vals[fm[k].id] = None if v == "" else v
+    if topup is not None:
+        vals[fm["topup"].id] = (topup or "").strip() or None
+    elif first and p.get("topup") and not _get(rec, fm, "topup"):
+        vals[fm["topup"].id] = p["topup"]
+    if unit is not None:
+        vals[fm["unit"].id] = (unit or "").strip() or None
+    elif first and not _get(rec, fm, "unit") and p.get("unit"):
+        vals[fm["unit"].id] = p["unit"]
+    if new == "manual" and balance is not None:
+        vals[fm["balance"].id] = None if balance == "" else balance
+    name = R.rec_title(R.fields_of(db, rec.registry_id), rec)
+    if vals:
+        R.update_record(db, who, rec.id, vals, summary=f"«{name}»: слежу за балансом" if first else
+                        f"«{name}»: изменил настройки баланса")
+    elif first:
+        with S._act(db, who, "balances.follow", f"«{name}»: слежу за балансом"):
+            rec.updated_at = utcnow()
+    if new == "manual":
+        if _get(rec, fm, "state") in (None, STATE_NOKEY, STATE_ERR):
+            _put(rec, fm, {"state": STATE_OK})
+    elif not src.key_enc:
+        _put(rec, fm, {"state": STATE_NOKEY})
+    db.flush()
+    return rec
+
+
+def unfollow(db: Session, who: S.Who, rec_id: int) -> Record:
+    """«Не следить за балансом»: подключение, ключ и показания удаляются, значения баланса записи — тоже (откат
+    вернёт значения, но не ключ). Открытая задача «Пополнить …» остаётся."""
+    rec = balance_record(db, rec_id)
+    fm = fmap(db, rec.registry_id)
+    name = R.rec_title(R.fields_of(db, rec.registry_id), rec)
+    src = db.get(ServiceSource, rec.id)
+    db.flush()
+    with S._act(db, who, "balances.unfollow", f"«{name}»: не слежу за балансом"):
+        d = {k: v for k, v in (rec.data or {}).items() if k not in {str(f.id) for f in fm.values()}}
+        rec.data = d
+        m = {k: v for k, v in (rec.meta or {}).items() if k not in ("alert", "alert_task_id", "alert_from", "topped_up",
+                                                                     "manual_at")}
+        rec.meta = m
+        rec.updated_at = utcnow()
+    db.delete(src)
+    db.execute(delete(BalanceReading).where(BalanceReading.record_id == rec.id))
+    db.flush()
     return rec
 
 
@@ -503,66 +773,50 @@ def create_service(db: Session, who: S.Who, name: str, provider: str = "aitunnel
                    url: str | None = None, header: str | None = None, prefix: str | None = None,
                    path: str | None = None, unit: str | None = None, threshold=None, days_threshold=None,
                    topup: str | None = None, balance=None) -> Record:
+    """Новая запись «Оплат» сразу со «Следить за балансом» (сумма и дата платежа пустые)."""
     if provider not in PROVIDERS:
         raise S.ServiceError("Подключение: " + ", ".join(PROVIDERS))
-    if key and provider == "manual":
-        raise S.ServiceError("У «вручную» ключа нет")
-    probe = ServiceSource(record_id=0)
-    _set_source(probe, provider, url, header, prefix, path)  # ошибки адреса — до создания записи
-    if key:
-        _clean_key(key)
-        if not secretbox.available():
-            raise S.ServiceError("На этом Task Hub не задан ключ шифрования (TASKHUB_SECRET_KEY) — ключи сервисов "
-                                 "хранить нельзя")
+    _check_key_possible(provider, key)
+    _set_source(ServiceSource(record_id=0), provider, url, header, prefix, path)  # ошибки адреса — до записи
     reg = ensure_registry(db, who)
-    fm = fmap(db, reg.id)
+    fm = ensure_fields(db, who, reg)
+    tf = R.title_field(R.fields_of(db, reg.id))
     p = PROVIDERS[provider]
-    vals = {"name": (name or "").strip() or p["ru"], "unit": (unit or "").strip() or p.get("unit") or None,
-            "threshold": threshold, "days_threshold": days_threshold, "topup": (topup or "").strip() or p.get("topup"),
+    title = (name or "").strip() or p["ru"]
+    vals = {"unit": (unit or "").strip() or p.get("unit") or None, "threshold": threshold,
+            "days_threshold": days_threshold, "topup": (topup or "").strip() or p.get("topup"),
             "state": STATE_OK if provider == "manual" else STATE_NOKEY}
     if provider == "manual" and balance not in (None, ""):
         vals["balance"] = balance
-    values = {fm[k].id: v for k, v in vals.items() if k in fm and v not in (None, "")}
-    rec = R.create_record(db, who, reg.id, values, summary=f"Добавил сервис «{vals['name']}» в «{reg.name}»")
+    values = {fm[k].id: v for k, v in vals.items() if v not in (None, "")}
+    if tf is not None:
+        values[tf.id] = title
+    # одной группой журнала «Добавил сервис»: подключение появляется сразу после записи
+    rec = R.create_record(db, who, reg.id, values, summary=f"Добавил сервис «{title}» в «{reg.name}»")
     src = ServiceSource(record_id=rec.id, fails=0)
     _set_source(src, provider, url, header, prefix, path)
     db.add(src)
     if key:
         _store_key(src, key)
-    db.flush()  # баланс «вручную» уже учла правка записи (registries._after_save)
+    db.flush()
+    on_record_saved(db, rec, {})  # баланс «вручную»: показание, «Проверено», порог
+    db.flush()
     return rec
 
 
 def update_source(db: Session, who: S.Who, rec_id: int, provider: str | None = None, key: str | None = None,
                   url: str | None = None, header: str | None = None, prefix: str | None = None,
                   path: str | None = None) -> Record:
-    rec = balance_record(db, rec_id)
-    src = db.get(ServiceSource, rec.id)
-    if src is None:
-        src = ServiceSource(record_id=rec.id, provider="manual", fails=0)
-        db.add(src)
-    new = provider or src.provider
-    if new != src.provider or url is not None or header is not None or prefix is not None or path is not None:
-        _set_source(src, new, url, header, prefix, path)
-        src.fails, src.error = 0, None
-    if new == "manual":
-        src.key_enc = src.key_hint = src.key_set_at = None
-    elif key:
-        _store_key(src, key)
-    fm = fmap(db, rec.registry_id)
-    if new != "manual" and not src.key_enc:
-        _put(rec, fm, {"state": STATE_NOKEY})
-    db.flush()
-    return rec
+    balance_record(db, rec_id)
+    return follow(db, who, rec_id, provider, key, url, header, prefix, path)
 
 
 def clear_key(db: Session, who: S.Who, rec_id: int) -> Record:
     rec = balance_record(db, rec_id)
     src = db.get(ServiceSource, rec.id)
-    if src is not None:
-        src.key_enc = src.key_hint = src.key_set_at = None
-        if src.provider != "manual":
-            _put(rec, fmap(db, rec.registry_id), {"state": STATE_NOKEY})
+    src.key_enc = src.key_hint = src.key_set_at = None
+    if src.provider != "manual":
+        _put(rec, fmap(db, rec.registry_id), {"state": STATE_NOKEY})
     db.flush()
     return rec
 
@@ -583,7 +837,7 @@ def check_now(SM, rec_id: int) -> dict:
         rec = balance_record(db, rec_id)
         src = db.get(ServiceSource, rec.id)
         gap = 0 if allow_local() else CHECK_GAP  # в сценариях браузера проверки идут подряд
-        if src is not None and src.checked_at and (utcnow() - src.checked_at).total_seconds() < gap:
+        if src.checked_at and (utcnow() - src.checked_at).total_seconds() < gap:
             raise S.ServiceError(f"Проверяли меньше {CHECK_GAP} секунд назад — подождите немного")
         job = _job(db, rec, src)
         if job is None:
@@ -611,11 +865,16 @@ def tick(SM) -> dict:
     with SM() as db:
         reg = find_registry(db)
         if reg is None:
+            db.commit()
             return {"checked": 0, "failed": 0}
-        fm = fmap(db, reg.id)
-        for rec in db.scalars(select(Record).where(Record.registry_id == reg.id)):
+        ids = followed_ids(db, reg.id)
+        if not ids:
+            db.commit()
+            return {"checked": 0, "failed": 0}
+        fm = ensure_fields(db, S.SYSTEM, reg)
+        for rec in db.scalars(select(Record).where(Record.registry_id == reg.id, Record.id.in_(ids))):
             src = db.get(ServiceSource, rec.id)
-            if src is None or src.provider == "manual":
+            if src.provider == "manual":
                 at = (rec.meta or {}).get("manual_at") or (rec.created_at.isoformat() if rec.created_at else None)
                 if at and utcnow() - datetime.fromisoformat(at) > timedelta(days=STALE_DAYS):
                     _put(rec, fm, {"state": STATE_STALE})
@@ -654,8 +913,8 @@ def tick(SM) -> dict:
 
 # ---------------- для интерфейса ----------------
 
-def service_dict(db: Session, rec: Record) -> dict:
-    fm = fmap(db, rec.registry_id)
+def service_dict(db: Session, rec: Record, fm: dict | None = None) -> dict:
+    fm = fm if fm is not None else fmap(db, rec.registry_id)
     src = db.get(ServiceSource, rec.id)
     prov = src.provider if src else "manual"
     bal = _num(_get(rec, fm, "balance"))
@@ -676,10 +935,31 @@ def service_dict(db: Session, rec: Record) -> dict:
             "budget": _num(_get(rec, fm, "budget")), "threshold": _num(_get(rec, fm, "threshold")),
             "days_threshold": _num(_get(rec, fm, "days_threshold")), "days_left": _num(_get(rec, fm, "days_left")),
             "checked": _get(rec, fm, "checked"), "state": _get(rec, fm, "state"), "topup": _get(rec, fm, "topup"),
-            "approx": approx, "alert_task_id": (rec.meta or {}).get("alert_task_id")}
+            "approx": approx, "alert_task_id": (rec.meta or {}).get("alert_task_id"),
+            "low": _get(rec, fm, "state") == STATE_LOW}
 
 
-def readings(db: Session, rec_id: int, limit: int = 12) -> list[dict]:
+def services_map(db: Session, reg_id: int) -> dict[str, dict]:
+    """Сервисы со «Следить за балансом» реестра — для колонки «Баланс» и вида «Балансы»."""
+    ids = followed_ids(db, reg_id)
+    if not ids:
+        return {}
+    fm = fmap(db, reg_id)
+    return {str(rec.id): service_dict(db, rec, fm)
+            for rec in db.scalars(select(Record).where(Record.id.in_(ids)))}
+
+
+def low_summary(db: Session, reg_id: int) -> dict:
+    """Плитка «Ниже порога»: сколько сервисов ниже порога и первый из них."""
+    items = [x for x in services_map(db, reg_id).values()]
+    low = sorted((x for x in items if x["low"]), key=lambda x: x["name"].lower())
+    first = low[0] if low else None
+    return {"followed": len(items), "count": len(low),
+            "first": {"record_id": first["record_id"], "title": first["name"], "balance": first["balance"],
+                      "threshold": first["threshold"], "unit": first["unit"]} if first else None}
+
+
+def readings(db: Session, rec_id: int, limit: int = 14) -> list[dict]:
     rows = db.scalars(select(BalanceReading).where(BalanceReading.record_id == rec_id)
                       .order_by(BalanceReading.at.desc()).limit(limit))
     return [{"at": x.at.isoformat(timespec="seconds") + "Z", "value": x.value} for x in rows]
@@ -689,8 +969,11 @@ def overview(db: Session) -> dict:
     reg = find_registry(db)
     items = []
     if reg is not None:
+        ids = followed_ids(db, reg.id)
+        fm = fmap(db, reg.id)
         for rec in db.scalars(select(Record).where(Record.registry_id == reg.id).order_by(Record.pos, Record.id)):
-            items.append(service_dict(db, rec))
+            if rec.id in ids:
+                items.append(service_dict(db, rec, fm))
     return {"available": secretbox.available(), "registry_id": reg.id if reg else None,
             "providers": [{"key": k, "ru": v["ru"], "unit": v.get("unit", ""), "topup": v.get("topup")}
                           for k, v in PROVIDERS.items()], "items": items}

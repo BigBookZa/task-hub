@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Макет 1.8.2 — балансы в «Оплатах»</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  body{background:var(--bg);padding:28px 32px;font-family:var(--font, Onest, system-ui, sans-serif)}
+  h1{font-size:22px;font-weight:700}
+  .lead{color:var(--muted);margin:6px 0 18px;max-width:900px}
+  .sw{display:flex;gap:8px;margin-bottom:18px}
+  .sw button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;cursor:pointer;font:inherit;font-size:13px}
+  .sw button.on{background:var(--ink);color:var(--surface)}
+  .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+  figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  figure img{display:block;width:100%;border-bottom:1px solid var(--line)}
+  figcaption{padding:10px 14px;font-size:13.5px}
+  figcaption b{font-weight:600}
+  figcaption span{color:var(--muted)}
+</style>
+</head>
+<body>
+<h1>Балансы в «Оплатах» — макет 1.8.2</h1>
+<p class="lead">Один экран «Оплаты», четыре состояния и пустой реестр. Щелчок по картинке открывает живой макет.</p>
+<div class="sw"><button data-s="1366" class="on">1366×768</button><button data-s="1920">1920×1080</button><button data-t="dark">Тёмная тема</button></div>
+<div class="g" id="g"></div>
+<script>
+const V = [
+  ['all-bal', 'view=all&card=bal', 'Все записи, выбран сервис с балансом', 'колонка «Баланс», плитка «Ниже порога», в карточке — блок «Баланс»: показания, порог, «Проверить сейчас», «Ключ и подключение», задача «Пополнить», пополнения в «Истории оплат»'],
+  ['all-pay', 'view=all&card=pay', 'Обычный платёж без баланса', 'в карточке — «Баланс на счёте» с кнопкой «Следить за балансом»'],
+  ['all-form', 'view=all&card=form', 'Форма «Следить за балансом»', 'подключение, ключ (после сохранения не виден), порог суммой и днями, где пополнить'],
+  ['bal-bal', 'view=bal&card=bal', 'Вид «Балансы»', 'только сервисы с балансом: баланс, порог, хватит на, состояние, «Проверить»'],
+  ['empty', 'view=all&state=empty', 'Пусто', 'реестр без записей'],
+];
+let size = '1366', theme = 'light';
+function draw() {
+  document.getElementById('g').innerHTML = V.map(([f, q, t, s]) => {
+    const st = f === 'empty' ? 'empty' : 'data';
+    const th = f === 'empty' ? 'light' : theme;
+    const img = `../build/compare/bal/${f}-${st}-${th}-${size}.png`;
+    return `<figure><a href="payments-bal.html?${q}&theme=${theme}${f === 'empty' ? '' : '&state=data'}"><img src="${img}" alt="${t}"></a><figcaption><b>${t}</b> <span>— ${s}</span></figcaption></figure>`;
+  }).join('');
+}
+document.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { size = b.dataset.s; document.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b)); draw(); });
+document.querySelector('[data-t]').onclick = (e) => { theme = theme === 'dark' ? 'light' : 'dark'; e.target.classList.toggle('on', theme === 'dark'); draw(); };
+draw();
+</script>
+</body>
+</html>

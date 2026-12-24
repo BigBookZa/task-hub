@@ -40,6 +40,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     if rebuilt:
         log.info("rebuilt with AUTOINCREMENT: %s", ", ".join(rebuilt))
     SM = make_sessionmaker(engine)
+    from .balances import startup as balances_startup
+
+    balances_startup(SM)  # «Оплаты» с отметкой; реестр «Балансы» 1.8.0 — в «Оплаты»
 
     from .mcp_server import build_mcp
 

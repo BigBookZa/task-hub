@@ -76,7 +76,7 @@
 .note-safe svg{flex:0 0 auto}
 
 /* оплаты */
-.svc{display:grid;grid-template-columns:34px minmax(0,1fr) 112px 168px 110px 96px;gap:12px;align-items:center;padding:12px 20px 12px 24px;border-bottom:1px solid var(--line);cursor:pointer}
+.svc{display:grid;grid-template-columns:34px minmax(0,1fr) 104px 152px 120px 96px;gap:12px;align-items:center;padding:12px 20px 12px 24px;border-bottom:1px solid var(--line);cursor:pointer}
 .svc:hover{background:var(--sunk)}
 .svc.hd{padding-top:9px;padding-bottom:9px;font-size:12px;color:var(--muted);cursor:default;border-top:1px solid var(--line)}
 .svc.hd:hover{background:none}
@@ -88,6 +88,26 @@
 .svc .r{text-align:right}
 .svc .r small{display:block;color:var(--muted);font-size:12px}
 .due-t{color:var(--amb-text);font-weight:600}
+.svc>.num{white-space:nowrap}
+/* «Балансы» (1.8.2): вид списком, ячейка «Баланс», вкладки над плитками, плитка «Ниже порога» */
+.svc.b{grid-template-columns:34px minmax(0,1fr) 104px 96px 92px 112px 96px}
+.svc .low-v{color:var(--red-text);font-weight:600}
+.bl{min-width:0}
+.bl b{display:block;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bl small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bl.low b{color:var(--red-text)}
+.bl.err small{color:var(--red-text)}
+.dash{color:var(--line-2)}
+.paytabs{display:flex;gap:4px;padding:0 24px 12px;flex:0 0 auto}
+.paytabs button{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font:inherit;font-size:13px;color:var(--ink-2);background:none;border:1px solid transparent;cursor:pointer}
+.paytabs button:hover{background:var(--sunk)}
+.paytabs button.on{background:var(--ink);color:var(--surface)}
+.paytabs button span{font-variant-numeric:tabular-nums;opacity:.7}
+.rtiles .tile em{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtiles .tile.due em{color:var(--amb-text)}
+.rtiles .tile.low{background:var(--red-soft);border-color:transparent}
+.rtiles .tile.low small,.rtiles .tile.low em{color:var(--red-text)}
+.rtiles button.tile.low:hover{border-color:transparent;filter:brightness(.98)}
 .list-w{flex:1;overflow:auto;min-height:0}
 
 /* карточка записи справа */
@@ -115,6 +135,28 @@
 .phist td:last-child{padding-right:0}
 .phist tr:last-child td{border-bottom:0}
 .phist td.r{text-align:right;white-space:nowrap}
+.phist td.up{color:var(--teal-text)}
+/* блок «Баланс» и «Следить за балансом» в карточке */
+.balb,.balf{display:flex;flex-direction:column;gap:12px}
+.balv{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.balv b{font-size:28px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.balv b.low{color:var(--red-text)}
+.balb .meta{color:var(--muted);font-size:12.5px;line-height:1.5}
+.balb .err,.balf .err{color:var(--red-text)}
+.spark{display:flex;align-items:flex-end;gap:3px;height:34px}
+.spark i{flex:1;background:var(--acc);opacity:.35;border-radius:2px 2px 0 0;min-height:2px}
+.spark i.l{opacity:1;background:var(--red)}
+.kv2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kv2 div{background:var(--sunk);border-radius:var(--r);padding:8px 10px}
+.kv2 small{display:block;color:var(--muted);font-size:12px}
+.kv2 b{font-weight:600;font-variant-numeric:tabular-nums}
+.balb .btns,.balf .btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.balb .btns .lnk,.balf .btns .lnk{margin-left:auto}
+.balb a.lnk{font-size:13px}
+.follow{display:flex;gap:12px;align-items:flex-start}
+.follow>div{flex:1;min-width:0}
+.follow .ico2{width:34px;height:34px;border-radius:var(--r);background:var(--sunk);display:grid;place-items:center;flex:0 0 auto;color:var(--muted)}
+.follow p{color:var(--muted);font-size:13px;margin:2px 0 10px}
 .tl2{list-style:none;padding:0;display:flex;flex-direction:column;gap:9px;font-size:13px}
 .tl2 li{display:grid;grid-template-columns:44px 1fr;gap:8px;color:var(--ink-2)}
 .tl2 li time{color:var(--muted);font-size:12px}

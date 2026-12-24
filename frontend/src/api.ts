@@ -135,6 +135,8 @@ export type Repeat = "none" | "week" | "month" | "quarter" | "year";
 export interface StatusValue { v: string; c: Color }
 export interface FieldOpts {
   values?: StatusValue[]; registry_id?: number; remind?: number | null; repeat?: Repeat; auto?: "created" | "updated"; sub?: boolean;
+  /** Поле баланса в «Оплатах» (balance, threshold, state …): значения пишет Task Hub, в карточке — блок «Баланс». */
+  sys?: string;
 }
 export interface RegField {
   id: number; name: string; kind: FieldKind; kind_ru: string; pos: number; required: boolean; unique: boolean;
@@ -147,6 +149,8 @@ export interface RegView { id: number; name: string; filters: FilterCond[]; pos:
 export interface RegBrief { id: number; name: string; icon: string; count: number; pos: number }
 export interface PaySummary {
   kind: "pay"; month: number; week: { count: number; amount: number };
+  /** Плитка «Ниже порога» — у «Оплат» (system = payments); followed — сколько записей со «Следить за балансом». */
+  low: { followed: number; count: number; first: { record_id: number; title: string; balance: number | null; threshold: number | null; unit: string } | null } | null;
   next: { date: string; title: string; amount: number; record_id: number; days: number } | null;
 }
 export interface StatusSummary {
@@ -158,7 +162,7 @@ export interface Registry extends RegBrief {
     note?: string; card_note?: string; tiles?: boolean; avatars?: boolean; board?: { field_id?: number };
     /** Пустое состояние заготовки: заголовок, текст, подписи кнопок, вставка списка, заглушка карточки. */
     empty?: { title?: string; text?: string; add?: string; import?: string; paste?: boolean; card?: string; card_hint?: string };
-    /** «balances» — реестр «Балансы»: значения заполняет Task Hub. */
+    /** «payments» — реестр «Оплаты»: у записей бывает «Следить за балансом». */
     system?: string;
   };
   fields: RegField[]; views: RegView[]; pay: { money: number | null; reminder: number; remind_default: number } | null;
@@ -172,12 +176,21 @@ export interface RecordRow {
   id: number; registry_id: number; data: Record<string, Value>; title: string; created_at: string; updated_at: string;
   pay_task_id: number | null; back: Backlinks;
 }
-export interface RecordList { total: number; count: number; titles: Record<string, string>; rows: RecordRow[] }
+export interface RecordList {
+  total: number; count: number; titles: Record<string, string>; rows: RecordRow[];
+  /** У «Оплат»: записи со «Следить за балансом» (ключ — id записи). */
+  balances?: Record<string, BalanceService>;
+}
+export interface PayRow { at: string; actor: string; source: string; amount: string | null; for: string | null; group_id: string | null;
+  /** «topup» — баланс заметно вырос: «пополнено: было → стало». */
+  kind?: "topup"; text?: string }
 export interface RecordCard extends Omit<RecordRow, "back"> {
   registry: RegBrief; titles: Record<string, string>; back: Backlinks;
   tasks: { id: number; title: string; state: State; day: string | null; why: string }[];
   chains: { id: number; name: string; field: string; total: number; done: number }[];
-  payments: { at: string; actor: string; source: string; amount: string | null; for: string | null; group_id: string }[];
+  payments: PayRow[];
+  /** «Следить за балансом» включено — баланс, порог, ключ (только последние 4 знака) и показания. */
+  balance: (BalanceService & { readings: { at: string; value: number }[] }) | null;
   history: { at: string; actor: string; source: string; summary: string; group_id: string; undone: boolean; tool: string | null }[];
 }
 export interface RegMeta {
@@ -343,7 +356,7 @@ export interface BalanceService {
   checked_at: string | null; ok_at: string | null; error: string | null; fails: number;
   balance: number | null; unit: string; budget: number | null; threshold: number | null; days_threshold: number | null;
   days_left: number | null; checked: string | null; state: string | null; topup: string | null; approx: string | null;
-  alert_task_id: number | null;
+  alert_task_id: number | null; low: boolean;
 }
 export interface BalanceOverview {
   available: boolean; registry_id: number | null;
@@ -358,6 +371,8 @@ export const api = {
   balances: () => get<BalanceOverview>("/api/balances"),
   balanceCreate: (b: BalanceBody) => req<BalanceService>("POST", "/api/balances", b),
   balancePatch: (id: number, b: BalanceBody) => req<BalanceService>("PATCH", `/api/balances/${id}`, b),
+  balanceFollow: (recId: number, b: BalanceBody) => req<BalanceService>("POST", `/api/records/${recId}/balance`, b),
+  balanceUnfollow: (recId: number) => req<{ ok: true }>("DELETE", `/api/records/${recId}/balance`),
   balanceKeyDelete: (id: number) => req<BalanceService>("DELETE", `/api/balances/${id}/key`),
   balanceCheck: (id: number) => req<BalanceService>("POST", `/api/balances/${id}/check`, {}),
   balanceReadings: (id: number) => get<{ items: { at: string; value: number }[] }>(`/api/balances/${id}/readings`),

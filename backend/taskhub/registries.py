@@ -434,7 +434,7 @@ def _clean_opts(db: Session, kind: str, opts: dict) -> dict:
     if opts.get("sub") and kind in ("text", "url"):
         out["sub"] = True
     if isinstance(opts.get("sys"), str) and re.fullmatch(r"[a-z_]{1,20}", opts["sys"]):
-        out["sys"] = opts["sys"]  # поле реестра «Балансы», которое заполняет Task Hub
+        out["sys"] = opts["sys"]  # поле баланса в «Оплатах», которое заполняет Task Hub
     return out
 
 
@@ -706,7 +706,7 @@ def update_record(db: Session, who: S.Who, rec_id: int, values: dict, summary: s
 
 def _after_save(db: Session, rec: Record, before: dict | None) -> None:
     r = db.get(Registry, rec.registry_id)
-    if r is not None and (r.opts or {}).get("system") == "balances":
+    if r is not None and (r.opts or {}).get("system") == "payments":
         from .balances import on_record_saved
 
         on_record_saved(db, rec, before)
@@ -1025,7 +1025,12 @@ def summary(db: Session, rid: int, recs: list | None = None) -> dict | None:
                 nxt = (d, rec, amt)
             if d <= (today + timedelta(days=7)).isoformat():
                 week.append(amt)
-        return {"kind": "pay", "month": round(month), "next": {
+        low = None
+        if (r.opts or {}).get("system") == "payments":
+            from .balances import low_summary
+
+            low = low_summary(db, rid)
+        return {"kind": "pay", "low": low, "month": round(month), "next": {
             "date": nxt[0], "title": rec_title(fields, nxt[1]), "amount": nxt[2], "record_id": nxt[1].id,
             "days": (date.fromisoformat(nxt[0]) - today).days} if nxt else None,
             "week": {"count": len(week), "amount": sum(week)}}
@@ -1281,6 +1286,20 @@ def ext_upsert(db: Session, who: S.Who, rid: int, items: list) -> dict:
 
 # ---------------- заготовки ----------------
 
+# подвал и пустой экран «Оплат»: до 1.8.2 и сейчас (старый текст у заведённого реестра меняется при запуске)
+PAY_NOTE_OLD = ("Карты, логины и ключи API здесь не хранятся. Кнопка «Оплачено» только сдвигает дату следующего платежа "
+                "и пишет строку в историю.")
+PAY_NOTE = ("Карты и логины здесь не хранятся. Ключ API для проверки баланса хранится зашифрованным — его не видят ни "
+            "экран, ни Гермес, видны только последние 4 знака.")
+PAY_HINT_OLD = "Здесь будут сумма, период, дата следующего платежа и история оплат выбранного сервиса."
+PAY_HINT = "Здесь будут сумма, дата платежа, баланс на счёте и история оплат выбранного сервиса."
+PAY_EMPTY_OLD = ("Добавьте VPS, прокси, антидетект и подписки на модели. Гермес напомнит в Telegram за несколько дней "
+                 "до каждого платежа.")
+PAY_EMPTY = ("Добавьте VPS, прокси и подписки — Гермес напомнит о платеже. Для сервисов с балансом на счёте (aitunnel, "
+             "kie, elysiumai) включите «Следить за балансом» — Task Hub поставит задачу «Пополнить», когда баланс "
+             "станет ниже порога.")
+
+
 def _vals(*pairs: tuple[str, str]) -> dict:
     return {"values": [{"v": v, "c": c} for v, c in pairs]}
 
@@ -1324,12 +1343,10 @@ TEMPLATES: dict[str, dict] = {
                                                                       ("не отвечает", "red"))},
                     {"name": "Оплачен до", "kind": "date"},
                 ]},
-    "payments": {"name": "Оплаты", "icon": "card", "opts": {"avatars": True, "note": "Карты, логины и ключи API "
-                 "здесь не хранятся. Кнопка «Оплачено» только сдвигает дату следующего платежа и пишет строку в историю.",
-                 "empty": {"title": "Сервисов пока нет", "text": "Добавьте VPS, прокси, антидетект и подписки на модели. "
-                           "Гермес напомнит в Telegram за несколько дней до каждого платежа.",
+    "payments": {"name": "Оплаты", "icon": "card", "opts": {"avatars": True, "system": "payments", "note": PAY_NOTE,
+                 "empty": {"title": "Сервисов пока нет", "text": PAY_EMPTY,
                            "add": "+ Сервис", "card": "Карточка сервиса",
-                           "card_hint": "Здесь будут сумма, период, дата следующего платежа и история оплат выбранного сервиса."}},
+                           "card_hint": PAY_HINT}},
                  "fields": [
                      {"name": "Сервис", "kind": "text", "required": True, "unique": True},
                      {"name": "Описание", "kind": "text", "opts": {"sub": True}},
@@ -1348,7 +1365,10 @@ def from_template(db: Session, who: S.Who, key: str) -> Registry:
         regs = {r.name.lower(): r for r in db.scalars(select(Registry))}
         if key == "accounts" and "прокси" in regs:
             fields.insert(5, {"name": "Прокси", "kind": "ref", "opts": {"registry_id": regs["прокси"].id}})
-        r = create_registry(db, who, t["name"], fields, t["icon"], t["opts"])
+        opts = dict(t["opts"])
+        if key == "payments" and any((x.opts or {}).get("system") == "payments" for x in regs.values()):
+            opts.pop("system", None)  # отметка «Оплат» — у одного реестра
+        r = create_registry(db, who, t["name"], fields, t["icon"], opts)
         if key == "proxies" and "аккаунты" in regs:
             acc = regs["аккаунты"]
             if not any(f.kind == "ref" and (f.opts or {}).get("registry_id") == r.id for f in fields_of(db, acc.id)):

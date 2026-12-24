@@ -53,7 +53,7 @@ if (!/^TASKHUB_ADMIN_TOKEN=/m.test(readFileSync(envFile, "utf8"))) {
 // ключ шифрования ключей сервисов (балансы, 1.8.0): 32 байта base64url; смена — ключи сервисов вводить заново
 if (!/^TASKHUB_SECRET_KEY=/m.test(readFileSync(envFile, "utf8"))) {
   const t = readFileSync(envFile, "utf8").replace(/\s*$/, "\n");
-  writeFileSync(envFile, t + "# ключ шифрования ключей сервисов («Настройки → Ключи сервисов»)\n" +
+  writeFileSync(envFile, t + "# ключ шифрования ключей сервисов (карточка записи «Оплат», блок «Баланс»)\n" +
     `TASKHUB_SECRET_KEY=${randomBytes(32).toString("base64url")}\n`);
   step("в .env добавлен ключ шифрования ключей сервисов TASKHUB_SECRET_KEY");
 }

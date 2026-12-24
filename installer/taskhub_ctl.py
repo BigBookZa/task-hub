@@ -249,7 +249,7 @@ def cmd_init(a) -> None:
             f"TASKHUB_EXT_TOKEN={secrets.token_hex(24)}",
             "# служебный токен команд установки (проверка, подключение Гермеса), когда включён вход по паролю",
             f"TASKHUB_ADMIN_TOKEN={secrets.token_hex(24)}",
-            "# ключ шифрования ключей сервисов («Настройки → Ключи сервисов»); смена — ключи вводить заново",
+            "# ключ шифрования ключей сервисов («Оплаты», блок «Баланс»); смена — ключи вводить заново",
             f"TASKHUB_SECRET_KEY={secrets.token_urlsafe(32)}",
             f"TASKHUB_DB={db.as_posix()}",
             f"TASKHUB_STATIC={(APP / 'app' / 'static').as_posix()}",

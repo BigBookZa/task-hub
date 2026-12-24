@@ -2,7 +2,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, connectStep, type Part, type Settings as S } from "../api";
-import { KeysSection } from "../components/Balances";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { useData, useUi } from "../components/ui";
@@ -15,7 +14,7 @@ const offset = (z: string) => {
   const p = new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((x) => x.type === "timeZoneName");
   return (p?.value || "").replace("GMT", "UTC");
 };
-const SECS: [string, string][] = [["day", "День и время"], ["digests", "Дайджесты"], ["reminders", "Напоминания"], ["keys", "Ключи сервисов"], ["hermes", "Гермес"], ["login", "Вход"], ["conn", "Подключения"]];
+const SECS: [string, string][] = [["day", "День и время"], ["digests", "Дайджесты"], ["reminders", "Напоминания"], ["hermes", "Гермес"], ["login", "Вход"], ["conn", "Подключения"]];
 const seen = (ts: string) => new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -171,9 +170,6 @@ export default function Settings() {
                 <Row title="Задача, которая ждёт другую" sub="сообщить, когда блокирующий шаг выполнен">{tog("notify_unblocked")}</Row>
                 <Row title="Прогрев" sub="напоминание каждый день прогрева в выбранную часть дня">{sel("warmup_part", [["morning", "утро"], ["day", "день"], ["evening", "вечер"]])}</Row>
               </div>
-            </section>
-            <section className="sec" id="keys"><h2>Ключи сервисов</h2><p>Балансы aitunnel, kie, elysiumai.net и других: Task Hub проверяет их раз в час</p>
-              <KeysSection />
             </section>
             <section className="sec" id="hermes"><h2>Гермес</h2><p>Что он может сделать сам, а что только после вашего «Подтвердить»</p>
               <div className="panel">

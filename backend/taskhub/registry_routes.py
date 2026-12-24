@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .kb import registry_articles
+from . import balances as B
 from . import registries as R
 from . import services as S
 from .models import Chain, Record, Registry, Task
@@ -28,6 +29,9 @@ def register(app: FastAPI, SM, cfg) -> None:
     ME = S.ME
 
     def full_reg(db: Session, r: Registry) -> dict:
+        if not (r.opts or {}).get("system") and r.name.strip().lower() == "оплаты":
+            B.find_registry(db)  # «Оплаты», заведённые руками после запуска, — отметку сразу, иначе нет «Баланса»
+            db.commit()
         recs = R._rows(db, r.id)
         return {**R.reg_dict(db, r), "summary": R.summary(db, r.id, recs), "hermes": R.hermes_note(db, r.id),
                 "view_counts": {str(k): v for k, v in R.view_counts(db, r.id, recs).items()},
@@ -50,7 +54,7 @@ def register(app: FastAPI, SM, cfg) -> None:
         pay_tid = (rec.meta or {}).get("pay_task_id")
         if pay_tid:
             add_task(db.get(Task, pay_tid), "оплата")
-        alert_tid = (rec.meta or {}).get("alert_task_id")  # «Пополнить …» у реестра «Балансы»
+        alert_tid = (rec.meta or {}).get("alert_task_id")  # «Пополнить …» у записи «Оплат» со «Следить за балансом»
         if alert_tid:
             add_task(db.get(Task, alert_tid), "пополнение")
         chains: list[dict] = []
@@ -66,9 +70,14 @@ def register(app: FastAPI, SM, cfg) -> None:
                     ts = list(db.scalars(select(Task).where(Task.chain_id == ch.id)))
                     chains.append({"id": ch.id, "name": ch.name, "field": f.name, "total": len(ts),
                                    "done": sum(1 for t in ts if t.state == "done")})
+        pays = R.payments_history(db, rec.id)
+        bal = None
+        if B.is_balance_record(db, rec):
+            bal = {**B.service_dict(db, rec), "readings": B.readings(db, rec.id)}
+            pays = sorted(pays + B.topups(rec), key=lambda x: x["at"] or "", reverse=True)[:12]
         return {**R.rec_dict(rec, fields), "registry": R.reg_brief(db, reg),
                 "titles": R.ref_titles(db, fields, [rec]), "back": back, "tasks": tasks, "chains": chains,
-                "payments": R.payments_history(db, rec.id), "history": R.record_history(db, rec.id)}
+                "payments": pays, "history": R.record_history(db, rec.id), "balance": bal}
 
     # ---------- реестры ----------
 
@@ -155,7 +164,10 @@ def register(app: FastAPI, SM, cfg) -> None:
         if not isinstance(fl, list):
             raise S.ServiceError("Фильтр — список условий")
         # 10 000 строк: готовый JSON быстрее, чем jsonable_encoder FastAPI
-        return JSONResponse(R.list_records(db, rid, fl, q, sort, desc, view))
+        out = R.list_records(db, rid, fl, q, sort, desc, view)
+        if B.is_payments(db.get(Registry, rid)):
+            out["balances"] = B.services_map(db, rid)
+        return JSONResponse(out)
 
     @app.post("/api/registries/{rid}/records")
     def record_create(rid: int, body: dict = Body(default={}), db: Session = Db):

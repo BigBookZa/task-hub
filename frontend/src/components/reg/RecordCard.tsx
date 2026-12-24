@@ -1,10 +1,11 @@
-// Карточка записи справа: значения, «Изменить», у оплат — «Оплачено сегодня» и история оплат, история изменений,
-// задачи и записи, которые ссылаются на эту. Режим «new» — новая запись.
+// Карточка записи справа: значения, «Изменить», у оплат — «Оплачено сегодня» и история оплат (с пополнениями
+// баланса), блок «Баланс» или «Следить за балансом», история изменений, задачи и записи, которые ссылаются на эту.
+// Режим «new» — новая запись.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type RecordCard as Card, type Registry, type Reminder, type Repeat } from "../../api";
 import { CHIP, colorOf, dayRu, isRem, leftWords, REMIND, remindRu, REPEAT_RU, show } from "../../reg";
-import { BalanceBlock } from "../Balances";
+import { BalanceBlock, bmoney, FollowPanel } from "../Balances";
 import { ACTOR_RU, hm, localDay, shortDay } from "../../util";
 import { Icon } from "../Icon";
 import { Empty, useData, useUi } from "../ui";
@@ -84,9 +85,13 @@ function PayBlock({ reg, card, today }: { reg: Registry; card: Card; today: stri
   );
 }
 
-function Values({ reg, card, today, editing, onDone }: { reg: Registry; card: Card | null; today: string; editing: boolean; onDone: (id?: number) => void }) {
+function Values({ reg, card, today, editing, withPay, onDone }: {
+  reg: Registry; card: Card | null; today: string; editing: boolean; withPay: boolean; onDone: (id?: number) => void;
+}) {
   const ui = useUi();
-  const fields = reg.fields.filter((f) => !(reg.pay && f.id === reg.pay.reminder) && !(reg.pay && f.id === reg.pay.money && card));
+  // поля баланса показывает блок «Баланс»; сумму и дату — блок оплаты (у сервиса только с балансом его нет — тогда здесь)
+  const own = reg.fields.filter((f) => !f.opts.sys);
+  const fields = own.filter((f) => withPay || (!(reg.pay && f.id === reg.pay.reminder) && !(reg.pay && f.id === reg.pay.money && card)));
   const init = () => Object.fromEntries(reg.fields.map((f) => [f.id, draftOf(f, card?.data[String(f.id)], card?.titles || {})]));
   const [d, setD] = useState<Record<number, Draft>>(init);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,7 +112,7 @@ function Values({ reg, card, today, editing, onDone }: { reg: Registry; card: Ca
   if (editing) {
     return (
       <section className="panel"><div className="pb edf">
-        {(card ? fields : reg.fields).filter((f) => !f.opts.auto).map((f) => (
+        {(card ? fields : own).filter((f) => !f.opts.auto).map((f) => (
           <div className="field" key={f.id}>
             <label htmlFor={`rf-${f.id}`}>{f.name}{f.required ? " *" : ""}</label>
             <FieldInput id={`rf-${f.id}`} f={f} value={d[f.id]} onChange={(v) => setD({ ...d, [f.id]: v })} onEnter={save}
@@ -165,7 +170,21 @@ export function RecordCardPanel({ reg, recId, today, onClose, onSel }: {
   const c = recId === "new" ? null : card!;
   const sub = c ? reg.fields.filter((f) => f.opts.sub || f.kind === "tasklink").map((f) => show(f, c.data[String(f.id)], c.titles, today)).filter(Boolean)[0] : null;
   const rem = reg.pay && c ? c.data[String(reg.pay.reminder)] : null;
+  const pays = reg.opts.system === "payments";
+  // сервис только с балансом: ни суммы, ни даты платежа — блока оплаты нет, сумму и дату можно вписать через «Изменить»
+  const balOnly = !!(c?.balance && !(isRem(rem) && rem.date) && !(reg.pay?.money && c.data[String(reg.pay.money)]));
   const back = c ? reg.incoming.map((b) => ({ b, xs: c.back[String(b.field_id)] || [] })).filter((x) => x.xs.length) : [];
+  const tasks = c && (c.tasks.length > 0 || c.chains.length > 0) && (
+    <section className="panel"><div className="ph"><b>Задачи</b><span className="muted">{c.tasks.length + c.chains.length}</span></div>
+      <div className="pb tasks">
+        {c.chains.map((ch) => (
+          <Link key={`c${ch.id}`} className="trow" to={`/chains/${ch.id}`}><i className={"ic" + (ch.done === ch.total ? " done" : ch.done ? " prog" : "")} />
+            <span className="t">{ch.name}</span><span className="chip">{ch.done}/{ch.total}</span></Link>))}
+        {c.tasks.map((t) => (
+          <Link key={t.id} className="trow" to={`/task/${t.id}`}><i className={"ic" + (t.state === "done" ? " done" : "")} />
+            <span className="t">{t.title}</span>{t.day && <span className="chip">{shortDay(t.day)}</span>}</Link>))}
+      </div></section>
+  );
   const del = async () => {
     if (!c) return;
     try { await api.deleteRecords([c.id]); ui.toast(`Удалено: «${c.title}»`, { undoLast: true }); onSel(null); } catch (e) { ui.fail(e); }
@@ -174,37 +193,30 @@ export function RecordCardPanel({ reg, recId, today, onClose, onSel }: {
     <aside className="aside rcard" aria-label="Карточка записи">
       <div className="ah">
         <div className="tt"><b>{c ? c.title : `Новая запись`}</b>
-          <span>{c ? (reg.pay && isRem(rem) && rem.date ? `платёж ${dayRu(rem.date, today)} · ${leftWords(rem.date, today)}` : sub || reg.name) : reg.name}</span></div>
+          <span>{c ? (reg.pay && isRem(rem) && rem.date ? `платёж ${dayRu(rem.date, today)} · ${leftWords(rem.date, today)}`
+            : c.balance ? `баланс ${bmoney(c.balance.balance, c.balance.unit)}${c.balance.state ? ` · ${c.balance.state}` : ""}` : sub || reg.name) : reg.name}</span></div>
         {c && !editing && <button className="btn sm r" onClick={() => setEditing(true)}>Изменить</button>}
         <button className="btn sm ghost hcol" onClick={onClose} title="Скрыть карточку" aria-label="Скрыть карточку"><Icon n="fold" /></button>
       </div>
       <div className="rside">
-        {c && reg.pay && !editing && <PayBlock reg={reg} card={c} today={today} />}
-        {c && reg.opts.system === "balances" && !editing && <BalanceBlock recId={c.id} />}
-        <Values reg={reg} card={c} today={today} editing={editing} onDone={(id) => { setEditing(false); if (id) onSel(id); else if (!c) onSel(null); }} />
+        {c && reg.pay && !editing && !balOnly && <PayBlock reg={reg} card={c} today={today} />}
+        {c && pays && !editing && (c.balance ? <BalanceBlock key={c.id} card={c} today={today} /> : <FollowPanel key={c.id} card={c} />)}
+        {pays && tasks}
+        <Values reg={reg} card={c} today={today} editing={editing} withPay={balOnly && editing}
+          onDone={(id) => { setEditing(false); if (id) onSel(id); else if (!c) onSel(null); }} />
         {c && reg.pay && (
           <section className="panel"><div className="ph"><b>История оплат</b>{c.payments.length > 0 && <span className="muted">{c.payments.length}</span>}</div>
             <div className="pb tight">{c.payments.length ? (
-              <table className="phist"><tbody>{c.payments.map((p) => (
-                <tr key={p.group_id}><td className="num">{p.for ? shortDay(p.for) : when(p.at, today)}</td><td>{by(p.actor, p.source)}</td>
-                  <td className="r num">{p.amount || ""}</td></tr>))}</tbody></table>
-            ) : <p className="muted sm">Оплат ещё не отмечали.</p>}</div></section>
+              <table className="phist"><tbody>{c.payments.map((p, i) => (
+                <tr key={p.group_id || `${p.at}-${i}`}><td className="num">{p.for ? shortDay(p.for) : when(p.at, today)}</td><td>{p.kind === "topup" ? p.text : by(p.actor, p.source)}</td>
+                  <td className={"r num" + (p.kind === "topup" ? " up" : "")}>{p.amount || ""}</td></tr>))}</tbody></table>
+            ) : <p className="muted sm">{c.balance ? "Оплат и пополнений ещё не было." : "Оплат ещё не отмечали."}</p>}</div></section>
         )}
         {back.map(({ b, xs }) => (
           <section className="panel" key={b.field_id}><div className="ph"><b>{b.registry}</b><span className="muted">{xs.length} · поле «{b.name}»</span></div>
             <div className="pb links">{xs.map((x) => <Link key={x.id} className="chip" to={`/r/${b.registry_id}?rec=${x.id}`}>{x.title}</Link>)}</div></section>
         ))}
-        {c && (c.tasks.length > 0 || c.chains.length > 0) && (
-          <section className="panel"><div className="ph"><b>Задачи</b><span className="muted">{c.tasks.length + c.chains.length}</span></div>
-            <div className="pb tasks">
-              {c.chains.map((ch) => (
-                <Link key={`c${ch.id}`} className="trow" to={`/chains/${ch.id}`}><i className={"ic" + (ch.done === ch.total ? " done" : ch.done ? " prog" : "")} />
-                  <span className="t">{ch.name}</span><span className="chip">{ch.done}/{ch.total}</span></Link>))}
-              {c.tasks.map((t) => (
-                <Link key={t.id} className="trow" to={`/task/${t.id}`}><i className={"ic" + (t.state === "done" ? " done" : "")} />
-                  <span className="t">{t.title}</span>{t.day && <span className="chip">{shortDay(t.day)}</span>}</Link>))}
-            </div></section>
-        )}
+        {!pays && tasks}
         {c && c.history.length > 0 && (
           <section className="panel"><div className="ph"><b>История</b></div><div className="pb">
             <ul className="tl2">{c.history.slice(0, 8).map((h, i) => (

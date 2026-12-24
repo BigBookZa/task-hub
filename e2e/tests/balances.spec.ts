@@ -1,15 +1,25 @@
-// Этап 1.8.0 «Балансы сервисов»: «Настройки → Ключи сервисов» → «свой сервис» на пробном сервере → ключ после
-// сохранения нигде на странице не виден → баланс ниже порога → задача «Пополнить» в «Моём дне» → реестр «Балансы»
-// и карточка с «Проверить сейчас» → пополнение закрывает задачу. Платёж «за 2 дня» ставит задачу за 2 дня.
-// Без прокрутки на 1366×768 и 1920×1080.
+// 1.8.2 «Балансы в Оплатах»: у записи «Оплат» «Следить за балансом» → «свой сервис» на пробном сервере → ключ после
+// сохранения нигде на странице не виден (только …wxyz) → баланс ниже порога: строка красным, плитка «Ниже порога: 1»,
+// вид «Балансы», задача «Пополнить» в «Моём дне» → пополнение закрывает задачу и пишет «пополнено» в «Историю оплат»
+// → «Не следить» убирает баланс. Раздела «Ключи сервисов» в «Настройках» нет. Платёж «за 2 дня» ставит задачу за
+// 2 дня. Оба вида, карточка и форма — без прокрутки на 1366×768 и 1920×1080.
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { measure } from "./measure";
 
 // снимки для просмотра глазами: TH_SHOTS=<папка>
-const shot = async (page: import("@playwright/test").Page, name: string) => {
+const shot = async (page: Page, name: string) => {
   if (process.env.TH_SHOTS) await page.screenshot({ path: `${process.env.TH_SHOTS}/${name}.png` });
+};
+const SIZES: [number, number][] = [[1366, 768], [1920, 1080]];
+const noScroll = async (page: Page, what: string) => {
+  for (const [w, h] of SIZES) {
+    await page.setViewportSize({ width: w, height: h });
+    expect(await measure(page), `${what} ${w}×${h}`).toEqual([]);
+    await shot(page, `${what.replace(/[^\p{L}\d]+/gu, "-")}-${w}`);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
 };
 
 const KEY = "sk-e2e-SECRETVALUE-9876wxyz";
@@ -29,86 +39,127 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => new Promise<void>((ok) => srv.close(() => ok())));
 
-test("балансы: ключ сервиса → порог → задача «Пополнить» → пополнение закрывает; платёж за 2 дня", async ({ page, request }) => {
+test("балансы в «Оплатах»: следить → порог → «Пополнить» → пополнение в истории → не следить; платёж за 2 дня", async ({ page, request }) => {
   await request.post("/api/dev/reset", { data: { demo: false } });
+  const today = (await (await request.get("/api/counts")).json()).today as string;
+  const inDays = (n: number) => new Date(Date.parse(today + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const reg = await (await request.post("/api/registries/template", { data: { key: "payments" } })).json();
+  expect(reg.opts.system).toBe("payments");
+  const fid = (n: string) => reg.fields.find((f: { name: string }) => f.name === n).id as number;
+  const add = async (values: Record<number, unknown>) =>
+    (await (await request.post(`/api/registries/${reg.id}/records`, { data: { values } })).json()).id as number;
+  await add({ [fid("Сервис")]: "VPS", [fid("Описание")]: "Task Hub и Гермес", [fid("Сумма")]: 1290,
+    [fid("Следующий платёж")]: { date: inDays(20), repeat: "month", remind: 3, task: true } });
+  const sid = await add({ [fid("Сервис")]: "Тест-сервис", [fid("Описание")]: "модели для Гермеса" });
 
-  // 1. «Настройки → Ключи сервисов»: пусто, «Добавить сервис»
-  await page.goto("/settings#keys");
-  const sec = page.locator("section#keys");
-  await expect(sec.getByText("Сервисов пока нет")).toBeVisible();
-  await sec.getByRole("button", { name: "Добавить сервис" }).click();
-  const form = sec.getByLabel("Новый сервис");
+  // 1. Карточка записи без баланса: «Баланс на счёте» → «Следить за балансом» → «свой сервис»
+  await page.goto(`/r/${reg.id}?rec=${sid}`);
+  const card = page.getByRole("complementary", { name: "Карточка записи" });
+  await expect(card.getByText("Баланс на счёте")).toBeVisible();
+  await card.getByRole("button", { name: "Следить за балансом" }).click();
+  const form = card.getByLabel("Следить за балансом");
   await form.getByLabel("Подключение").selectOption("custom");
-  await form.getByLabel("Название").fill("Тест-сервис");
   await form.getByLabel("Адрес проверки баланса").fill(`http://127.0.0.1:${port}/bal`);
   await form.getByLabel("Поле ответа").fill("wallet.rub");
   await form.getByLabel("Единица").fill("₽");
   await form.getByLabel("Ключ API").fill(KEY);
   await form.getByLabel("Порог", { exact: true }).fill("500");
+  await expect(form).toContainText("Гермес видит баланс и порог, ключ — нет");
+  await noScroll(page, "форма следить");
   await form.getByRole("button", { name: "Сохранить и проверить" }).click();
   await expect(page.locator(".toast").filter({ hasText: "«Тест-сервис»: 312 ₽" })).toBeVisible();
 
-  // 2. Строка сервиса: баланс, порог, «ниже порога», последние 4 знака ключа; самого ключа на странице нет
-  const row = sec.locator(".set").filter({ hasText: "Тест-сервис" });
-  await expect(row).toContainText("312 ₽ · порог 500 ₽");
-  await expect(row).toContainText("ниже порога");
-  await expect(row).toContainText("ключ …wxyz");
+  // 2. Блок «Баланс»: 312 ₽ красным, «ниже порога», последние 4 знака ключа; самого ключа на странице нет
+  const bal = card.getByLabel("Баланс", { exact: true });
+  await expect(bal.locator(".balv b.low")).toHaveText("312 ₽");
+  await expect(bal).toContainText("ниже порога");
+  await expect(bal).toContainText("ключ …wxyz");
+  await expect(card.locator(".ah .tt span")).toHaveText("баланс 312 ₽ · ниже порога");
   expect(auth.at(-1)).toBe(`Bearer ${KEY}`);
   expect(await page.content()).not.toContain("SECRETVALUE");
-  await row.getByRole("button", { name: "Изменить" }).click();
-  const keyInput = sec.getByLabel("Подключение «Тест-сервис»").getByLabel("Ключ API");
+  for (const u of ["/api/balances", `/api/records/${sid}`, `/api/registries/${reg.id}/records`, "/api/journal"]) {
+    expect(await (await request.get(u)).text(), u).not.toContain("SECRETVALUE");
+  }
+
+  // 3. Вид «Все»: строка с балансом красным и «Проверить», плитка «Ниже порога: 1», колонки «Напомнить за» нет
+  const row = page.locator(`.svc[data-id="${sid}"]`);
+  await expect(row.locator(".bl.low")).toContainText("312 ₽");
+  await expect(row.locator(".bl.low")).toContainText("ниже 500 ₽");
+  await expect(row.getByRole("button", { name: "Проверить" })).toBeVisible();
+  await expect(page.locator(".svc.hd").first()).not.toContainText("Напомнить за");
+  await expect(page.locator(".svc.hd").first()).toContainText("Баланс");
+  const vps = page.locator(".svc[data-id]").filter({ hasText: "VPS" });
+  await expect(vps.getByRole("button", { name: "Оплачено" })).toBeVisible();
+  await expect(vps.locator(".dash")).toHaveText("—");
+  const low = page.getByRole("button", { name: "Ниже порога: 1" });
+  await expect(low).toHaveClass(/low/);
+  await expect(low).toContainText("Тест-сервис · 312 из 500 ₽");
+  await expect(page.locator(".top .sub")).toHaveText("2 записи · 1 с балансом");
+  await expect(card).not.toContainText("Следующий платёж");  // у сервиса только с балансом — ни суммы, ни даты
+  await noScroll(page, "оплаты все карточка баланса");
+
+  // 4. «Ключ и подключение»: поле ключа пустое, «задан …wxyz», тип password
+  await bal.getByRole("button", { name: "Ключ и подключение" }).click();
+  const edit = card.getByLabel("Следить за балансом");
+  const keyInput = edit.getByLabel("Ключ API");
   await expect(keyInput).toHaveValue("");
   await expect(keyInput).toHaveAttribute("placeholder", /задан …wxyz/);
   await expect(keyInput).toHaveAttribute("type", "password");
+  await expect(edit.getByLabel("Порог", { exact: true })).toHaveValue("500");
   expect(await page.content()).not.toContain("SECRETVALUE");
-  const api = await (await request.get("/api/balances")).text();
-  expect(api).not.toContain("SECRETVALUE");
+  await noScroll(page, "форма ключ и подключение");
+  await edit.getByRole("button", { name: "Отмена" }).click();
 
-  // 3. Без прокрутки страницы на двух размерах (раздел с открытой формой)
-  for (const [w, h] of [[1366, 768], [1920, 1080]]) {
-    await page.setViewportSize({ width: w, height: h });
-    expect(await measure(page), `настройки ${w}×${h}`).toEqual([]);
-    await shot(page, `keys-${w}`);
-  }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  // 5. Плитка «Ниже порога» открывает вид «Балансы»
+  await low.click();
+  await expect(page.getByRole("tab", { name: /Балансы/ })).toHaveAttribute("aria-selected", "true");
+  const brow = page.locator(`.svc.b[data-id="${sid}"]`);
+  await expect(brow).toContainText("312 ₽");
+  await expect(brow).toContainText("500 ₽");
+  await expect(brow.locator(".chip")).toHaveText("ниже порога");
+  await expect(page.locator(".svc.b[data-id]")).toHaveCount(1);  // VPS без баланса в этом виде нет
+  await noScroll(page, "оплаты балансы");
 
-  // 4. «Мой день»: задача «Пополнить» на сегодня
+  // 6. «Мой день»: задача «Пополнить» на сегодня
   await page.goto("/");
   await expect(page.getByRole("listitem").getByText("Пополнить «Тест-сервис» — баланс 312 ₽, порог 500 ₽")).toBeVisible();
 
-  // 5. Реестр «Балансы» и карточка: «Проверить сейчас» после пополнения закрывает задачу
-  const ov = await (await request.get("/api/balances")).json();
-  const recId = ov.items[0].record_id as number;
-  await page.goto(`/r/${ov.registry_id}?rec=${recId}`);
-  await expect(page.locator("h1")).toHaveText("Балансы");
-  const card = page.getByLabel("Баланс", { exact: true });
-  await expect(card).toContainText("312 ₽");
-  await expect(page.getByLabel("Карточка записи")).toContainText("Пополнить «Тест-сервис»");
-  for (const [w, h] of [[1366, 768], [1920, 1080]]) {
-    await page.setViewportSize({ width: w, height: h });
-    expect(await measure(page), `реестр «Балансы» ${w}×${h}`).toEqual([]);
-    await shot(page, `reg-${w}`);
-  }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  // 7. Пополнение: «Проверить сейчас» закрывает задачу, в «Истории оплат» — «пополнено»
+  await page.goto(`/r/${reg.id}?rec=${sid}`);
   balance = 2312;
-  await card.getByRole("button", { name: "Проверить сейчас" }).click();
-  await expect(page.locator(".toast").filter({ hasText: "Баланс: 2 312 ₽" })).toBeVisible();
-  await expect(card).toContainText("2 312 ₽");
+  await card.getByLabel("Баланс", { exact: true }).getByRole("button", { name: "Проверить сейчас" }).click();
+  await expect(page.locator(".toast").filter({ hasText: "«Тест-сервис»: 2 312 ₽" })).toBeVisible();
+  await expect(card.locator(".balv b")).toHaveText("2 312 ₽");
+  await expect(card.locator(".phist")).toContainText("пополнено: 312 → 2 312 ₽");
+  await expect(card.locator(".phist td.up")).toHaveText("+2 000 ₽");
+  await expect(page.getByRole("button", { name: "Ниже порога: 0" })).not.toHaveClass(/low/);
   const tasks = await (await request.get("/api/tasks?q=" + encodeURIComponent("Пополнить"))).json();
   const t = (Array.isArray(tasks) ? tasks : tasks.items)[0];
   expect(t.state).toBe("done");
   const full = await (await request.get(`/api/tasks/${t.id}`)).json();
   expect(JSON.stringify(full.comments)).toContain("Пополнено: 312 → 2 312 ₽");
 
-  // 6. Платёж «за 2 дня»: задача «Оплатить» встаёт в «Мой день» за 2 дня до даты
-  const today = (await (await request.get("/api/counts")).json()).today as string;
-  const due = new Date(Date.parse(today + "T00:00:00Z") + 2 * 864e5).toISOString().slice(0, 10);
-  const reg = await (await request.post("/api/registries", { data: { name: "Оплаты", fields: [
+  // 8. «Не следить»: блок «Баланс» уходит, в строке — «—», ключа больше нет
+  await card.getByLabel("Баланс", { exact: true }).getByRole("button", { name: "Ключ и подключение" }).click();
+  await card.getByRole("button", { name: "Не следить" }).click();
+  await expect(page.locator(".toast").filter({ hasText: "«Тест-сервис»: баланс больше не проверяется" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Следить за балансом" })).toBeVisible();
+  await expect(card.getByLabel("Баланс", { exact: true })).toHaveCount(0);
+  await expect(page.locator(`.svc[data-id="${sid}"] .bl`)).toHaveCount(0);
+  expect((await (await request.get("/api/balances")).json()).items).toEqual([]);
+
+  // 9. «Настройки»: раздела «Ключи сервисов» нет
+  await page.goto("/settings");
+  await expect(page.locator("section#keys")).toHaveCount(0);
+  await expect(page.getByText("Ключи сервисов")).toHaveCount(0);
+
+  // 10. Платёж «за 2 дня»: задача «Оплатить» встаёт в «Мой день» за 2 дня до даты
+  const r2 = await (await request.post("/api/registries", { data: { name: "Счета", fields: [
     { name: "Сервис", kind: "text" }, { name: "Сумма", kind: "money" }, { name: "Следующий платёж", kind: "reminder" }] } })).json();
-  const fid = (n: string) => reg.fields.find((f: { name: string }) => f.name === n).id as number;
-  const rec = await (await request.post(`/api/registries/${reg.id}/records`, { data: { values: {
-    [fid("Сервис")]: "VPS", [fid("Сумма")]: 1290, [fid("Следующий платёж")]: { date: due } } } })).json();
-  await page.goto(`/r/${reg.id}?rec=${rec.id}`);
+  const f2 = (n: string) => r2.fields.find((f: { name: string }) => f.name === n).id as number;
+  const rec = await (await request.post(`/api/registries/${r2.id}/records`, { data: { values: {
+    [f2("Сервис")]: "Домен", [f2("Сумма")]: 990, [f2("Следующий платёж")]: { date: inDays(2) } } } })).json();
+  await page.goto(`/r/${r2.id}?rec=${rec.id}`);
   const sel = page.getByLabel("Задача и напоминание");
   await expect(sel).toHaveValue("0");  // по умолчанию — в день платежа
   await sel.selectOption("2");
@@ -117,9 +168,9 @@ test("балансы: ключ сервиса → порог → задача «
   await expect(page.locator(".toast").filter({ hasText: "Сохранено" })).toBeVisible();
   expect((await (await request.post("/api/dev/tick")).json()).tasks).toBe(1);
   await page.goto("/");
-  await expect(page.getByRole("listitem").getByText(/Оплатить «VPS» — 1\s290\s₽ до/)).toBeVisible();
+  await expect(page.getByRole("listitem").getByText(/Оплатить «Домен» — 990\s₽ до/)).toBeVisible();
 
-  // 7. «Настройки → Напоминания»: значение для новых платежей
+  // 11. «Настройки → Напоминания»: значение для новых платежей
   await page.goto("/settings#reminders");
   await expect(page.getByLabel("pay_remind_days")).toHaveValue("0");
   console.log("BALANCES E2E OK");
