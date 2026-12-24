@@ -73,6 +73,8 @@ async function open(page: Page, path: string) {
 
 for (const state of ["demo", "empty"] as const) {
   test(`без прокрутки: ${state}`, async ({ page, request }) => {
+    // все экраны на двух размерах: демо идёт 54–60 с и упиралось в общий предел 60 с (24.12.2026)
+    test.setTimeout(180_000);
     await request.post("/api/dev/reset", { data: { demo: state === "demo" } });
     const bad: string[] = [];
     for (const size of SIZES) {

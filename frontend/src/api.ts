@@ -327,14 +327,30 @@ const qs = (p: Record<string, unknown>) => {
   return t ? "?" + t : "";
 };
 
-const get = <T,>(url: string) => fetch(url).then(async (r) => {
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    needLogin(r.status, d);
-    throw new ApiError(r.status, d);
+// Какие GET-адреса загрузчик запросил сразу, до первого await: по ним useData находит свой прошлый ответ.
+let tracked: string[] | null = null;
+export function trackGets<T>(f: () => T): [T, string[]] {
+  const prev = tracked;
+  const mine: string[] = [];
+  tracked = mine;
+  try {
+    return [f(), mine];
+  } finally {
+    tracked = prev;
   }
-  return d as T;
-});
+}
+
+const get = <T,>(url: string) => {
+  tracked?.push(url);
+  return fetch(url).then(async (r) => {
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      needLogin(r.status, d);
+      throw new ApiError(r.status, d);
+    }
+    return d as T;
+  });
+};
 
 export type HermesState = "think" | "write" | "work" | "wait" | "error" | "done";
 export interface HermesJob {

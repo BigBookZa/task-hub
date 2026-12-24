@@ -20,7 +20,7 @@ export default function GoalForm() {
   const nav = useNavigate();
   const [src] = useData(api.goalSources);
   const [list] = useData(api.goals);
-  const [goal] = useData(() => (editId ? api.goal(editId) : Promise.resolve(undefined)), [editId]);
+  const [goal] = useData(() => (editId ? api.goal(editId) : Promise.resolve(undefined)), [editId], { fresh: true });
 
   const [name, setName] = useState("");
   const [kind, setKind] = useState<GoalKind>("accum");

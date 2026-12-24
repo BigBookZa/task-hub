@@ -21,8 +21,8 @@ export default function KbEdit() {
   const aid = id ? Number(id) : null;
   const [sp] = useSearchParams();
   const pid = sp.get("p") ? Number(sp.get("p")) : null;
-  const [art] = useData(() => (aid ? api.article(aid) : Promise.resolve(null)), [aid]);
-  const [pb] = useData(() => (pid ? api.proposalBody(pid) : Promise.resolve(null)), [pid]);
+  const [art] = useData(() => (aid ? api.article(aid) : Promise.resolve(null)), [aid], { fresh: true });
+  const [pb] = useData(() => (pid ? api.proposalBody(pid) : Promise.resolve(null)), [pid], { fresh: true });
   if (aid && (!art || (pid && !pb))) return <Shell><div className="top"><h1>Справочник</h1></div></Shell>;
   return <Editor key={`${aid}-${pid}`} art={art || null} initBody={pb?.body} initNote={pb?.note} pid={pid}
     kind={(sp.get("kind") as ArticleKind) || "guide"} />;

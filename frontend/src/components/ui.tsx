@@ -1,6 +1,6 @@
 // Общие кусочки интерфейса: пустое состояние, окно, сообщения с «Отменить», откат с конфликтом, выбор даты.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { api, ApiError, onChange, type Conflict } from "../api";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { api, ApiError, onChange, trackGets, type Conflict } from "../api";
 import { addDays, wdShort } from "../util";
 import { Icon } from "./Icon";
 
@@ -114,17 +114,43 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
 // ---------- загрузка данных ----------
 
-/** Загружает данные и перезагружает их после любого изменения через API. */
-export function useData<T>(load: () => Promise<T>, deps: unknown[] = []): [T | undefined, () => void, unknown] {
+// Последний ответ каждого загрузчика. Каждая страница рисует оболочку заново, и без этого на каждом переходе по
+// меню пустело всё — список реестров, счётчики, страница — пока не придёт ответ (через интернет 0,1–0,5 с).
+// Теперь сразу видны прошлые данные, свежие встают на их место. Ключ — запрошенные GET-адреса и текст загрузчика.
+const last = new Map<string, unknown>();
+const LAST_MAX = 300;
+const remember = (k: string, d: unknown) => {
+  last.delete(k);
+  last.set(k, d);
+  if (last.size > LAST_MAX) last.delete(last.keys().next().value as string);
+};
+
+/** Загружает данные и перезагружает их после любого изменения через API. Пока идёт первый ответ — прошлые данные
+ * того же запроса; fresh — только свежие (форма правки заполняется из них один раз и не должна взять старое). */
+export function useData<T>(load: () => Promise<T>, deps: unknown[] = [], opts?: { fresh?: boolean }): [T | undefined, () => void, unknown] {
   const [data, setData] = useState<T>();
   const [err, setErr] = useState<unknown>();
   const ref = useRef(load);
   ref.current = load;
-  const reload = useCallback(() => {
-    ref.current().then((d) => { setData(d); setErr(undefined); }, setErr);
-  }, []);
+  const fresh = !!opts?.fresh;
+  const seq = useRef(0);
+  const run = useCallback((first: boolean) => {
+    const f = ref.current;
+    const n = ++seq.current;
+    const [p, urls] = trackGets(f);
+    const key = urls.length ? urls.join(" ") + "|" + String(f) : "";
+    if (first && key && !fresh && last.has(key)) { setData(last.get(key) as T); setErr(undefined); }
+    // ответ запуска, который уже сменился новым (другие параметры, перечитка), на экран не попадает: иначе пустой
+    // ответ раннего запуска затирал данные позднего
+    p.then((d) => {
+      if (key) remember(key, d);
+      if (n === seq.current) { setData(d); setErr(undefined); }
+    }, (e) => { if (n === seq.current) setErr(e); });
+  }, [fresh]);
+  const reload = useCallback(() => run(false), [run]);
+  // до отрисовки: прошлые данные встают раньше, чем экран успеет показаться пустым
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(reload, deps);
+  useLayoutEffect(() => run(true), deps);
   useEffect(() => onChange(reload), [reload]);
   return [data, reload, err];
 }

@@ -1,6 +1,6 @@
 // Импорт: CSV-файл или вставка списка (строка — запись). Предпросмотр первых строк, выбор колонка → поле,
 // совпадение по уникальному полю обновляет запись. Весь импорт откатывается одним «Откатить».
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type ImportPreview, type ImportResult, type Registry } from "../../api";
 import { plural } from "../../util";
 import { Dialog, useUi } from "../ui";
@@ -22,16 +22,23 @@ export function ImportDialog({ reg, onClose, startPaste }: { reg: Registry; onCl
   const [map, setMap] = useState<Record<string, number | null>>({});
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<ImportResult | null>(null);
+  // для какого текста и заголовков уже есть предпросмотр: заголовки, которые угадал сам предпросмотр, второго запроса
+  // не делают — иначе его ответ сбрасывал колонки, выбранные сразу после загрузки файла
+  const shown = useRef("");
   useEffect(() => {
-    if (!text.trim()) { setPv(null); return; }
+    if (!text.trim()) { setPv(null); shown.current = ""; return; }
+    if (shown.current === `${header}|${text}`) return;
+    let alive = true;
     const t = window.setTimeout(() => {
       api.importPreview(reg.id, text, header).then((p) => {
+        if (!alive) return; // текст или заголовки уже сменились — ждём ответ на новые
+        shown.current = `${header ?? p.header}|${text}`;
         setPv(p);
         if (header === undefined) setHeader(p.header);
         setMap(Object.fromEntries(p.columns.map((c) => [String(c.index), c.field_id])));
-      }, ui.fail);
+      }, (e) => { if (alive) ui.fail(e); });
     }, 250);
-    return () => window.clearTimeout(t);
+    return () => { alive = false; window.clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, header, reg.id]);
   const key = reg.fields.find((f) => f.unique && Object.values(map).includes(f.id));

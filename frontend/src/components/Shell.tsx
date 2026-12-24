@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { api, type ChatScope } from "../api";
-import { Chat } from "./Chat";
+import { Chat, chatPeek } from "./Chat";
 import { useHermes } from "./HermesBar";
 import { Icon } from "./Icon";
 import { useData } from "./ui";
@@ -68,8 +68,8 @@ export function ScopeLabel({ info, connected }: { info: ChatScope | null; connec
  * прямо сейчас, видно в строке сверху. */
 function Hermes({ scope, loading, onFold }: { scope: string; loading?: boolean; onFold: () => void }) {
   const connected = !!useHermes()?.connected;
-  const [info, setInfo] = useState<ChatScope | null>(null);
-  useEffect(() => setInfo(null), [scope]);
+  const [info, setInfo] = useState<ChatScope | null>(() => chatPeek(scope)?.scope ?? null);
+  useEffect(() => setInfo(chatPeek(scope)?.scope ?? null), [scope]);
   return (
     <aside className="aside" aria-label="Гермес">
       <div className="ah">

@@ -321,6 +321,7 @@ const modes = {
   "planned-tests": () => plannedTests(),
   "planned-e2e": () => { frontendBuild(); playwright("planned", "PLANNED E2E OK"); },
   "no-scroll": () => playwright("no-scroll", "NO-SCROLL OK"),
+  "nav-e2e": () => { frontendBuild(); playwright("nav", "NAV E2E OK"); },
   hbar: () => playwright("hbar", "HBAR OK"),
   registries: () => playwright("registries", "REGISTRIES OK"),
   goals: () => playwright("goals", "GOALS OK"),

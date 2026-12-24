@@ -280,9 +280,17 @@ function NotConfigured() {
     text={`Task Hub не знает адрес API-сервера Гермеса. ${connectStep(meta?.dev, " и перезапустите Task Hub")}.`} />;
 }
 
+// Последний ответ чата по области: при переходе по меню панель сразу показывает прошлый разговор, а не пустую.
+const lastChat = new Map<string, ChatState>();
+/** Прошлое состояние чата области — без «идёт ход»: идёт ли он сейчас, скажет свежий ответ. */
+export function chatPeek(scope: string, view: number | null = null): ChatState | null {
+  const c = lastChat.get(`${scope}|${view ?? ""}`);
+  return c ? { ...c, busy: false, pending: null } : null;
+}
+
 export function Chat({ scope, connected, onInfo }: { scope: string; connected: boolean; onInfo?: (s: ChatScope | null) => void }) {
   const ui = useUi();
-  const [st, setSt] = useState<ChatState | null>(null);
+  const [st, setSt] = useState<ChatState | null>(() => chatPeek(scope));
   const [live, setLive] = useState<Live | null>(null);
   const [text, setText] = useState("");
   const [menu, setMenu] = useState<"cmd" | "task" | null>(null);
@@ -295,7 +303,7 @@ export function Chat({ scope, connected, onInfo }: { scope: string; connected: b
   const kind = scope.split(":")[0];
   const isTask = kind === "task";
 
-  const load = useCallback(() => api.chat(scope, view ?? undefined).then((r) => { setSt(r); onInfo?.(r.scope); }).catch(() => {}), [scope, view, onInfo]);
+  const load = useCallback(() => api.chat(scope, view ?? undefined).then((r) => { lastChat.set(`${scope}|${view ?? ""}`, r); setSt(r); onInfo?.(r.scope); }).catch(() => {}), [scope, view, onInfo]);
 
   const attach = useCallback(() => {
     es.current?.close();
@@ -332,7 +340,7 @@ export function Chat({ scope, connected, onInfo }: { scope: string; connected: b
 
   useEffect(() => {
     setLive(null);
-    setSt(null);
+    setSt(chatPeek(scope, view));
     setFresh(false);
     setPast(false);
     load().then(() => {});
