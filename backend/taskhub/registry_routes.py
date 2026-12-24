@@ -50,6 +50,9 @@ def register(app: FastAPI, SM, cfg) -> None:
         pay_tid = (rec.meta or {}).get("pay_task_id")
         if pay_tid:
             add_task(db.get(Task, pay_tid), "оплата")
+        alert_tid = (rec.meta or {}).get("alert_task_id")  # «Пополнить …» у реестра «Балансы»
+        if alert_tid:
+            add_task(db.get(Task, alert_tid), "пополнение")
         chains: list[dict] = []
         for f in fields:
             v = (rec.data or {}).get(str(f.id))

@@ -249,6 +249,17 @@
 .set .pair{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;width:100%}
 .set .tt{display:flex;align-items:center;gap:10px;justify-content:flex-end}
 .set .tm{width:96px}
+/* «Ключи сервисов» и блок «Баланс» */
+.kform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:4px 16px 14px;border-top:1px dashed var(--line)}
+.kform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-2);min-width:0}
+.kform .w2{grid-column:1 / -1}
+.kform .row-btns{display:flex;gap:8px;flex-wrap:wrap}
+.set .err,.bal .err,p.err{color:var(--red-text)}
+.set small .bpart{white-space:nowrap}
+.set small .err{display:block}
+.bal-v{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.bal-v b{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.bal .row-btns{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
 .conn{display:flex;align-items:center;gap:10px}
 .parts{display:grid;grid-template-columns:70px 1fr auto 1fr;gap:6px;align-items:center;font-size:13.5px}
 

@@ -41,6 +41,9 @@ export const leftWords = (iso: string, today: string) => {
   return `через ${n} ${plural(n, "день", "дня", "дней")}`;
 };
 export const daysRu = (n: number) => (n === 0 ? "в день платежа" : `${n} ${plural(n, "день", "дня", "дней")}`);
+/** «Задача и напоминание»: в день платежа / за N дней. */
+export const remindRu = (n: number) => (n === 0 ? "в день платежа" : `за ${n} ${plural(n, "день", "дня", "дней")}`);
+export const REMIND = [0, 1, 2, 3, 5, 7, 10, 14, 30];
 
 export const isRem = (v: Value): v is Reminder => !!v && typeof v === "object" && "repeat" in v;
 

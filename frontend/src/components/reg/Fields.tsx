@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type Color, type FieldKind, type RegField, type Registry, type Repeat, type StatusValue } from "../../api";
-import { CHIP, COMPAT, daysRu, KIND_GLYPH, KIND_HINT, REPEAT_RU, SECRET_RE } from "../../reg";
+import { CHIP, COMPAT, KIND_GLYPH, KIND_HINT, REMIND, remindRu, REPEAT_RU, SECRET_RE } from "../../reg";
 import { plural } from "../../util";
 import { Icon } from "../Icon";
 import { useData, useUi } from "../ui";
@@ -13,7 +13,6 @@ const KINDS: [FieldKind, string][] = [["text", "Текст"], ["number", "Чис
   ["ref", "Ссылка на запись"], ["tasklink", "Ссылка на задачу или цепочку"]];
 const COLORS: Color[] = ["gray", "teal", "amber", "red", "blue", "violet"];
 const COLOR_RU: Record<Color, string> = { gray: "серый", teal: "зелёный", amber: "жёлтый", red: "красный", blue: "синий", violet: "фиолетовый" };
-const REMIND = [0, 1, 2, 3, 5, 7, 10, 14, 30];
 
 function sub(reg: Registry, f: RegField) {
   const s: string[] = [];
@@ -33,7 +32,7 @@ function Values({ f, names }: { f: RegField; names: Record<number, string> }) {
   }
   if (f.kind === "ref") return <>реестр <Link to={`/r/${f.opts.registry_id}`}>«{names[f.opts.registry_id!] || "?"}»</Link> · одна запись</>;
   if (f.kind === "tasklink") return <span className="muted">задача или цепочка любого шаблона</span>;
-  if (f.kind === "reminder") return <span className="muted">за {daysRu(f.opts.remind ?? 3)} · {REPEAT_RU[f.opts.repeat || "month"]}</span>;
+  if (f.kind === "reminder") return <span className="muted">задача {f.opts.remind == null ? "— как в настройках" : remindRu(f.opts.remind)} · {REPEAT_RU[f.opts.repeat || "month"]}</span>;
   if (f.kind === "date" && f.opts.auto) return <span className="muted">{f.opts.auto === "created" ? "дата создания" : "дата последней правки"}</span>;
 
   return <span className="muted">—</span>;
@@ -72,14 +71,14 @@ function Panel({ reg, field, regs, onDone }: { reg: Registry; field: RegField | 
   const [kind, setKind] = useState<FieldKind>(field?.kind || "text");
   const [values, setValues] = useState<StatusValue[]>(field?.opts.values || [{ v: "новый", c: "gray" }, { v: "готов", c: "teal" }]);
   const [target, setTarget] = useState<number | "">(field?.opts.registry_id ?? (regs.find((r) => r.id !== reg.id)?.id || ""));
-  const [remind, setRemind] = useState(field?.opts.remind ?? 3);
+  const [remind, setRemind] = useState(field?.opts.remind ?? -1);  // -1 — как в «Настройках → Напоминания»
   const [repeat, setRepeat] = useState<Repeat>(field?.opts.repeat || "month");
   const [unique, setUnique] = useState(!!field?.unique);
   const [preview, setPreview] = useState<{ ok: number; bad: number; examples: string[] } | null>(null);
   useEffect(() => {
     setName(field?.name || ""); setKind(field?.kind || "text"); setUnique(!!field?.unique);
     setValues(field?.opts.values || [{ v: "новый", c: "gray" }, { v: "готов", c: "teal" }]);
-    setRemind(field?.opts.remind ?? 3); setRepeat(field?.opts.repeat || "month"); setPreview(null);
+    setRemind(field?.opts.remind ?? -1); setRepeat(field?.opts.repeat || "month"); setPreview(null);
     if (field?.opts.registry_id) setTarget(field.opts.registry_id);
   }, [field]);
   useEffect(() => {
@@ -90,7 +89,7 @@ function Panel({ reg, field, regs, onDone }: { reg: Registry; field: RegField | 
   const opts = () => {
     if (kind === "status") return { values };
     if (kind === "ref") return { registry_id: target || undefined };
-    if (kind === "reminder") return { remind, repeat };
+    if (kind === "reminder") return { remind: remind < 0 ? null : remind, repeat };
     return {};
   };
   const save = async () => {
@@ -146,14 +145,15 @@ function Panel({ reg, field, regs, onDone }: { reg: Registry; field: RegField | 
         )}
         {kind === "reminder" && (!field || field.kind === "reminder") && (<>
           <div className="sub2">
-            <div className="field"><label htmlFor="nf-rem">Напомнить за</label>
+            <div className="field"><label htmlFor="nf-rem">Задача и напоминание</label>
               <select id="nf-rem" className="inp" value={remind} onChange={(e) => setRemind(+e.target.value)}>
-                {REMIND.map((n) => <option key={n} value={n}>{daysRu(n)}</option>)}</select></div>
+                <option value={-1}>как в настройках</option>
+                {REMIND.map((n) => <option key={n} value={n}>{remindRu(n)}</option>)}</select></div>
             <div className="field"><label htmlFor="nf-rep">Повтор</label>
               <select id="nf-rep" className="inp" value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
                 {(Object.keys(REPEAT_RU) as Repeat[]).map((k) => <option key={k} value={k}>{k === "none" ? "без повтора" : `каждый ${REPEAT_RU[k]}`.replace("каждый неделя", "каждую неделю")}</option>)}</select></div>
           </div>
-          <p className="muted sm">У записи появится кнопка «Оплачено»: дата сдвинется на период, Гермес напомнит в дайджесте и в Telegram.</p>
+          <p className="muted sm">У записи появится кнопка «Оплачено»: дата сдвинется на период. В выбранный день — задача «Оплатить» в «Мой день», строка в дайджесте и сообщение в Telegram.</p>
         </>)}
         {["text", "number", "url"].includes(kind) && (
           <label className="rowtg"><span>Уникальное — не бывает двух записей с одним значением; импорт по нему обновляет</span>

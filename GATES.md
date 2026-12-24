@@ -1,76 +1,65 @@
-# Безопасность и сервер task.example.com — гейты
+# Task Hub 1.8.0 — балансы сервисов и платежи «за N дней» — гейты
 
-Решения пользователя 22–23.12.2026 (аудит безопасности, grilling): исправить все находки, включая низкие, до выкладки
-на сервер; проверку имени сервера — сначала на этом ПК (`E:\TaskHub`). Вход — пароль, сессия 30 дней, блокировка после
-5 неудачных попыток, хранится только хэш пароля, с нового устройства — ещё код из приложения (TOTP). Адрес —
-`https://task.example.com:4443` (23.12.2026 пользователь выбрал отдельный порт, чтобы 443 и xray не трогать): свой nginx
-только на 4443, сертификат Let's Encrypt с автопродлением. В профиле Гермеса taskhub нет набора `web`; Task Hub на сервере — отдельный пользователь `taskhub`,
-Гермеса не трогаем, только сообщаем, от чьего имени он работает. Ограничения Гермеса на стороне Task Hub: откат
-через MCP — только своих действий и без force; лимит изменений за один заход; при «Удаление и архив — спрашивать»
-архив от Гермеса становится предложением; имена объектов в системном сообщении — только номерами.
+Решения пользователя 24.12.2026 (grilling, «Все принимаю», «все принимаю, как сделаешь и проверишь установи на сервер»):
+баланс проверяет сам Task Hub раз в час, кнопка «Проверить сейчас»; данные — в реестре «Балансы» (баланс, единица,
+порог суммой, порог в днях, «Хватит на ≈ N дней», проверено, состояние, где пополнить); ключи — в «Настройки → Ключи
+сервисов», только ввод, в базе зашифрованы ключом из окружения, не видны интерфейсу, MCP и Гермесу, в файл переноса не
+попадают; порог сработал — задача «Пополнить …» на сегодня и сообщение в Telegram, одна на срабатывание; баланс выше
+порога — задача закрывается сама с «Пополнено: было → стало»; закрыта руками — новой нет, пока баланс не поднимется и
+снова не упадёт; 3 неудачи проверки подряд — одно сообщение; Гермес видит балансы, ключи — нет; подключения aitunnel
+(₽), kie (кредиты), elysiumai.net ($), «свой сервис» (адрес, заголовок, поле ответа) и «вручную» (30 дней без
+обновления — «давно не обновляли»); у aitunnel следим за балансом счёта, бюджет ключа — рядом. Платежи: у каждого
+своё «Задача и напоминание — за N дней» (в день платежа, за 1 день, за N), значение для новых — в «Настройки →
+Напоминания», по умолчанию «в день платежа»; сообщение в день задачи, ещё одно в день платежа, если не оплачено.
+После проверок — установка на сервер task.example.com:4443.
 
-Прежние реестры: установочник — docs/gates-installer.md (открыт G7), этап 6 — docs/gates-stage6.md.
+Прежний реестр (безопасность и сервер) — docs/gates-security.md.
 
-OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, installer/**, hermes-profile/**, deploy/**, VERSION, .gitignore, GATES.md
+OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, installer/**, deploy/**, hermes-profile/**, VERSION, GATES.md
 
-- [x] G1: тесты бэкенда проходят, среди них новые проверки безопасности и ограничений Гермеса
+- [x] G1: тесты бэкенда проходят целиком
   CHECK: node build/run.mjs backend-tests
   EXPECT: BACKEND TESTS OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=afe94a8544e45d536f08c4fee56d379aa52d01f48e6b4ee9bd5188c9f82aae46; exit=0; EXPECT=matched; output-sha256=101a098f6b50f14b2f6869d99979ff97297d2897d7e8a6a2f91c7fcc610fe50a; output-bytes=307; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=afe94a8544e45d536f08c4fee56d379aa52d01f48e6b4ee9bd5188c9f82aae46; exit=0; EXPECT=matched; output-sha256=a3b40f0d27cbaad3b078d619257590bbcb15386eaf182bf1628149cf69c19340; output-bytes=307; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G2: фронтенд собирается без ошибок TypeScript
+- [x] G2: проверки балансов и платежей в бэкенде (не меньше 20 тестов): разбор ответов aitunnel, kie (code в теле), elysiumai, «свой сервис» по полю ответа; ошибки 401/429/сеть без ключа и тела в тексте; ключ шифруется, в ответах API, в данных записи и в инструментах MCP его нет, без ключа шифрования ввести ключ нельзя; «свой сервис» только https и не на внутренние адреса, перенаправления не выполняются; порог суммой и днями — одна задача и одно сообщение, рост выше порога закрывает задачу с «Пополнено», закрытая руками не повторяется до восстановления; 3 неудачи — одно сообщение; «вручную» — порог при правке и «давно не обновляли» через 30 дней; «Хватит на» по расходу без учёта пополнений; платёж «за 2 дня» — задача и сообщение за 2 дня, ещё сообщение в день платежа; новый платёж берёт значение из настроек; файл переноса без ключей
+  CHECK: node build/run.mjs balances
+  EXPECT: BALANCES TESTS OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=4ce3a9a23f1068c5cbb95fd1243ddb8a796ace9f455a896694b7019b32fd2db7; exit=0; EXPECT=matched; output-sha256=7a710cbc05c06351e2dff136b1df59c23b927be39ed911c0311a45d78ca48c74; output-bytes=133; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
+
+- [x] G3: фронтенд собирается без ошибок TypeScript
   CHECK: node build/run.mjs frontend-build
   EXPECT: FRONTEND BUILD OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=02f613bc6975869bd40d1712bc62abb7f4752ae70b74dacd8a5578dd9b6ca068; exit=0; EXPECT=matched; output-sha256=33423b82fb62161f678e131301ff5b847884f7a3572f6bdd37b6f3373349e3c8; output-bytes=698; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=02f613bc6975869bd40d1712bc62abb7f4752ae70b74dacd8a5578dd9b6ca068; exit=0; EXPECT=matched; output-sha256=e210736f458745a18e386d3adc4b539146594a980e57442681bdeb6c13b9e044; output-bytes=699; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G3: живой Task Hub с обязательным входом (uvicorn на пробном порту): чужое имя сервера — 400; POST с чужого Origin и Sec-Fetch-Site cross-site — 403; без входа /api/* — 401, /api/health — 200; вход по ссылке настройки с паролем и кодом TOTP, новое устройство без кода не входит, доверенное — по паролю; 5 неудач — блокировка; cookie HttpOnly, SameSite=Strict; заголовки CSP с frame-ancestors 'none', nosniff, Referrer-Policy; /api/docs и openapi — 404; тело JSON больше 2 МБ и скриншот больше 10 МБ — 413; положительный контроль: свой Origin проходит
-  CHECK: node build/security-check.mjs
-  EXPECT: SECURITY OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=1bc109cfb05402db2924d33f9e7e1588ee6eb216c0dfc879bc3403d74843321d; exit=0; EXPECT=matched; output-sha256=7039857a9790250e0083ed37c9ea99b4a103a044b8e94a104fb9c9929b725be0; output-bytes=1516; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
+- [x] G4: в браузере: «Настройки → Ключи сервисов» — добавить «свой сервис» на пробный сервер, ключ после сохранения нигде на странице не виден (только последние 4 знака), «Проверить сейчас» — баланс в реестре «Балансы», ниже порога — задача «Пополнить …» в «Моём дне»; платёж с «за 2 дня» ставит задачу за 2 дня до даты; новые экраны без прокрутки на 1366×768 и 1920×1080
+  CHECK: node build/run.mjs balances-e2e
+  EXPECT: BALANCES E2E OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=6257b33bae8e2ac99290365ea13ad73bd6b1860fc6dfea7fd48c81a28e535dd4; exit=0; EXPECT=matched; output-sha256=a24ab246c22cf46b925ed2a0745691389c42ef9ac226c3b58c7ea315c42e8a70; output-bytes=1228; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G4: ограничения Гермеса на стороне Task Hub через настоящий MCP: undo чужой (пользовательской) группы — отказ, force не действует; изменения сверх hermes_bulk_limit за один заход — отказ с подсказкой propose_changes; archive_task и resolve_carry(archive) при hermes_delete=ask — карточка «Подтвердить», задача не в архиве; системное сообщение и подсказка «Что сделано» не содержат названий объектов
-  CHECK: node build/run.mjs guards
-  EXPECT: GUARDS OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=e918f230749fb0bce580cfeeb394006574e7d320895e63fe666bcdcdda3eada2; exit=0; EXPECT=matched; output-sha256=6d5fd286269543afe33050c97cd3efc24bc7e079be85b92be02f6c594ad71826; output-bytes=123; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
-
-- [x] G5: вход в браузере: страница настройки по одноразовой ссылке (пароль дважды, QR и код), после входа виден «Мой день»; выход; вход с другого устройства требует код; «Настройки → Вход» — устройства, «Забыть», «Выйти везде», смена пароля
-  CHECK: node build/run.mjs auth
-  EXPECT: AUTH E2E OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=c228a0666a885bed658388bc78745c7508408dddc24d3e4beaeb2e7eaae3a6a7; exit=0; EXPECT=matched; output-sha256=d00fe1886800380c23671f54a57cd59a1d298d6f4d9a18cc81a8539272d1a828; output-bytes=938; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
-
-- [x] G6: прежние сценарии в браузере не сломаны: этап 1, строка Гермеса, реестры, цели, справочник (картинки только свои, внешние ссылки только https? с noopener), чат, прокрутка
-  CHECK: node build/run.mjs e2e && node build/run.mjs hbar && node build/run.mjs registries && node build/run.mjs goals && node build/run.mjs kb && node build/run.mjs chat && node build/run.mjs no-scroll
+- [x] G5: прежние сценарии в браузере не сломаны: этап 1, строка Гермеса, реестры, цели, справочник, чат, вход, прокрутка
+  CHECK: node build/run.mjs e2e && node build/run.mjs hbar && node build/run.mjs registries && node build/run.mjs goals && node build/run.mjs kb && node build/run.mjs chat && node build/run.mjs auth && node build/run.mjs no-scroll
   EXPECT: NO-SCROLL OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=ef9260b512f85edb1a717f6684e8ad95a3176ce72d87827ee954ad23bffd1835; exit=0; EXPECT=matched; output-sha256=e1d90a0319f7782cc7ff1d8476ac1a53600d7b3156c1cf1bf7c1522eaf6b3679; output-bytes=5959; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=4562b0fa2ce1d75d1d7a3d3153da69dce2e223348d6e4737abc5d28721329f2c; exit=0; EXPECT=matched; output-sha256=e7bff2c2fd84f4c767bfcb43b13e37a7ae4230976085cfd6478aac463cf9b4f6; output-bytes=6897; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G7: в исходниках нет набора web у профиля taskhub (подключение Гермеса, инструкция, проверка профиля), у установочника нет users-modify, секрет webhook не передаётся в командной строке, распаковка файла переноса не выходит за папку files (проба с «../»), pyyaml закреплён, файлы переноса и .env-копии в .gitignore
-  CHECK: node build/static-checks.mjs
+- [x] G6: безопасность не просела: живая проверка входа и защиты, ограничения Гермеса через MCP, статические проверки (среди них: маршруты ключей не в MCP, ключ не пишется в журнал)
+  CHECK: node build/security-check.mjs && node build/run.mjs guards && node build/static-checks.mjs
   EXPECT: STATIC OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=8fa943ae98ee3b0ff97a3d3e33fe498be387c2ac7d3f8323562dcc4eab8f77e8; exit=0; EXPECT=matched; output-sha256=67200e310980f49b61664ddb361712551a09763c8df673d43536782ca3376cc4; output-bytes=1531; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7225ee67644f3f74bb22eef169c40d55f5bdfd4b0cc7ad66f5369b50e0543653; exit=0; EXPECT=matched; output-sha256=962efd818dd6c25c5284b9a66bf9a2ba6e16f5e49669534048090b22b92fb6f0; output-bytes=4599; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G8: рабочий E:\TaskHub обновлён: отвечает на 8780, чужое имя сервера — 400, заголовки безопасности есть, данные на месте (число задач и статей то же, что до обновления)
+- [x] G7: песочница E:\TaskHub на этом ПК обновлена до 1.8.0, закрыта снаружи, данные на месте
   CHECK: node build/check-local.mjs
   EXPECT: LOCAL OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=7aa79872853ce392ab91db27dd5f825eeb66005e8df554a6be7d8d167457d8d7; exit=0; EXPECT=matched; output-sha256=b7143f3a4bfe4c69092f85626e251de7de18a4311e8520b8adffe47ee130bd0c; output-bytes=1021; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G9: установочник 1.7.0 собран из текущих исходников и сам запускается встроенным Python
-  CHECK: node build/make-installer.mjs --verify
-  EXPECT: INSTALLER OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=57f7587abdb3f8ab68ef04cf6abb37560e2c476b8c6a2e7dfaea8b17894c91ec; exit=0; EXPECT=matched; output-sha256=1ae1b515fffd3e21b508eda93b1f726d14e044db8a5881ba775ea5b15fa8fc54; output-bytes=399; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
-
-- [ ] G10: испытание установочника 1.7.0 на этом ПК (E:\TaskHub-installtest, 8791): прежние 26 шагов плюс права папки — пользователи не могут писать в код, .env читают только администраторы, SYSTEM и пользователь сервиса
-  CHECK: node build/test-installer.mjs --verify
-  EXPECT: INSTALL TEST OK
-
-ABANDON: G10 24.12.2026 пользователь: «Windows не будут ставить» — Task Hub работает на сервере, испытание установочника для Windows не нужно.
-
-- [x] G13: комплект для сервера 1.7.0: код, интерфейс, пакеты под Linux x86_64 и Python 3.12, сценарии с LF и правами 755; нет .env, базы, файлов Windows и путей наружу
+- [x] G8: комплект для сервера 1.8.0 собран из текущих исходников: пакеты под Linux, сценарии с LF, нет .env и базы
   CHECK: node build/make-server-kit.mjs --verify
   EXPECT: KIT OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=b97a0a6a066dc5774acb5acd923e2e625d5e225b48b63168437340b477782394; output-bytes=146; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=4aa5ee04999d2ba4a26edbc26d323819cdef8a0595321a1521557f33a6c03991; output-bytes=146; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G11: сервер (ручной: с этого ПК сервер недоступен, доказательство — вывод `bash server/https.sh --check`, присланный пользователем, с итогом HTTPS OK): https://task.example.com:4443 с сертификатом Let's Encrypt и HSTS; без входа /api/day — 401; чужое имя в Host и в SNI — отказ; MCP снаружи — 404; certbot.timer активен, пробное продление прошло; Task Hub от пользователя taskhub только на 127.0.0.1; nginx слушает только 4443; конфиг xray Marzban не менялся, 443/8443/9443 — xray; marzban-proxy на 80 отвечает как раньше; от чьего имени Гермес — в выводе
-  EVIDENCE: 23.12.2026, вывод `bash https.sh` (установка с самопроверкой), присланный пользователем из консоли сервера: 22 строки ok, 0 FAIL, итог HTTPS OK; сертификат до 23.03.2027; Гермес работает от root. Снимок конфига xray снят тем же запуском перед установкой — строка «не менялся» доказывает только то, что установка его не трогала.
+- [x] G9: на сервере работает 1.8.0: служба активна, вход обязателен, задач и статей не меньше, чем до обновления, ключ шифрования задан (значение не печатается), из-под пользователя taskhub есть связь по HTTPS с api.aitunnel.ru, api.kie.ai и elysiumai.net (ответ без ключа — 401/200, а не ошибка сети), https на 4443 — HTTPS OK, Гермес по MCP отвечает списком реестров (и видит «Балансы», когда в нём есть сервис)
+  CHECK: node build/server-check.mjs
+  EXPECT: SERVER OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=f2bb1d69f73d4a61ed230b68743bb57e7eb2dd5c10b8b13c76757d1e6058c02f; output-bytes=1341; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G12: пользователь вошёл на https://task.example.com:4443 с паролем и кодом (слова пользователя и дата)
-  EVIDENCE: 24.12.2026, слова пользователя: «Запустил все работает» — в ответ на просьбу подтвердить вход с паролем и кодом и работу окна Гермеса на сервере.
+- [ ] G10: пользователь ввёл ключи на https://task.example.com:4443 и видит балансы сервисов (слова пользователя и дата)

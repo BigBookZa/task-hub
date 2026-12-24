@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type RecordCard as Card, type Registry, type Reminder, type Repeat } from "../../api";
-import { CHIP, colorOf, daysRu, dayRu, isRem, leftWords, REPEAT_RU, show } from "../../reg";
+import { CHIP, colorOf, dayRu, isRem, leftWords, REMIND, remindRu, REPEAT_RU, show } from "../../reg";
+import { BalanceBlock } from "../Balances";
 import { ACTOR_RU, hm, localDay, shortDay } from "../../util";
 import { Icon } from "../Icon";
 import { Empty, useData, useUi } from "../ui";
 import { draftOf, FieldInput, valueOf, type Draft } from "./FieldInput";
 
-const REMIND = [0, 1, 2, 3, 5, 7, 10, 14, 30];
 
 function Lock({ children }: { children: React.ReactNode }) {
   return <div className="safe"><Icon n="lock" />{children}</div>;
@@ -23,13 +23,13 @@ function when(ts: string, today: string) {
 const by = (actor: string, source: string) => actor === "hermes" ? (source === "telegram" ? "отметил Гермес из Telegram" : "отметил Гермес")
   : actor === "system" ? (source === "api" ? "отметил скрипт" : "по задаче «Оплатить»") : "отмечено вручную";
 
-/** Блок оплаты: сумма, период, дата, «напомнить за», задача в «Мой день», «Оплачено сегодня». */
+/** Блок оплаты: сумма, период, дата, «задача и напоминание за», задача в «Мой день», «Оплачено сегодня». */
 function PayBlock({ reg, card, today }: { reg: Registry; card: Card; today: string }) {
   const ui = useUi();
   const money_f = reg.fields.find((f) => f.id === reg.pay!.money);
   const rem_f = reg.fields.find((f) => f.id === reg.pay!.reminder)!;
   const cur = card.data[String(rem_f.id)];
-  const r: Reminder = isRem(cur) ? cur : { date: null, repeat: rem_f.opts.repeat || "month", remind: rem_f.opts.remind ?? 3, task: true };
+  const r: Reminder = isRem(cur) ? cur : { date: null, repeat: rem_f.opts.repeat || "month", remind: rem_f.opts.remind ?? reg.pay!.remind_default ?? 0, task: true };
   const [sum, setSum] = useState(money_f ? draftOf(money_f, card.data[String(money_f.id)], {}) : "");
   const [date, setDate] = useState(draftOf(rem_f, cur, {}));
   const [rep, setRep] = useState<Repeat>(r.repeat);
@@ -67,15 +67,15 @@ function PayBlock({ reg, card, today }: { reg: Registry; card: Card; today: stri
           </select></div>
         <div className="field"><label htmlFor="pf-date">{rem_f.name}</label>
           <FieldInput id="pf-date" f={rem_f} value={date} onChange={setDate} onEnter={save} /></div>
-        <div className="field"><label htmlFor="pf-rem">Напомнить за</label>
+        <div className="field"><label htmlFor="pf-rem">Задача и напоминание</label>
           <select id="pf-rem" className="inp" value={remind} onChange={(e) => setRemind(+e.target.value)}>
-            {REMIND.map((n) => <option key={n} value={n}>{daysRu(n)}</option>)}
+            {(REMIND.includes(remind) ? REMIND : [...REMIND, remind].sort((a, b) => a - b)).map((n) => <option key={n} value={n}>{remindRu(n)}</option>)}
           </select></div>
       </div>
-      <label className="rowtg"><span>Поставить задачу в «Мой день» на день платежа</span>
+      <label className="rowtg"><span>Ставить задачу «Оплатить» в «Мой день»</span>
         <button type="button" className={"tog" + (task ? " on" : "")} role="switch" aria-checked={task} onClick={() => setTask(!task)} /></label>
       <p className="muted sm">{rep === "none" ? "После «Оплачено» дата очистится." : `После «Оплачено» дата сдвинется на ${REPEAT_RU[rep]}.`}
-        {" "}Гермес напомнит в дайджесте за {daysRu(remind)} и в день платежа — в Telegram.</p>
+        {" "}{remind === 0 ? "В день платежа" : `За ${remindRu(remind).slice(3)} до платежа`}{task ? " — задача «Оплатить» в «Мой день»," : ""} строка в дайджесте и сообщение в Telegram{remind > 0 ? "; не оплачено к дню платежа — ещё одно сообщение" : ""}.</p>
       <div className="row-btns">
         <button className="btn teal" onClick={paid}>Оплачено сегодня</button>
         <button className="btn" disabled={!dirty} onClick={save}>Сохранить</button>
@@ -180,6 +180,7 @@ export function RecordCardPanel({ reg, recId, today, onClose, onSel }: {
       </div>
       <div className="rside">
         {c && reg.pay && !editing && <PayBlock reg={reg} card={c} today={today} />}
+        {c && reg.opts.system === "balances" && !editing && <BalanceBlock recId={c.id} />}
         <Values reg={reg} card={c} today={today} editing={editing} onDone={(id) => { setEditing(false); if (id) onSel(id); else if (!c) onSel(null); }} />
         {c && reg.pay && (
           <section className="panel"><div className="ph"><b>История оплат</b>{c.payments.length > 0 && <span className="muted">{c.payments.length}</span>}</div>

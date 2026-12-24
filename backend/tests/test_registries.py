@@ -245,7 +245,9 @@ def test_pay_task_once_and_done_means_paid(client, db, today):
     assert R.tick(db)["tasks"] == 0
     db.commit()
     t = db.query(Task).filter(Task.title.like("Оплатить%")).one()
-    assert t.title == "Оплатить «VPS» — 1\u00a0290\u00a0₽" and t.day == today + timedelta(days=1)
+    # «за 3 дня» (1.8.0): задача встаёт в «Мой день» сразу, когда до платежа 3 дня или меньше
+    due = (today + timedelta(days=1)).isoformat()
+    assert t.title == f"Оплатить «VPS» — 1\u00a0290\u00a0₽ до {R._ru_date(due)}" and t.day == today
     assert client.get(f"/api/records/{rec['id']}").json()["tasks"][0]["id"] == t.id
     assert client.post(f"/api/tasks/{t.id}/complete", json={}).status_code == 200
     card = client.get(f"/api/records/{rec['id']}").json()

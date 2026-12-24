@@ -19,7 +19,7 @@ NAME = f"taskhub-server-{VERSION}"
 OUT = DIST / f"{NAME}.tar.gz"
 EXEC = {"server/install.sh", "server/https.sh", "server/inventory.sh", "server/taskhub-ctl"}
 TEXT = (".sh", ".service", ".conf", ".py", ".md", ".txt", "taskhub-ctl", "VERSION")
-REQUIRED = ["VERSION", "app/taskhub/app.py", "app/taskhub/auth.py", "app/taskhub/security.py", "app/static/index.html",
+REQUIRED = ["VERSION", "app/VERSION", "app/taskhub/app.py", "app/taskhub/auth.py", "app/taskhub/security.py", "app/static/index.html",
             "app/static/theme.js", "server/install.sh", "server/taskhub.service", "server/import_data.py",
             "server/taskhub-ctl", "server/hermes_connect.py", "hermes/profile/SOUL.md", "hermes/profile/config-append.yaml",
             "hermes/plugin/taskhub-status", "site/fastapi", "site/uvicorn", "site/sqlalchemy", "site/segno", "site/yaml"]
@@ -52,6 +52,7 @@ def stage() -> Path:
         fail("нет frontend/dist — сначала node build/run.mjs frontend-build")
     shutil.copytree(ROOT / "frontend" / "dist", top / "app" / "static")
     shutil.copyfile(ROOT / "VERSION", top / "VERSION")
+    shutil.copyfile(ROOT / "VERSION", top / "app" / "VERSION")  # app_version() ищет VERSION рядом с пакетом taskhub
     shutil.copytree(ROOT / "deploy" / "server", top / "server", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     # профиль Гермеса для server/hermes_connect.py
     (top / "hermes" / "profile").mkdir(parents=True)
@@ -83,7 +84,7 @@ def pack(top: Path) -> None:
                 data = None
             else:
                 raw = p.read_bytes()
-                if rel.startswith(("server/", "hermes/", "VERSION")) and p.name.endswith(TEXT + (".yaml",)):
+                if (rel.startswith(("server/", "hermes/", "VERSION")) or rel == "app/VERSION") and p.name.endswith(TEXT + (".yaml",)):
                     raw = raw.replace(b"\r\n", b"\n")
                 ti = tarfile.TarInfo(arc)
                 ti.size, ti.mode = len(raw), (0o755 if rel in EXEC else 0o644)

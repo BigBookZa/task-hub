@@ -92,6 +92,12 @@ def rec_title(fields: list[RegField], rec: Record) -> str:
     return show(tf, v) if tf and v not in (None, "") else f"Запись {rec.id}"
 
 
+def default_remind(db: Session, f: RegField) -> int:
+    """За сколько дней до платежа ставить задачу и напоминать: своё у поля, иначе «Настройки → Напоминания»."""
+    r = (f.opts or {}).get("remind")
+    return int(r) if r is not None else int(S.get_settings(db)["pay_remind_days"])
+
+
 def pay_fields(fields: list[RegField]) -> tuple[RegField | None, RegField | None]:
     money = next((f for f in fields if f.kind == "money"), None)
     rem = next((f for f in fields if f.kind == "reminder"), None)
@@ -216,8 +222,8 @@ def coerce(db: Session, f: RegField, v, current=None):
             raise S.ServiceError(f"В поле «{f.name}» нет значения «{s}». Можно: {vals}")
         if f.kind == "reminder":
             base = dict(current) if isinstance(current, dict) else {
-                "date": None, "repeat": (f.opts or {}).get("repeat", "month"),
-                "remind": (f.opts or {}).get("remind", 3), "task": True}
+                "date": None, "repeat": (f.opts or {}).get("repeat", "month"), "remind": default_remind(db, f),
+                "task": True}
             if isinstance(v, dict):
                 if "date" in v:
                     base["date"] = _date_iso(v["date"], S.today(db))
@@ -228,7 +234,7 @@ def coerce(db: Session, f: RegField, v, current=None):
                 if "remind" in v:
                     r = int(v["remind"])
                     if not 0 <= r <= 60:
-                        raise S.ServiceError("«Напомнить за» — от 0 до 60 дней")
+                        raise S.ServiceError("«Задача и напоминание за» — от 0 до 60 дней")
                     base["remind"] = r
                 if "task" in v:
                     base["task"] = bool(v["task"])
@@ -314,7 +320,8 @@ def reg_dict(db: Session, r: Registry) -> dict:
     views = list(db.scalars(select(RegView).where(RegView.registry_id == r.id).order_by(RegView.pos, RegView.id)))
     return {**reg_brief(db, r), "opts": r.opts or {}, "fields": [field_dict(f) for f in fields],
             "views": [view_dict(v) for v in views],
-            "pay": {"money": money.id if money else None, "reminder": rem.id} if rem else None,
+            "pay": {"money": money.id if money else None, "reminder": rem.id,
+                    "remind_default": default_remind(db, rem)} if rem else None,
             "incoming": [{"field_id": f.id, "registry_id": f.registry_id, "registry": names.get(f.registry_id, "?"),
                           "name": f.name} for f in incoming],
             "board_field": _board_field(r, fields)}
@@ -413,7 +420,11 @@ def _clean_opts(db: Session, kind: str, opts: dict) -> dict:
             raise S.ServiceError("Для ссылки на запись выберите реестр")
         out["registry_id"] = rid
     elif kind == "reminder":
-        out["remind"] = int(opts.get("remind", 3))
+        if opts.get("remind") is not None:
+            r = int(opts["remind"])
+            if not 0 <= r <= 60:
+                raise S.ServiceError("«Задача и напоминание за» — от 0 до 60 дней")
+            out["remind"] = r
         rep = opts.get("repeat", "month")
         if rep not in REPEATS:
             raise S.ServiceError(f"Повтор: {', '.join(REPEATS)}")
@@ -422,6 +433,8 @@ def _clean_opts(db: Session, kind: str, opts: dict) -> dict:
         out["auto"] = opts["auto"]
     if opts.get("sub") and kind in ("text", "url"):
         out["sub"] = True
+    if isinstance(opts.get("sys"), str) and re.fullmatch(r"[a-z_]{1,20}", opts["sys"]):
+        out["sys"] = opts["sys"]  # поле реестра «Балансы», которое заполняет Task Hub
     return out
 
 
@@ -511,7 +524,7 @@ def _kind_opts(db: Session, f: RegField, kind: str) -> dict:
                 seen.append(str(v).strip()[:40])
         return {"values": [{"v": v, "c": COLORS[(k + 1) % len(COLORS)]} for k, v in enumerate(seen[:30])]}
     if kind == "reminder":
-        return {"remind": 3, "repeat": "month"}
+        return {"repeat": "month"}
     return {}
 
 
@@ -659,6 +672,7 @@ def create_record(db: Session, who: S.Who, rid: int, values: dict | None = None,
         rec = Record(registry_id=rid, data=data, meta={}, pos=pos)
         db.add(rec)
         db.flush()
+    _after_save(db, rec, {})
     return rec
 
 
@@ -682,10 +696,20 @@ def update_record(db: Session, who: S.Who, rec_id: int, values: dict, summary: s
         return rec
     data = _auto(fields, data, S.today(db).isoformat(), False)
     title = rec_title(fields, rec)
+    before = dict(rec.data or {})
     with S._act(db, who, "registries.update_record", summary or _diff_summary(fields, rec.data or {}, data, title)):
         rec.data = data
         rec.updated_at = utcnow()
+    _after_save(db, rec, before)
     return rec
+
+
+def _after_save(db: Session, rec: Record, before: dict | None) -> None:
+    r = db.get(Registry, rec.registry_id)
+    if r is not None and (r.opts or {}).get("system") == "balances":
+        from .balances import on_record_saved
+
+        on_record_saved(db, rec, before)
 
 
 def bulk_update(db: Session, who: S.Who, rid: int, ids: list[int], values: dict) -> int:
@@ -695,13 +719,18 @@ def bulk_update(db: Session, who: S.Who, rid: int, ids: list[int], values: dict)
     if any(x.registry_id != rid for x in recs):
         raise S.ServiceError("Записи из другого реестра")
     names = ", ".join(resolve_field(fields, k).name.lower() for k in values)
+    befores = {}
     with S._act(db, who, "registries.bulk_update", f"Изменил {len(recs)} записей в «{r.name}»: {names}"):
         for rec in recs:
             data = _apply(db, fields, rec.data or {}, values, rec.id)
             _check_unique(db, rid, fields, data, rec.id)
             if data != (rec.data or {}):
+                befores[rec.id] = dict(rec.data or {})
                 rec.data = _auto(fields, data, S.today(db).isoformat(), False)
                 rec.updated_at = utcnow()
+    for rec in recs:
+        if rec.id in befores:
+            _after_save(db, rec, befores[rec.id])
     return len(recs)
 
 
@@ -756,7 +785,7 @@ def mark_paid(db: Session, who: S.Who, rec_id: int, field: int | str | None = No
     if rem is None or rem.kind != "reminder":
         raise S.ServiceError("У записи нет поля «дата с напоминанием» — «Оплачено» негде отметить")
     v = dict((rec.data or {}).get(str(rem.id)) or {"date": None, "repeat": (rem.opts or {}).get("repeat", "month"),
-                                                     "remind": (rem.opts or {}).get("remind", 3), "task": True})
+                                                     "remind": default_remind(db, rem), "task": True})
     cur = date.fromisoformat(v["date"]) if v.get("date") else S.today(db)
     nxt = next_date(cur, v.get("repeat", "month"))
     v["date"] = nxt.isoformat() if nxt else None
@@ -773,6 +802,7 @@ def mark_paid(db: Session, who: S.Who, rec_id: int, field: int | str | None = No
         tid = m.pop("pay_task_id", None)
         m.pop("pay_task_for", None)
         m.pop("notified", None)
+        m.pop("notified_pre", None)
         rec.meta = m
         if tid and not from_task:
             t = db.get(Task, tid)
@@ -1343,7 +1373,7 @@ def due_payments(db: Session, today: date, horizon: int | None = None) -> list[d
                 continue
             d = date.fromisoformat(v["date"])
             left = (d - today).days
-            if left <= (horizon if horizon is not None else int(v.get("remind", 3))):
+            if left <= (horizon if horizon is not None else int(v.get("remind", 0))):
                 out.append({"registry": r, "record": rec, "fields": fields, "value": v, "date": d, "left": left,
                             "title": rec_title(fields, rec),
                             "amount": money_str((rec.data or {}).get(str(money.id))) if money else ""})
@@ -1375,8 +1405,9 @@ def days_word(n: int) -> str:
 
 
 def tick(db: Session) -> dict:
-    """Раз в 10 минут: сообщение в день платежа и задача «Оплатить …» на день платежа. Служебные отметки — в meta,
-    вне истории. Возвращает, что сделано (для тестов)."""
+    """Раз в 10 минут. «Задача и напоминание за N дней»: с дня (дата − N) — задача «Оплатить …» в «Мой день» и
+    сообщение «Через N дней платёж»; в день платежа, если не оплачено, — ещё сообщение; просрочено — «Просрочен».
+    Служебные отметки — в meta, вне истории. Возвращает, что сделано (для тестов)."""
     from .notices import add as add_notice
 
     today = S.today(db)
@@ -1385,6 +1416,12 @@ def tick(db: Session) -> dict:
         rec, v = x["record"], x["value"]
         m = dict(rec.meta or {})
         due_iso = v["date"]
+        amount = ' — ' + x['amount'] if x['amount'] else ''
+        if x["left"] > 0 and m.get("notified_pre") != due_iso:
+            add_notice(db, "payment", f"Через {x['left']} {days_word(x['left'])} платёж: «{x['title']}»{amount} "
+                                      f"({_ru_date(due_iso)}). Ответьте «оплатил» — отмечу «Оплачено» и сдвину дату.")
+            m["notified_pre"] = due_iso
+            sent += 1
         if x["left"] <= 0 and m.get("notified") != due_iso:
             text = (f"Сегодня платёж: «{x['title']}»{' — ' + x['amount'] if x['amount'] else ''}." if x["left"] == 0 else
                     f"Просрочен платёж: «{x['title']}»{' — ' + x['amount'] if x['amount'] else ''} (с "
@@ -1393,8 +1430,9 @@ def tick(db: Session) -> dict:
             m["notified"] = due_iso
             sent += 1
         if v.get("task", True) and m.get("pay_task_for") != due_iso:
-            day = max(x["date"], today)
-            title = f"Оплатить «{x['title']}»{' — ' + x['amount'] if x['amount'] else ''}"
+            day = today
+            until = f" до {_ru_date(due_iso)}" if x["left"] > 0 else ""
+            title = f"Оплатить «{x['title']}»{amount}{until}"
             t = S.create_task(db, S.SYSTEM, title, day=day, part="morning", estimate_min=10, tag="оплата")
             db.flush()
             m["pay_task_id"], m["pay_task_for"] = t.id, due_iso

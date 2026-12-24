@@ -66,11 +66,13 @@ TASKHUB_ALLOWED_HOSTS=$HOST_NAME
 TASKHUB_MCP_TOKEN=$(tok)
 TASKHUB_EXT_TOKEN=$(tok)
 TASKHUB_ADMIN_TOKEN=$(tok)
+# ключ шифрования ключей сервисов («Настройки → Ключи сервисов»); смена — ключи вводить заново
+TASKHUB_SECRET_KEY=$(tok)
 EOF
   umask 022
   say "ключи записаны в $ENVF"
 else
-  for k in TASKHUB_EXT_TOKEN TASKHUB_ADMIN_TOKEN; do
+  for k in TASKHUB_EXT_TOKEN TASKHUB_ADMIN_TOKEN TASKHUB_SECRET_KEY; do
     grep -q "^$k=" "$ENVF" || echo "$k=$(/usr/bin/python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> "$ENVF"
   done
   [ -z "$PORT" ] || grep -q "^TASKHUB_PORT=$PORT$" "$ENVF" || die "порт уже задан в $ENVF — меняйте там"

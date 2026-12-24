@@ -198,6 +198,19 @@ def snapshot(db: Path, out: Path) -> None:
         src.close()
 
 
+def scrub_secrets(db: Path) -> None:
+    """Файл переноса — без ключей сервисов (их вводят заново на новом месте): стереть и VACUUM, чтобы не осталось
+    и в свободных страницах базы."""
+    c = sqlite3.connect(db)
+    try:
+        if c.execute("select 1 from sqlite_master where type='table' and name='service_source'").fetchone():
+            c.execute("update service_source set key_enc = null, key_hint = null, key_set_at = null")
+            c.commit()
+        c.execute("vacuum")
+    finally:
+        c.close()
+
+
 def integrity(db: Path) -> str:
     c = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
     try:
@@ -236,6 +249,8 @@ def cmd_init(a) -> None:
             f"TASKHUB_EXT_TOKEN={secrets.token_hex(24)}",
             "# служебный токен команд установки (проверка, подключение Гермеса), когда включён вход по паролю",
             f"TASKHUB_ADMIN_TOKEN={secrets.token_hex(24)}",
+            "# ключ шифрования ключей сервисов («Настройки → Ключи сервисов»); смена — ключи вводить заново",
+            f"TASKHUB_SECRET_KEY={secrets.token_urlsafe(32)}",
             f"TASKHUB_DB={db.as_posix()}",
             f"TASKHUB_STATIC={(APP / 'app' / 'static').as_posix()}",
             f"TASKHUB_TZ={windows_tz()}",
@@ -251,9 +266,11 @@ def cmd_init(a) -> None:
         # пути к коду могли поменяться, если папку установки перенесли; остальное — как было
         set_env(envf, {"TASKHUB_STATIC": (APP / "app" / "static").as_posix()})
         for k, why in (("TASKHUB_EXT_TOKEN", "токен скриптов (POST /api/ext/records)"),
-                       ("TASKHUB_ADMIN_TOKEN", "служебный токен команд установки")):
+                       ("TASKHUB_ADMIN_TOKEN", "служебный токен команд установки"),
+                       ("TASKHUB_SECRET_KEY", "ключ шифрования ключей сервисов")):
             if not read_env(envf).get(k):
-                set_env(envf, {k: secrets.token_hex(24)}, f"# {why}")
+                val = secrets.token_urlsafe(32) if k == "TASKHUB_SECRET_KEY" else secrets.token_hex(24)
+                set_env(envf, {k: val}, f"# {why}")
         log(".env уже есть — порт, токен и Гермес оставлены как были")
     if a.data:
         if db.exists():
@@ -533,6 +550,7 @@ def cmd_export(a) -> None:
     with tempfile.TemporaryDirectory() as t:
         snap = Path(t) / "taskhub.sqlite3"
         snapshot(db, snap)
+        scrub_secrets(snap)
         ok = integrity(snap)
         if ok != "ok":
             die(f"копия базы не прошла проверку целостности: {ok}")

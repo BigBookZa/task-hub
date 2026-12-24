@@ -21,6 +21,7 @@ export default defineConfig({
     { name: "registries", testMatch: /registries\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "goals", testMatch: /goals\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "kb", testMatch: /kb\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: "balances", testMatch: /balances\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
   ],
   outputDir: "test-results",
   webServer: {
@@ -32,6 +33,8 @@ export default defineConfig({
     env: {
       PYTHONIOENCODING: "utf-8", TASKHUB_DB: DB, TASKHUB_DEV: "1", TASKHUB_SCHEDULER: "0", TASKHUB_MCP_TOKEN: "e2e",
       TASKHUB_STATIC: join(ROOT, "frontend", "dist"),
+      // только для сценариев: ключ шифрования ключей сервисов и «свой сервис» на 127.0.0.1 (пробный сервер балансов)
+      TASKHUB_SECRET_KEY: "ZTJlLW9ubHktbm90LWEtcmVhbC1rZXktMzItYnl0ZXM", TASKHUB_BALANCE_ALLOW_LOCAL: "1",
     },
   },
 });

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, Request
@@ -69,6 +69,14 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         except Exception:
             log.exception("goals tick")
 
+    def balance_tick() -> None:
+        from .balances import tick as balances_tick
+
+        try:
+            balances_tick(SM)
+        except Exception:  # чужой сервис не должен ронять планировщик
+            log.exception("balances tick")
+
     def schedule() -> None:
         sch = scheduler_box.get("s")
         if sch is None:
@@ -92,6 +100,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                                        max_instances=1, coalesce=True)
             scheduler_box["s"].add_job(pay_tick, "interval", minutes=10, id="payments", max_instances=1,
                                        coalesce=True, next_run_time=datetime.now())
+            scheduler_box["s"].add_job(balance_tick, "interval", hours=1, id="balances", max_instances=1,
+                                       coalesce=True, next_run_time=datetime.now() + timedelta(minutes=1))
             scheduler_box["s"].start()
             if app.state.hermes.configured:
                 app.state.digests.run_async()
@@ -216,6 +226,10 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     from .kb_routes import register as register_kb
 
     register_kb(app, SM, cfg)
+
+    from .balance_routes import register as register_balances
+
+    register_balances(app, SM)
     app.state.digests = DigestSync(SM, app.state.hermes, cfg.hermes_tz)
 
     @app.get("/api/hermes/info")
@@ -549,6 +563,15 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             n = S.run_carry(db)
             db.commit()
             return {"today": S.today(db).isoformat(), "carried": n}
+
+        @app.post("/api/dev/tick")
+        def dev_tick(db: Session = Db):
+            """Только в разработке: проход «платежей» сейчас (в сценариях планировщик выключен)."""
+            from .registries import tick
+
+            r = tick(db)
+            db.commit()
+            return r
 
         @app.post("/api/dev/reset")
         def dev_reset(body: dict = Body(default={}), db: Session = Db):

@@ -130,7 +130,7 @@ DEFAULTS: dict = {
     "digest_evening": "21:00",
     "digest_evening_on": True,
     "quiet": ["23:00", "08:00"],
-    "pay_remind_days": 3,
+    "pay_remind_days": 0,  # задача и напоминание об оплате — в день платежа
     "notify_unblocked": True,
     "warmup_part": "morning",
     "hermes_bulk_limit": 5,

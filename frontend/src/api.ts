@@ -121,7 +121,7 @@ export type Color = "gray" | "teal" | "amber" | "red" | "blue" | "violet";
 export type Repeat = "none" | "week" | "month" | "quarter" | "year";
 export interface StatusValue { v: string; c: Color }
 export interface FieldOpts {
-  values?: StatusValue[]; registry_id?: number; remind?: number; repeat?: Repeat; auto?: "created" | "updated"; sub?: boolean;
+  values?: StatusValue[]; registry_id?: number; remind?: number | null; repeat?: Repeat; auto?: "created" | "updated"; sub?: boolean;
 }
 export interface RegField {
   id: number; name: string; kind: FieldKind; kind_ru: string; pos: number; required: boolean; unique: boolean;
@@ -145,8 +145,10 @@ export interface Registry extends RegBrief {
     note?: string; card_note?: string; tiles?: boolean; avatars?: boolean; board?: { field_id?: number };
     /** Пустое состояние заготовки: заголовок, текст, подписи кнопок, вставка списка, заглушка карточки. */
     empty?: { title?: string; text?: string; add?: string; import?: string; paste?: boolean; card?: string; card_hint?: string };
+    /** «balances» — реестр «Балансы»: значения заполняет Task Hub. */
+    system?: string;
   };
-  fields: RegField[]; views: RegView[]; pay: { money: number | null; reminder: number } | null;
+  fields: RegField[]; views: RegView[]; pay: { money: number | null; reminder: number; remind_default: number } | null;
   incoming: { field_id: number; registry_id: number; registry: string; name: string }[]; board_field: number | null;
   summary: PaySummary | StatusSummary | null; view_counts: Record<string, number>;
   hermes: { summary: string; group_id: string; at: string; undone: boolean } | null;
@@ -319,7 +321,33 @@ export interface HermesStatus {
   last: { summary: string; at: string; group_id: string } | null;
 }
 
+export type Provider = "aitunnel" | "kie" | "elysium" | "custom" | "manual";
+export interface BalanceService {
+  record_id: number; name: string; provider: Provider; provider_ru: string;
+  url: string | null; header: string | null; prefix: string | null; path: string | null;
+  /** Сам ключ Task Hub не отдаёт никогда — только «задан» и последние 4 знака. */
+  key_set: boolean; key_hint: string | null; key_set_at: string | null;
+  checked_at: string | null; ok_at: string | null; error: string | null; fails: number;
+  balance: number | null; unit: string; budget: number | null; threshold: number | null; days_threshold: number | null;
+  days_left: number | null; checked: string | null; state: string | null; topup: string | null; approx: string | null;
+  alert_task_id: number | null;
+}
+export interface BalanceOverview {
+  available: boolean; registry_id: number | null;
+  providers: { key: Provider; ru: string; unit: string; topup: string | null }[]; items: BalanceService[];
+}
+export interface BalanceBody {
+  name?: string; provider?: Provider; key?: string; url?: string; header?: string; prefix?: string; path?: string;
+  unit?: string; threshold?: number | null; days_threshold?: number | null; topup?: string; balance?: number | null;
+}
+
 export const api = {
+  balances: () => get<BalanceOverview>("/api/balances"),
+  balanceCreate: (b: BalanceBody) => req<BalanceService>("POST", "/api/balances", b),
+  balancePatch: (id: number, b: BalanceBody) => req<BalanceService>("PATCH", `/api/balances/${id}`, b),
+  balanceKeyDelete: (id: number) => req<BalanceService>("DELETE", `/api/balances/${id}/key`),
+  balanceCheck: (id: number) => req<BalanceService>("POST", `/api/balances/${id}/check`, {}),
+  balanceReadings: (id: number) => get<{ items: { at: string; value: number }[] }>(`/api/balances/${id}/readings`),
   hermesStatus: () => get<HermesStatus>("/api/hermes/status"),
   hermesStop: (id: string) => req<{ ok: boolean }>("POST", `/api/hermes/jobs/${encodeURIComponent(id)}/stop`, {}),
   hermesDismiss: (id: string) => req<{ ok: boolean }>("POST", `/api/hermes/jobs/${encodeURIComponent(id)}/dismiss`, {}),

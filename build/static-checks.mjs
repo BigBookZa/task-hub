@@ -61,6 +61,26 @@ const md = read("frontend/src/components/md.tsx");
 ok(/const FILE = /.test(md) && !/\(https\?:\)\?\\\/\\\//.test(md), "md.tsx: картинки только свои (files/…)");
 ok(/rel="noopener noreferrer"/.test(md) && /safeHref/.test(md), "md.tsx: внешние ссылки только http(s) с noopener");
 
+// 9. балансы сервисов (1.8.0): ключи не в MCP, не в журнале, не в логах; локальный режим проверки — только в сценариях
+const mcp = read("backend/taskhub/mcp_server.py");
+ok(!/balances|ServiceSource|secretbox/.test(mcp) && /def get_record/.test(mcp), "MCP: нет действий с ключами и подключениями сервисов");
+const models = read("backend/taskhub/models.py");
+const trackedSet = (models.match(/^TRACKED = \{[\s\S]*?^\}/m) || [""])[0];
+ok(/Record,/.test(trackedSet) && !/ServiceSource|BalanceReading/.test(trackedSet), "журнал и откат: service_source и показания не отслеживаются");
+const bal = read("backend/taskhub/balances.py");
+const logs = bal.split("\n").filter((l) => /\blog\.(info|warning|error|exception|debug)\(/.test(l));
+ok(logs.length >= 1 && logs.every((l) => !/key|spec|headers|job\b/i.test(l.replace(/log\.exception\("balance (fetch|apply)"\)/, ""))),
+  `balances.py: в журнал не пишутся ключ и заголовки (${logs.length} строк журнала)`);
+ok(/follow_redirects=False/.test(bal) && /is_private/.test(bal), "balances.py: без перенаправлений, внутренние адреса запрещены");
+ok(/def scrub_secrets/.test(ctl) && /scrub_secrets\(snap\)/.test(ctl) && /vacuum/.test(ctl), "файл переноса: ключи сервисов стираются, VACUUM");
+for (const f of ["deploy/server/install.sh", "deploy/server/taskhub.service", "installer/taskhub_ctl.py", "build/deploy-local.mjs", "installer/run.py"]) {
+  ok(!/TASKHUB_BALANCE_ALLOW_LOCAL/.test(read(f)), `${f}: нет локального режима проверки балансов`);
+}
+ok(/TASKHUB_BALANCE_ALLOW_LOCAL: "1"/.test(read("e2e/playwright.config.ts")), "положительный контроль: локальный режим есть в сценариях e2e");
+for (const f of ["deploy/server/install.sh", "installer/taskhub_ctl.py", "build/deploy-local.mjs"]) {
+  ok(/TASKHUB_SECRET_KEY/.test(read(f)), `${f}: задаёт ключ шифрования TASKHUB_SECRET_KEY`);
+}
+
 if (failed) {
   console.log(`не прошло: ${failed}`);
   process.exit(1);

@@ -60,6 +60,16 @@ async function backendTests() {
   console.log(`BACKEND TESTS OK (${m[1]} passed)`);
 }
 
+/** Балансы сервисов и платежи «за N дней»: свой набор тестов, не меньше 20. */
+async function balancesTests() {
+  const r = run(PY, ["-m", "pytest", "-q", "tests/test_balances.py"], { cwd: join(ROOT, "backend") });
+  process.stdout.write(r.out.split("\n").slice(-6).join("\n") + "\n");
+  const m = r.out.match(/(\d+) passed/);
+  if (r.code !== 0 || !m || /\d+ (failed|error)/.test(r.out)) fail("pytest balances");
+  if (Number(m[1]) < 20) fail(`мало тестов балансов: ${m[1]}`);
+  console.log(`BALANCES TESTS OK (${m[1]} passed)`);
+}
+
 async function mcpSmoke() {
   const token = randomBytes(16).toString("hex");
   const port = 8791;
@@ -295,6 +305,8 @@ const modes = {
   "mcp-smoke": mcpSmoke,
   "frontend-build": frontendBuild,
   e2e: () => playwright("e2e", "E2E OK"),
+  balances: balancesTests,
+  "balances-e2e": () => { frontendBuild(); playwright("balances", "BALANCES E2E OK"); },
   "no-scroll": () => playwright("no-scroll", "NO-SCROLL OK"),
   hbar: () => playwright("hbar", "HBAR OK"),
   registries: () => playwright("registries", "REGISTRIES OK"),

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base, use_autoincrement
@@ -426,6 +426,39 @@ class ArticleComment(Base):
 
 
 use_autoincrement()
+
+# ---------- балансы сервисов (1.8.0) ----------
+
+class ServiceSource(Base):
+    """Откуда брать баланс записи реестра «Балансы». Ключ — только зашифрованным (secretbox), наружу не отдаётся.
+    Нет в TRACKED: ни ключ, ни адрес не попадают в журнал и откат. record_id без внешнего ключа: запись, удалённая
+    и возвращённая откатом, снова находит своё подключение."""
+
+    __tablename__ = "service_source"
+    record_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    provider: Mapped[str] = mapped_column(String(20))  # aitunnel | kie | elysium | custom | manual
+    url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    header: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    prefix: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    path: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    key_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    key_hint: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    key_set_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    ok_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    error: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    fails: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class BalanceReading(Base):
+    """Показание баланса: для «Хватит на ≈ N дней» и истории в карточке."""
+
+    __tablename__ = "balance_reading"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    record_id: Mapped[int] = mapped_column(Integer, index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    value: Mapped[float] = mapped_column(Float)
+
 
 TRACKED = {
     m.__tablename__: m

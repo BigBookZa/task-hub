@@ -1,0 +1,76 @@
+// G9: Task Hub 1.8.0 на сервере 203.0.113.10 — проверка по ssh, ничего не меняет. Секреты читаются на сервере
+// в переменные и не печатаются. Задач и статей не меньше, чем до обновления (/root/th-counts-before.txt пишет шаг
+// выкладки). Печатает SERVER OK.
+// node build/server-check.mjs
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const WANT = readFileSync(join(ROOT, "VERSION"), "utf8").trim();
+const KNOWN = "E:/SP/.th_known_hosts"; // ключи хоста, сверенные с ssh-keyscan 23.12.2026 (вне репозитория)
+const SSH = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "StrictHostKeyChecking=yes",
+  "-o", `UserKnownHostsFile=${KNOWN}`, "-i", join(homedir(), ".ssh", "spwebpanel_deploy"), "root@203.0.113.10", "bash -s"];
+
+const remote = String.raw`
+set -u
+ENVF=/etc/taskhub/taskhub.env
+val() { sed -n "s/^$1=//p" "$ENVF" | head -1; }
+PORT=$(val TASKHUB_PORT); ADMIN=$(val TASKHUB_ADMIN_TOKEN); MCPT=$(val TASKHUB_MCP_TOKEN); DB=$(val TASKHUB_DB)
+echo "active=$(systemctl is-active taskhub)"
+echo "version=$(cat /opt/taskhub/VERSION)"
+echo "meta=$(curl -s -m 10 -H "Authorization: Bearer $ADMIN" http://127.0.0.1:$PORT/api/meta | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("version"))' 2>/dev/null)"
+echo "listen=$(ss -Hltnp | grep ":$PORT " | awk '{print $4}' | head -1)"
+echo "auth=$(curl -s -m 10 -o /dev/null -w '%{http_code}' https://task.example.com:4443/api/day)"
+echo "secret_len=$(val TASKHUB_SECRET_KEY | tr -d '\n' | wc -c)"
+echo "counts=$(/usr/bin/python3 -c 'import sqlite3,sys; c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True); print(",".join(str(c.execute("select count(*) from "+t).fetchone()[0]) for t in ("task","kb_article","record")))' "$DB")"
+echo "before=$(cat /root/th-counts-before.txt 2>/dev/null)"
+echo "tables=$(/usr/bin/python3 -c 'import sqlite3,sys; c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True); print(",".join(r[0] for r in c.execute("select name from sqlite_master where type=\"table\" and name in (\"service_source\",\"balance_reading\") order by name")))' "$DB")"
+for u in https://api.aitunnel.ru/v1/aitunnel/balance https://api.kie.ai/api/v1/chat/credit https://elysiumai.net/v1/balance; do
+  echo "net $(echo $u | cut -d/ -f3)=$(runuser -u taskhub -- curl -s -m 15 -o /dev/null -w '%{http_code}' "$u")"
+done
+echo "unit_ipdeny=$(grep -c '^IPAddressDeny' /etc/systemd/system/taskhub.service)"
+echo "https=$(bash /opt/taskhub/server/https.sh --check 2>&1 | tail -1)"
+H='-H Content-Type:application/json -H Accept:application/json,text/event-stream -H MCP-Protocol-Version:2025-06-18'
+curl -s -m 15 $H -H "Authorization: Bearer $MCPT" http://127.0.0.1:$PORT/mcp -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"server-check","version":"1"}}}' -o /dev/null
+R=$(curl -s -m 15 $H -H "Authorization: Bearer $MCPT" http://127.0.0.1:$PORT/mcp -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_registries","arguments":{}}}')
+echo "mcp_ok=$(echo "$R" | grep -c '"result"')"
+echo "mcp_balances=$(echo "$R" | grep -c 'Балансы')"
+echo "balances_registry=$(/usr/bin/python3 -c 'import sqlite3,sys,json; c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True); print(sum(1 for (o,) in c.execute("select opts from registry") if (json.loads(o or "{}") or {}).get("system")=="balances"))' "$DB")"
+unset ADMIN MCPT
+`;
+
+const r = spawnSync("ssh", SSH, { input: remote, encoding: "utf8", timeout: 180000 });
+if (r.status !== 0 && !r.stdout) {
+  console.log("FAIL ssh: " + (r.stderr || r.error || "").toString().trim().slice(-400));
+  process.exit(1);
+}
+const v = Object.fromEntries(r.stdout.split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]));
+let failed = 0;
+const ok = (cond, what) => { console.log(`${cond ? "ok  " : "FAIL"} ${what}`); if (!cond) failed++; };
+
+ok(v.active === "active", `служба taskhub: ${v.active}`);
+ok(v.version === WANT && v.meta === WANT, `версия ${v.version} (API: ${v.meta}), ждали ${WANT}`);
+ok(/^127\.0\.0\.1:\d+$/.test(v.listen || ""), `Task Hub слушает только ${v.listen}`);
+ok(v.auth === "401", `без входа https://task.example.com:4443/api/day — ${v.auth}`);
+ok(v.secret_len === "43", `ключ шифрования TASKHUB_SECRET_KEY задан (длина ${v.secret_len}, значение не печатается)`);
+const now = (v.counts || "").split(",").map(Number), was = (v.before || "").split(",").map(Number);
+ok(now.length === 3 && was.length === 3 && now.every((n, i) => n >= was[i]), `задач, статей, записей: ${v.counts} (до обновления ${v.before || "нет записи"})`);
+ok(v.tables === "balance_reading,service_source", `таблицы балансов в базе: ${v.tables}`);
+for (const h of ["api.aitunnel.ru", "api.kie.ai", "elysiumai.net"]) {
+  const c = v[`net ${h}`];
+  ok(/^[1-5]\d\d$/.test(c || ""), `связь от пользователя taskhub с ${h}: HTTP ${c} (без ключа — ответ сервиса, не ошибка сети)`);
+}
+ok(v.unit_ipdeny === "0", "у службы нет запрета исходящих адресов (IPAddressDeny)");
+ok(/HTTPS OK/.test(v.https || ""), `https на 4443: ${v.https}`);
+ok(v.mcp_ok === "1", "Гермес по MCP: list_registries отвечает");
+ok(v.balances_registry === "0" || v.mcp_balances === "1", v.balances_registry === "0"
+  ? "реестра «Балансы» ещё нет (появится с первым сервисом) — MCP проверен на списке реестров"
+  : "Гермес видит реестр «Балансы» через MCP");
+if (failed) {
+  console.log(`не прошло: ${failed}`);
+  process.exit(1);
+}
+console.log("SERVER OK");

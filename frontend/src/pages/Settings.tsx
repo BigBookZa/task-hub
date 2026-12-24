@@ -2,9 +2,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, connectStep, type Part, type Settings as S } from "../api";
+import { KeysSection } from "../components/Balances";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { useData, useUi } from "../components/ui";
+import { REMIND, remindRu } from "../reg";
 import { hm, PART_RU, setTz } from "../util";
 
 const ZONES = ["Europe/Kaliningrad", "Europe/Moscow", "Europe/Samara", "Asia/Yekaterinburg", "Asia/Omsk", "Asia/Novosibirsk", "Asia/Krasnoyarsk", "Asia/Irkutsk", "Asia/Yakutsk", "Asia/Vladivostok", "Asia/Magadan", "Asia/Kamchatka"];
@@ -13,7 +15,7 @@ const offset = (z: string) => {
   const p = new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((x) => x.type === "timeZoneName");
   return (p?.value || "").replace("GMT", "UTC");
 };
-const SECS: [string, string][] = [["day", "День и время"], ["digests", "Дайджесты"], ["reminders", "Напоминания"], ["hermes", "Гермес"], ["login", "Вход"], ["conn", "Подключения"]];
+const SECS: [string, string][] = [["day", "День и время"], ["digests", "Дайджесты"], ["reminders", "Напоминания"], ["keys", "Ключи сервисов"], ["hermes", "Гермес"], ["login", "Вход"], ["conn", "Подключения"]];
 const seen = (ts: string) => new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -165,10 +167,13 @@ export default function Settings() {
             </section>
             <section className="sec" id="reminders"><h2>Напоминания</h2>
               <div className="panel">
-                <Row title="Напоминания об оплате" sub="за сколько дней до платежа писать, если у сервиса не задано своё">{sel("pay_remind_days", [[1, "за 1 день"], [2, "за 2 дня"], [3, "за 3 дня"], [5, "за 5 дней"], [7, "за неделю"]])}</Row>
+                <Row title="Задача и напоминание об оплате" sub="для новых платежей: в какой день поставить задачу «Оплатить» в «Мой день» и написать в Telegram; у каждого платежа можно своё">{sel("pay_remind_days", REMIND.map((n) => [n, remindRu(n)] as [number, string]))}</Row>
                 <Row title="Задача, которая ждёт другую" sub="сообщить, когда блокирующий шаг выполнен">{tog("notify_unblocked")}</Row>
                 <Row title="Прогрев" sub="напоминание каждый день прогрева в выбранную часть дня">{sel("warmup_part", [["morning", "утро"], ["day", "день"], ["evening", "вечер"]])}</Row>
               </div>
+            </section>
+            <section className="sec" id="keys"><h2>Ключи сервисов</h2><p>Балансы aitunnel, kie, elysiumai.net и других: Task Hub проверяет их раз в час</p>
+              <KeysSection />
             </section>
             <section className="sec" id="hermes"><h2>Гермес</h2><p>Что он может сделать сам, а что только после вашего «Подтвердить»</p>
               <div className="panel">
