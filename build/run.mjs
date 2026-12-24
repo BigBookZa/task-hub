@@ -70,6 +70,16 @@ async function balancesTests() {
   console.log(`BALANCES TESTS OK (${m[1]} passed)`);
 }
 
+/** «Запланированные» (1.8.1): календарь, платежи по дням, «Впереди», прошлые дни; не меньше 10 тестов. */
+async function plannedTests() {
+  const r = run(PY, ["-m", "pytest", "-q", "tests/test_planned.py"], { cwd: join(ROOT, "backend") });
+  process.stdout.write(r.out.split("\n").slice(-6).join("\n") + "\n");
+  const m = r.out.match(/(\d+) passed/);
+  if (r.code !== 0 || !m || /\d+ (failed|error)/.test(r.out)) fail("pytest planned");
+  if (Number(m[1]) < 10) fail(`мало тестов календаря: ${m[1]}`);
+  console.log(`PLANNED TESTS OK (${m[1]} passed)`);
+}
+
 async function mcpSmoke() {
   const token = randomBytes(16).toString("hex");
   const port = 8791;
@@ -307,6 +317,8 @@ const modes = {
   e2e: () => playwright("e2e", "E2E OK"),
   balances: balancesTests,
   "balances-e2e": () => { frontendBuild(); playwright("balances", "BALANCES E2E OK"); },
+  "planned-tests": () => plannedTests(),
+  "planned-e2e": () => { frontendBuild(); playwright("planned", "PLANNED E2E OK"); },
   "no-scroll": () => playwright("no-scroll", "NO-SCROLL OK"),
   hbar: () => playwright("hbar", "HBAR OK"),
   registries: () => playwright("registries", "REGISTRIES OK"),

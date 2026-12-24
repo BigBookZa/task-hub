@@ -9,6 +9,7 @@
 
   const I = {
     day: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/>',
+    planned: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     carry: '<path d="M3 12h13M12 6l6 6-6 6M21 5v14"/>',
     backlog: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/>',
     goals: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
@@ -28,7 +29,7 @@
   };
   const svg = (k) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + I[k] + '</svg>';
   const N = [
-    ['goals', 'Цели', '2'], ['day', 'Мой день', '7'], ['carry', 'Переносы', '1'], ['backlog', 'Беклог и идеи', '19'],
+    ['goals', 'Цели', '2'], ['day', 'Мой день', '7'], ['planned', 'Запланированные', '12'],['carry', 'Переносы', '1'], ['backlog', 'Беклог и идеи', '19'],
     ['h', 'Конвейер'], ['chains', 'Цепочки', '4'], ['templates', 'Шаблоны', '7'],
     ['h', 'Реестры'], ['accounts', 'Аккаунты', '164', 'reg'], ['proxies', 'Прокси', '50', 'reg'], ['payments', 'Оплаты', '6', 'reg'], ['fields', '+ Реестр', '', 'new'],
     ['h', 'Знания'], ['kb', 'Справочник', '24'], ['journal', 'Журнал Гермеса', ''],

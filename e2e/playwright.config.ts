@@ -22,6 +22,7 @@ export default defineConfig({
     { name: "goals", testMatch: /goals\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "kb", testMatch: /kb\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "balances", testMatch: /balances\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: "planned", testMatch: /planned\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
   ],
   outputDir: "test-results",
   webServer: {

@@ -38,8 +38,21 @@ export interface DayPlan {
   carry: TaskBrief[]; parts: Record<Part, [string, string]>;
   goal?: GoalStrip | null; goal_proposals?: Proposal[];
 }
+/** Платёж на день календаря: из любого реестра с «датой с напоминанием». */
+export interface CalPay {
+  registry_id: number; record_id: number; title: string; amount: string; paid: boolean; late: boolean;
+  task_day: string | null; task_set: boolean;
+}
+/** «Запланированные»: задачи и платежи по дням (пустые дни не приходят) и блок «Впереди». */
+export interface Calendar {
+  today: string; start: string; end: string;
+  days: Record<string, { items: TaskBrief[]; pay: CalPay[] }>;
+  ahead: { tomorrow: number; week: number; week_end: string; month: number; month_end: string; total: number;
+    pay: (CalPay & { date: string }) | null };
+}
+
 export interface Counts {
-  today: string; day_open: number; backlog: number; ideas: number; archive: number; carry: number; chains: number; templates: number;
+  today: string; day_open: number; planned_ahead: number; backlog: number; ideas: number; archive: number; carry: number; chains: number; templates: number;
   types: number; hermes_today: { today: number; undone_today: number }; proposals: number;
   registries: { id: number; name: string; icon: string; count: number }[]; goals?: number; kb?: number; kb_pending?: number;
 }
@@ -380,6 +393,7 @@ export const api = {
   changePassword: (current: string, next: string, code: string) =>
     req<{ ok: boolean }>("POST", "/api/auth/password", { current, new: next, code }, true),
   day: (d?: string) => get<DayPlan>("/api/day" + qs({ d })),
+  calendar: (start: string, end: string) => get<Calendar>("/api/calendar" + qs({ start, end })),
   tasks: (p: { state?: State; kind?: string; q?: string; chain_id?: number }) => get<TaskBrief[]>("/api/tasks" + qs(p)),
   task: (id: number) => get<TaskFull>(`/api/tasks/${id}`),
   createTask: (b: Record<string, unknown>) => req<TaskFull>("POST", "/api/tasks", b),

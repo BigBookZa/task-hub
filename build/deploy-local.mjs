@@ -125,6 +125,7 @@ rmSync(join(APP, "static"), { recursive: true, force: true });
 mkdirSync(APP, { recursive: true });
 cpSync(join(ROOT, "backend", "taskhub"), join(APP, "taskhub"), { recursive: true, filter: (s) => !s.includes("__pycache__") });
 for (const f of ["pyproject.toml", "uv.lock"]) copyFileSync(join(ROOT, "backend", f), join(APP, f));
+copyFileSync(join(ROOT, "VERSION"), join(APP, "VERSION")); // версия в /api/meta (иначе «разработка»)
 cpSync(join(ROOT, "frontend", "dist"), join(APP, "static"), { recursive: true });
 rmSync(join(DEST, "hermes-plugin"), { recursive: true, force: true });
 cpSync(join(ROOT, "hermes-plugin"), join(DEST, "hermes-plugin"), { recursive: true, filter: (s) => !s.includes("__pycache__") });

@@ -1,6 +1,8 @@
 // «Мой день»: полоса «Сейчас», вкладки по частям дня, переносы со вчера, список задач. Клавиши X S C J K Enter.
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+// Другой день (1.8.1): ?d=ГГГГ-ММ-ДД, переключатель ‹ дата › с календарём, «Сегодня», клавиши ← → T. Цель, «Сейчас» и
+// переносы — только на сегодня; прошедший день — только просмотр.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError, type Part, type TaskBrief } from "../api";
 import { askHermes, ProposalCard } from "../components/Chat";
 import { Icon } from "../components/Icon";
@@ -8,7 +10,13 @@ import { sigChip } from "./Goals";
 import { Shell } from "../components/Shell";
 import { NewTask } from "../components/NewTask";
 import { Empty, useData, useUi } from "../components/ui";
-import { addDays, chainLabel, hh, hm, longDay, PART_TITLE, shortDay, statusClass } from "../util";
+import { gridDays, monthOf, MonthGrid, MonthHead, shiftMonth, type DayMark } from "../components/Month";
+import { addDays, chainLabel, diffDays, hh, hm, longDay, PART_TITLE, plural, shortDay, statusClass, wdShort } from "../util";
+
+const WD_FULL = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
+const MON_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+/** «вторник, 29 декабря» */
+const fullDay = (iso: string) => `${WD_FULL[new Date(iso + "T00:00:00Z").getUTCDay()]}, ${Number(iso.slice(8))} ${MON_GEN[Number(iso.slice(5, 7)) - 1]}`;
 
 type Tab = "all" | Part | "waiting" | "done";
 const TABS: [Tab, string][] = [["all", "Все"], ["morning", "Утро"], ["day", "День"], ["evening", "Вечер"], ["waiting", "Ждут"], ["done", "Готово"]];
@@ -18,7 +26,11 @@ const isWaiting = (t: TaskBrief) => t.state !== "done" && t.waiting.some((w) => 
 export default function Day() {
   const ui = useUi();
   const nav = useNavigate();
-  const [plan] = useData(() => api.day());
+  const [search, setSearch] = useSearchParams();
+  const shown = search.get("d") || undefined;
+  const [plan] = useData(() => api.day(shown), [shown]);
+  const [calOpen, setCalOpen] = useState(false);
+  const goDay = (d: string) => { setSel(null); setCalOpen(false); setSearch(plan && d === plan.today ? {} : { d }); };
   const [tab, setTab] = useState<Tab>("all");
   const [sel, setSel] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
@@ -62,8 +74,10 @@ export default function Day() {
   const move = async (t: TaskBrief, to: "today" | "tomorrow" | "backlog") => {
     try {
       if (to === "backlog") await api.backlog(t.id);
-      else await api.plan(t.id, to === "today" ? plan!.today : addDays(plan!.today, 1));
-      ui.toast(to === "backlog" ? `«${t.title}» в беклоге` : `«${t.title}» — ${to === "today" ? "на сегодня" : "на завтра"}`, { undoLast: true });
+      else await api.plan(t.id, to === "today" ? plan!.today : addDays(t.state === "carry" ? plan!.today : plan!.day, 1));
+      const later = addDays(plan!.day, 1);
+      ui.toast(to === "backlog" ? `«${t.title}» в беклоге` : `«${t.title}» — ${to === "today" ? "на сегодня"
+        : t.state === "carry" || later === addDays(plan!.today, 1) ? "на завтра" : "на " + wdShort(later).toLowerCase()}`, { undoLast: true });
     } catch (e) {
       ui.fail(e);
     }
@@ -73,15 +87,20 @@ export default function Day() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (adding || el.closest("input,textarea,select,[contenteditable],.dlg") || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (adding || !plan || el.closest("input,textarea,select,[contenteditable],.dlg") || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Escape" && calOpen) { setCalOpen(false); return; }
+      const past = plan.day < plan.today;
+      if (e.key === "ArrowLeft") { e.preventDefault(); goDay(addDays(plan.day, -1)); return; }
+      if (e.key === "ArrowRight") { e.preventDefault(); goDay(addDays(plan.day, 1)); return; }
+      if (e.key === "t" || e.key === "T" || e.key === "е" || e.key === "Е") { e.preventDefault(); goDay(plan.today); return; }
       const flat = items;
       const i = flat.findIndex((t) => t.id === sel);
       const key = e.key.toLowerCase();
       if (key === "j" || key === "о" || e.key === "ArrowDown") { e.preventDefault(); setSel(flat[Math.min(i + 1, flat.length - 1)]?.id ?? null); }
       else if (key === "k" || key === "л" || e.key === "ArrowUp") { e.preventDefault(); setSel(flat[Math.max(i - 1, 0)]?.id ?? null); }
-      else if ((key === "x" || key === "ч") && i >= 0) { e.preventDefault(); complete(flat[i]); }
-      else if ((key === "s" || key === "ы") && i >= 0) { e.preventDefault(); move(flat[i], "tomorrow"); }
-      else if (key === "c" || key === "с") { e.preventDefault(); setAdding(true); }
+      else if ((key === "x" || key === "ч") && i >= 0 && !past) { e.preventDefault(); complete(flat[i]); }
+      else if ((key === "s" || key === "ы") && i >= 0 && !past && flat[i].state !== "done") { e.preventDefault(); move(flat[i], "tomorrow"); }
+      else if ((key === "c" || key === "с") && !past) { e.preventDefault(); setAdding(true); }
       else if (e.key === "Enter" && i >= 0) { e.preventDefault(); nav(`/task/${flat[i].id}`); }
     };
     window.addEventListener("keydown", k);
@@ -92,16 +111,29 @@ export default function Day() {
 
   const carry = plan.carry;
   const empty = plan.items.length === 0;
+  const isToday = plan.day === plan.today;
+  const past = plan.day < plan.today;
+  const ahead = diffDays(plan.day, plan.today);
   const doneSegs = now?.checklist ? Math.round((now.checklist.done / Math.max(now.checklist.total, 1)) * 20) : 0;
 
   return (
     <Shell hermes={{ today: plan.today }}>
       <div className="scr-day fill">
         <div className="top">
-          <h1>Мой день</h1><span className="sub">{longDay(plan.day)}</span><span className="sp" />
-          <button className="btn" onClick={() => setAdding(true)}>+ Задача</button>
-          <button className="btn pri" onClick={() => askHermes(undefined, "Собери мне день: посмотри план, переносы, беклог и цепочки и предложи план на сегодня одним списком на подтверждение").catch(ui.fail)} title="Гермес предложит план дня — применится после «Подтвердить»">Собрать день</button>
+          <h1>Мой день</h1>
+          <DaySwitch day={plan.day} today={plan.today} open={calOpen} setOpen={setCalOpen} onGo={goDay} />
+          {!isToday && <button className="btn sm" onClick={() => goDay(plan.today)} title="Вернуться на сегодня (T)">Сегодня</button>}
+          <span className="sp" />
+          {!past && <button className="btn" onClick={() => setAdding(true)}>+ Задача</button>}
+          {isToday && <button className="btn pri" onClick={() => askHermes(undefined, "Собери мне день: посмотри план, переносы, беклог и цепочки и предложи план на сегодня одним списком на подтверждение").catch(ui.fail)} title="Гермес предложит план дня — применится после «Подтвердить»">Собрать день</button>}
         </div>
+        {!isToday && (
+          <div className={"other" + (past ? " past" : "")} data-testid="other-day">
+            {past ? <>Прошедший день: {fullDay(plan.day)} — только просмотр.</>
+              : <>План на {fullDay(plan.day)} — {ahead === 1 ? "завтра" : `через ${ahead} ${plural(ahead, "день", "дня", "дней")}`}. Цель дня, «Сейчас» и переносы — только на сегодня.</>}
+            <Link className="btn sm" to={`/planned?d=${plan.day}`}>Календарь</Link>
+          </div>
+        )}
 
         {plan.goal && (
           <Link className="goalbar" to={`/goals/${plan.goal.id}`} data-testid="goal-strip">
@@ -116,11 +148,22 @@ export default function Day() {
 
         {empty && !carry.length ? (
           <div className="scroll" style={{ display: "flex" }}>
-            <Empty icon="day" title="На сегодня задач нет"
-              text="Добавьте задачу, запустите шаблон цепочки на сегодня или нажмите «Собрать день» — Гермес предложит план из беклога и цепочек.">
-              <button className="btn pri" onClick={() => setAdding(true)}>+ Задача</button>
-              <Link className="btn" to="/templates">Запустить шаблон</Link>
-            </Empty>
+            {isToday ? (
+              <Empty icon="day" title="На сегодня задач нет"
+                text="Добавьте задачу, запустите шаблон цепочки на сегодня или нажмите «Собрать день» — Гермес предложит план из беклога и цепочек.">
+                <button className="btn pri" onClick={() => setAdding(true)}>+ Задача</button>
+                <Link className="btn" to="/templates">Запустить шаблон</Link>
+              </Empty>
+            ) : past ? (
+              <Empty icon="planned" title={`${Number(plan.day.slice(8))} ${MON_GEN[Number(plan.day.slice(5, 7)) - 1]} задач не было`}
+                text="Прошедшие дни — только просмотр." />
+            ) : (
+              <Empty icon="planned" title={`На ${Number(plan.day.slice(8))} ${MON_GEN[Number(plan.day.slice(5, 7)) - 1]} задач нет`}
+                text="Добавьте задачу на этот день — она появится здесь и в «Запланированных».">
+                <button className="btn pri" onClick={() => setAdding(true)}>+ Задача на этот день</button>
+                <Link className="btn" to="/backlog">Из беклога</Link>
+              </Empty>
+            )}
           </div>
         ) : (
           <div className="fill">
@@ -167,22 +210,26 @@ export default function Day() {
                   {groups.map((g, gi) => (
                     <div key={gi}>
                       <div className="gh">{g.part ? `${PART_TITLE[g.part]} · ${hh(plan.parts[g.part][0])}–${hh(plan.parts[g.part][1])}` : "Без части дня"}<span className="ln" /></div>
-                      {g.items.map((t) => <Row key={t.id} t={t} sel={t.id === sel} nowId={plan.now_id} onCheck={() => complete(t)} />)}
+                      {g.items.map((t) => <Row key={t.id} t={t} sel={t.id === sel} nowId={plan.now_id} readOnly={past} onCheck={() => complete(t)} />)}
                     </div>
                   ))}
                 </div>
               )}
             </div>
-            <div className="keys"><span><kbd>X</kbd> готово</span><span><kbd>S</kbd> на завтра</span><span><kbd>H</kbd> Гермес</span><span><kbd>C</kbd> задача</span><span><kbd>J</kbd> <kbd>K</kbd> вверх-вниз</span></div>
+            <div className="keys">
+              {!past && <><span><kbd>X</kbd> готово</span><span><kbd>S</kbd> {isToday ? "на завтра" : "на день позже"}</span></>}
+              <span><kbd>←</kbd> <kbd>→</kbd> день</span>{!isToday && <span><kbd>T</kbd> сегодня</span>}
+              {!past && <span><kbd>C</kbd> задача</span>}<span><kbd>J</kbd> <kbd>K</kbd> вверх-вниз</span>
+            </div>
           </div>
         )}
       </div>
-      {adding && <NewTask today={plan.today} onClose={() => setAdding(false)} open={false} />}
+      {adding && <NewTask today={plan.today} day={plan.day} onClose={() => setAdding(false)} open={false} />}
     </Shell>
   );
 }
 
-function Row({ t, sel, nowId, onCheck }: { t: TaskBrief; sel: boolean; nowId: number | null; onCheck: () => void }) {
+function Row({ t, sel, nowId, readOnly, onCheck }: { t: TaskBrief; sel: boolean; nowId: number | null; readOnly?: boolean; onCheck: () => void }) {
   const nav = useNavigate();
   const right = t.checklist && t.id === nowId && t.state !== "done"
     ? `${t.checklist.done}/${t.checklist.total}`
@@ -192,10 +239,49 @@ function Row({ t, sel, nowId, onCheck }: { t: TaskBrief; sel: boolean; nowId: nu
   return (
     <div role="listitem" className={"row" + (t.state === "done" ? " x" : "") + (sel ? " sel" : "")} data-task={t.id}
       onClick={(e) => !(e.target as HTMLElement).closest("button") && nav(`/task/${t.id}`)}>
-      <button className={statusClass(t, nowId)} onClick={onCheck} aria-label={t.state === "done" ? "Вернуть в работу" : "Отметить готовой"} title={t.state === "done" ? "Вернуть в работу" : "Готово (X)"} />
+      {readOnly ? <i className={statusClass(t, nowId)} aria-hidden="true" />
+        : <button className={statusClass(t, nowId)} onClick={onCheck} aria-label={t.state === "done" ? "Вернуть в работу" : "Отметить готовой"} title={t.state === "done" ? "Вернуть в работу" : "Готово (X)"} />}
       <span className="t">{t.title}{t.goal && <span className="gmark" title={`Ведёт к вехе «${t.goal.milestone}» цели «${t.goal.goal}»`} aria-label={`Ведёт к цели «${t.goal.goal}»`}><Icon n="goals" size={13} /></span>}{isWaiting(t) && <span className="w">ждёт</span>}</span>
       {label ? <span className="chip">{label}</span> : <span />}
       <span className="tm num">{right}</span>
+    </div>
+  );
+}
+
+/** ‹ дата › — по дате открывается месяц с точками задач; щелчок по дню — этот день. */
+function DaySwitch({ day, today, open, setOpen, onGo }: {
+  day: string; today: string; open: boolean; setOpen: (v: boolean) => void; onGo: (d: string) => void;
+}) {
+  const [first, setFirst] = useState(monthOf(day));
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (open) setFirst(monthOf(day)); }, [open, day]);
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", out);
+    return () => document.removeEventListener("mousedown", out);
+  }, [open, setOpen]);
+  const grid = gridDays(first);
+  const [cal] = useData(() => (open ? api.calendar(grid[0], grid[grid.length - 1]) : Promise.resolve(undefined)), [open, first]);
+  const marks = (iso: string): DayMark | undefined => {
+    const v = cal?.days[iso];
+    if (!v) return undefined;
+    const openN = v.items.filter((t) => t.state !== "done");
+    return { open: openN.length, blocked: openN.filter((t) => t.waiting.some((w) => w.hard)).length, done: v.items.length - openN.length, pay: v.pay.length > 0 };
+  };
+  return (
+    <div className="dsw" role="group" aria-label="Выбор дня" ref={box}>
+      <button className="rb" onClick={() => onGo(addDays(day, -1))} aria-label="Предыдущий день" title="Предыдущий день (←)"><Icon n="left" /></button>
+      <button className="dt" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="dialog" title="Открыть календарь" data-testid="day-pick">
+        <Icon n="planned" />{longDay(day)}
+      </button>
+      <button className="rb" onClick={() => onGo(addDays(day, 1))} aria-label="Следующий день" title="Следующий день (→)"><Icon n="right" /></button>
+      {open && (
+        <div className="dpop" role="dialog" aria-label="Календарь">
+          <MonthHead first={first} onShift={(n) => setFirst(shiftMonth(first, n))} onToday={() => onGo(today)} />
+          <MonthGrid small first={first} today={today} sel={day} marks={marks} onPick={onGo} />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Запланированные · вариант В «Большой месяц» — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<script src="assets/hstatus.js"></script>
+<script src="assets/planned-data.js"></script>
+<style>
+  .mhd{display:flex;align-items:center;gap:8px;padding:0 24px 10px}
+  .mhd b{font-size:18px;font-weight:700;letter-spacing:-.01em}
+  .mhd .y{color:var(--muted);font-size:15px;margin-right:auto}
+  .rb{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--raise);color:var(--ink-2);display:grid;place-items:center;cursor:pointer}
+  .rb:hover{background:var(--sunk)}
+  .mon{flex:1;min-height:0;display:flex;flex-direction:column;margin:0 24px 14px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .wh{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line);background:var(--bg)}
+  .wh span{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 8px}
+  .gr{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+  .c{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:5px 5px 4px;display:flex;flex-direction:column;gap:2px;min-width:0;min-height:0;overflow:hidden;cursor:pointer;background:var(--surface)}
+  .c:nth-child(7n){border-right:0}
+  .c:nth-last-child(-n+7){border-bottom:0}
+  .c:hover{background:var(--sunk)}
+  .c.we{background:var(--bg)}
+  .c.out{background:var(--bg)}
+  .c .n{font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;margin-bottom:1px}
+  .c.out .n{color:var(--muted);font-weight:400}
+  .c.past .n{color:var(--muted)}
+  .c.today .n{background:var(--teal-btn);color:#fff}
+  .c.sel{box-shadow:inset 0 0 0 2px var(--acc);background:var(--acc-soft)}
+  .pill{font-size:11.5px;line-height:18px;border-radius:5px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--acc-soft);color:var(--acc-text);flex:0 0 auto}
+  .c.sel .pill{background:var(--surface)}
+  .pill.dn{background:none;color:var(--muted);padding-left:4px}
+  .pill.dn:before{content:"✓ "}
+  .pill.cr{background:var(--red-soft);color:var(--red-text)}
+  .pill.py{background:var(--amb-soft);color:var(--amb-text);font-weight:600}
+  .more{font-size:11px;color:var(--muted);padding-left:6px}
+  .dp{display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+  .dph{padding:16px 18px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+  .dph .t1{display:flex;align-items:center;gap:12px}
+  .big{font-size:36px;line-height:1;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .dph .wdn b{display:block;font-size:15px;font-weight:700;text-transform:capitalize}
+  .dph .wdn span{color:var(--muted);font-size:12.5px}
+  .dph .hx{margin-left:auto}
+  .dph .a{display:flex;gap:6px}
+  .payr{margin:12px 14px 0;padding:10px 12px;border-radius:12px;background:var(--amb-soft);font-size:13px;display:flex;flex-direction:column;gap:2px}
+  .payr b{font-weight:600}
+  .payr small{color:var(--amb-text);font-size:12px}
+  .tl{padding:4px 8px 12px}
+  .tl .gh{padding:12px 10px 4px}
+  .tr{display:grid;grid-template-columns:42px 16px minmax(0,1fr);gap:10px;align-items:center;min-height:40px;padding:0 10px;border-radius:10px;color:var(--ink);text-decoration:none;cursor:grab}
+  .tr:hover{background:var(--surface)}
+  .tr .tm{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .tr .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}
+  .tr .t small{display:block;color:var(--muted);font-size:11.5px;line-height:1.2}
+  .hb{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+  .hb .av{width:22px;height:22px;font-size:11px}
+  .hb a{margin-left:auto}
+  @media (min-width:1700px){ .c{padding:7px 8px 6px;gap:3px} .pill{font-size:12px;line-height:20px} }
+</style>
+</head>
+<body data-page="planned" data-nav="planned">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top">
+      <h1>Запланированные</h1><span class="sp"></span>
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Найти или спросить Гермеса<kbd>Ctrl K</kbd></div>
+      <button class="btn">+ Задача</button>
+    </div>
+    <div class="mhd"><b>Декабрь</b><span class="y">2026</span>
+      <button class="rb" aria-label="Предыдущий месяц"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="btn sm">Сегодня</button>
+      <button class="rb" aria-label="Следующий месяц"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
+    <div class="mon">
+      <div class="wh"><span>пн</span><span>вт</span><span>ср</span><span>чт</span><span>пт</span><span>сб</span><span>вс</span></div>
+      <div class="gr" id="gr"></div>
+    </div>
+  </main>
+  <aside class="dp" id="dp" aria-label="Задачи дня"></aside>
+</div>
+<script>
+(function () {
+  const P = window.PD; let sel = 29;
+  function fit() {
+    // сколько плашек помещается в ячейку: по высоте ячейки
+    const c = document.querySelector('#gr .c');
+    if (!c) return 3;
+    return Math.max(1, Math.floor((c.clientHeight - 32) / (window.innerWidth >= 1700 ? 23 : 20)));
+  }
+  function grid(max) {
+    document.getElementById('gr').innerHTML = P.cells.map((c, i) => {
+      const cl = ['c']; if (i % 7 >= 5) cl.push('we');
+      if (c.out) cl.push('out'); else { if (c.d < P.TODAY) cl.push('past'); if (c.d === P.TODAY) cl.push('today'); if (c.d === sel) cl.push('sel'); }
+      let items = [];
+      if (!c.out) {
+        const p = P.PAY[c.d];
+        if (p && !p.paid) items.push('<span class="pill py">₽ ' + p.t + ' · ' + p.sum + '</span>');
+        for (const x of (P.D[c.d] || [])) items.push('<span class="pill' + (x.st === 'done' ? ' dn' : x.st === 'carry' ? ' cr' : '') + '">' + x.t + '</span>');
+      }
+      let shown = items;
+      if (items.length > max) shown = items.slice(0, max - 1).concat('<span class="more">ещё ' + (items.length - max + 1) + '</span>');
+      return '<div class="' + cl.join(' ') + '"' + (c.out ? '' : ' data-d="' + c.d + '"') + '><span class="n">' + c.d + '</span>' + shown.join('') + '</div>';
+    }).join('');
+    document.querySelectorAll('#gr [data-d]').forEach((b) => { b.onclick = () => { sel = +b.dataset.d; draw(); }; });
+  }
+  function panel() {
+    const a = P.D[sel] || [], past = sel < P.TODAY;
+    let h = '<div class="dph"><div class="t1"><span class="big">' + sel + '</span><div class="wdn"><b>' + P.wd(sel) + '</b><span>декабрь · ' + P.rel(sel, P.TODAY) + '</span></div><button class="btn sm ghost hx" aria-label="Закрыть">✕</button></div>' +
+      '<div class="a">' + (past ? '' : '<button class="btn sm pri">+ Задача на этот день</button>') + '<a class="btn sm" href="day-nav.html">В «Мой день»</a></div></div>';
+    const p = P.PAY[sel];
+    if (p && !p.paid) h += '<div class="payr"><b>₽ Платёж: ' + p.t + ' — ' + p.sum + '</b><small>Задача «Оплатить» встанет ' + p.task + '.12 — за 3 дня</small></div>';
+    h += '<div class="scroll"><div class="tl">';
+    for (const part of ['m', 'd', 'e']) {
+      const rows = a.filter((x) => x.part === part); if (!rows.length) continue;
+      h += '<div class="gh">' + P.PART[part] + '<span class="ln"></span></div>';
+      for (const x of rows) h += '<a class="tr" href="task.html"><span class="tm">' + (x.tm || '—') + '</span><i class="ic ' + (x.st === 'done' ? 'done' : '') + '"></i><span class="t">' + x.t + (x.chip ? '<small>' + x.chip + '</small>' : '') + '</span></a>';
+    }
+    h += '</div></div><div class="hb"><i class="av">Г</i>Гермес видит календарь<a class="btn sm ghost" href="journal.html">Спросить</a></div>';
+    document.getElementById('dp').innerHTML = h;
+  }
+  function draw() { grid(3); grid(fit()); panel(); }
+  draw();
+  addEventListener('resize', draw);
+})();
+</script>
+</body>
+</html>

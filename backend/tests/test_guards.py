@@ -77,8 +77,9 @@ def test_archive_becomes_proposal_when_asking(client, today):
     # перенос «в архив» — тоже карточкой
     from datetime import timedelta
 
-    c = client.post("/api/tasks", json={"title": "Перенос", "day": (today - timedelta(days=1)).isoformat()}).json()
-    client.post("/api/dev/today", json={"day": today.isoformat()})
+    # задачу на прошлый день с экрана не создать (1.8.1): создаём на сегодня и переводим часы на завтра
+    c = client.post("/api/tasks", json={"title": "Перенос", "day": today.isoformat()}).json()
+    client.post("/api/dev/today", json={"day": (today + timedelta(days=1)).isoformat()})
     assert client.get(f"/api/tasks/{c['id']}").json()["state"] == "carry"
     r2 = call(client, "resolve_carry", task_id=c["id"], action="archive")["_data"]
     assert r2["state"] == "ждёт «Подтвердить»"

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Запланированные · вариант Б «Неделя» — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<script src="assets/hstatus.js"></script>
+<script src="assets/planned-data.js"></script>
+<style>
+  .bar{display:flex;align-items:center;gap:8px;padding:0 24px 12px}
+  .bar b{font-size:15px;font-weight:600;margin-right:auto;white-space:nowrap}
+  .bar b span{color:var(--muted);font-weight:400}
+  .rb{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--raise);color:var(--ink-2);display:grid;place-items:center;cursor:pointer}
+  .rb:hover{background:var(--sunk)}
+  .strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;padding:0 24px 16px}
+  .dc{display:flex;flex-direction:column;gap:6px;padding:10px 10px 11px;border-radius:14px;border:1px solid var(--line);background:var(--raise);cursor:pointer;text-align:left;font:inherit;color:var(--ink);min-width:0}
+  .dc:hover{border-color:var(--line-2)}
+  .dc .wd{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  .dc .dn{font-size:24px;line-height:1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .dc .pl{display:flex;gap:3px;height:6px}
+  .dc .pl i{flex:1;max-width:16px;border-radius:3px;background:var(--acc-soft);box-shadow:inset 0 0 0 1px var(--acc)}
+  .dc .pl i.dn2{background:var(--teal);box-shadow:none}
+  .dc .pl i.py{background:var(--amb);box-shadow:none}
+  .dc .ct{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dc.we{background:var(--bg)}
+  .dc.today{border-color:var(--teal)}
+  .dc.today .wd{color:var(--teal-text)}
+  .dc.sel{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+  .dc.sel .wd,.dc.sel .ct{color:var(--line-2)}
+  .dc.sel .pl i{background:transparent;box-shadow:inset 0 0 0 1px var(--surface)}
+  .dc.sel .pl i.py{background:var(--amb);box-shadow:none}
+  .dc.next{opacity:.55}
+  .pb2{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 236px;gap:20px;padding:0 24px 0;border-top:1px solid var(--line)}
+  .lst{display:flex;flex-direction:column;min-height:0;min-width:0}
+  .lh{display:flex;align-items:center;gap:10px;padding:14px 0 6px}
+  .lh h2{font-size:16px;font-weight:700;text-transform:none}
+  .lh span{color:var(--muted);font-size:13px;margin-right:auto}
+  .payr{display:flex;align-items:center;gap:10px;margin:6px 0 2px;padding:9px 12px;border-radius:12px;background:var(--amb-soft);font-size:13.5px}
+  .payr .r{width:24px;height:24px;border-radius:50%;background:var(--surface);color:var(--amb-text);display:grid;place-items:center;font-weight:700;font-size:12.5px;flex:0 0 auto}
+  .payr small{color:var(--amb-text);font-size:12.5px;margin-left:auto;white-space:nowrap}
+  .tl .gh{padding:12px 4px 4px}
+  .tr{display:grid;grid-template-columns:18px minmax(0,1fr) auto 46px;gap:12px;align-items:center;min-height:42px;padding:0 10px;margin:0 -10px;border-radius:10px;color:var(--ink);text-decoration:none;cursor:grab}
+  .tr:hover{background:var(--sunk)}
+  .tr .tm{font-size:12.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  .tr .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tr.x .t{color:var(--muted);text-decoration:line-through}
+  .mini{padding:14px 0 12px;border-left:1px solid var(--line);padding-left:20px;display:flex;flex-direction:column;gap:14px}
+  .mini h3{font-size:13px;font-weight:600;display:flex;align-items:center}
+  .mini h3 span{margin-left:auto;color:var(--muted);font-weight:400;font-size:12px}
+  .mg{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+  .mg .h{font-size:10.5px;color:var(--muted);text-align:center;padding-bottom:4px}
+  .mg button{height:28px;border:0;background:none;border-radius:7px;font:500 12px Onest,sans-serif;color:var(--ink);position:relative;cursor:pointer;font-variant-numeric:tabular-nums}
+  .mg button:hover{background:var(--sunk)}
+  .mg button.out{color:var(--line-2)}
+  .mg button.past{color:var(--muted)}
+  .mg button.has:after{content:"";position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--acc)}
+  .mg button.py:after{background:var(--amb)}
+  .mg button.wk{background:var(--sunk)}
+  .mg button.sel{background:var(--ink);color:var(--surface)}
+  .mg button.today{color:var(--teal-text);font-weight:700}
+  .pays{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line);padding-top:12px}
+  .pays a{display:flex;gap:8px;font-size:12.5px;color:var(--ink);text-decoration:none;padding:4px 0}
+  .pays a span{margin-left:auto;color:var(--muted)}
+  @media (min-width:1700px){ .pb2{grid-template-columns:minmax(0,1fr) 280px} .dc{padding:14px 14px 14px}.dc .dn{font-size:28px} }
+</style>
+</head>
+<body data-page="planned" data-nav="planned">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top">
+      <h1>Запланированные</h1><span class="sp"></span>
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Найти или спросить Гермеса<kbd>Ctrl K</kbd></div>
+      <button class="btn">+ Задача</button>
+    </div>
+    <div class="bar"><b>28 декабря — 3 января <span>· следующая неделя</span></b>
+      <button class="rb" aria-label="Прошлая неделя"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="btn sm">Сегодня</button>
+      <button class="rb" aria-label="Следующая неделя"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
+    <div class="strip" id="strip"></div>
+    <div class="pb2">
+      <section class="lst" id="lst" aria-label="Задачи дня"></section>
+      <aside class="mini" aria-label="Месяц">
+        <div><h3>Декабрь 2026<span>месяц</span></h3><div class="mg" id="mg" style="margin-top:8px"></div></div>
+        <div class="pays"><h3>Платежи</h3><a href="payments.html">Домен example.com · 29.12<span>890 ₽</span></a><a href="payments.html">VPS · 08.01<span>1 290 ₽</span></a></div>
+      </aside>
+    </div>
+    <div class="hint"><span>Перетащите задачу на день недели</span><span><kbd>←</kbd> <kbd>→</kbd> день</span><span><kbd>T</kbd> сегодня</span><span><kbd>C</kbd> задача на этот день</span></div>
+  </main>
+  <aside class="aside">
+    <div class="ah"><i class="av">Г</i><div><b>Гермес</b><span>в сети</span></div><a class="r btn sm ghost" href="journal.html">Журнал</a></div>
+    <div class="st" style="justify-content:center"><div class="empty sm"><div class="ico"><span class="av sm">Г</span></div><h2>Спросите про планы</h2><p>«Что у меня на следующей неделе?», «перенеси созвон на среду» — Гермес предложит перенос с кнопкой «Подтвердить».</p></div></div>
+    <div class="comp"><div class="ph2">Написать Гермесу…</div><div class="rw"><span class="chip">@ задача</span><span class="chip">/ команда</span><span class="send"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;stroke-width:2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div>
+  </aside>
+</div>
+<script>
+(function () {
+  const P = window.PD; let sel = 29;
+  const WEEK = [[28], [29], [30], [31], [1, 1], [2, 1], [3, 1]];
+  const plural = (n) => n === 1 ? 'задача' : n < 5 ? 'задачи' : 'задач';
+  function strip() {
+    document.getElementById('strip').innerHTML = WEEK.map(([d, nx], i) => {
+      const a = nx ? [] : (P.D[d] || []), k = nx ? { all: 0 } : P.count(d);
+      const cl = ['dc']; if (i >= 5) cl.push('we'); if (!nx && d === sel) cl.push('sel'); if (!nx && d === P.TODAY) cl.push('today');
+      let pl = a.map((x) => '<i class="' + (x.st === 'done' ? 'dn2' : '') + '"></i>').join('');
+      if (!nx && P.PAY[d]) pl += '<i class="py"></i>';
+      const wd = nx ? ['пт', 'сб', 'вс'][d - 1] : P.wds(d);
+      return '<button class="' + cl.join(' ') + '"' + (nx ? '' : ' data-d="' + d + '"') + '><span class="wd">' + wd + (nx ? ' · янв' : '') + '</span><span class="dn">' + d + '</span><span class="pl">' + pl + '</span><span class="ct">' + (k.all ? k.all + ' ' + plural(k.all) : 'свободно') + '</span></button>';
+    }).join('');
+    document.querySelectorAll('#strip [data-d]').forEach((b) => { b.onclick = () => { sel = +b.dataset.d; strip(); mini(); lst(); }; });
+  }
+  function mini() {
+    let h = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((x) => '<span class="h">' + x + '</span>').join('');
+    h += P.cells.map((c, i) => {
+      const cl = []; if (c.out) cl.push('out'); else { if (c.d < P.TODAY) cl.push('past'); if (c.d === P.TODAY) cl.push('today'); if ((P.D[c.d] || []).length) cl.push('has'); if (P.PAY[c.d]) cl.push('py'); if (c.d === sel) cl.push('sel'); }
+      if (i >= 28 && c.d !== sel) cl.push('wk');
+      return '<button class="' + cl.join(' ') + '">' + c.d + '</button>';
+    }).join('');
+    document.getElementById('mg').innerHTML = h;
+  }
+  function lst() {
+    const a = P.D[sel] || [];
+    let h = '<div class="lh"><h2>' + P.wd(sel)[0].toUpperCase() + P.wd(sel).slice(1) + ', ' + sel + ' декабря</h2><span>' + P.rel(sel, P.TODAY) + '</span><button class="btn sm pri">+ Задача на этот день</button></div>';
+    const p = P.PAY[sel];
+    if (p && !p.paid) h += '<div class="payr"><span class="r">₽</span>Платёж: ' + p.t + ' — <b>' + p.sum + '</b><small>«Оплатить» встанет ' + p.task + '.12</small></div>';
+    h += '<div class="scroll"><div class="tl">';
+    for (const part of ['m', 'd', 'e']) {
+      const rows = a.filter((x) => x.part === part); if (!rows.length) continue;
+      h += '<div class="gh">' + P.PART[part] + '<span class="ln"></span></div>';
+      for (const x of rows) h += '<a class="tr' + (x.st === 'done' ? ' x' : '') + '" href="task.html"><i class="ic ' + (x.st === 'done' ? 'done' : '') + '"></i><span class="t">' + x.t + '</span>' + (x.chip ? '<span class="chip">' + x.chip + '</span>' : '<span></span>') + '<span class="tm">' + x.tm + '</span></a>';
+    }
+    h += '</div></div>';
+    document.getElementById('lst').innerHTML = h;
+  }
+  strip(); mini(); lst();
+})();
+</script>
+</body>
+</html>

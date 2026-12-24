@@ -168,12 +168,15 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.get("/api/counts")
     def counts(db: Session = Db):
+        from . import planned as P
+
         def c(*w):
             return db.scalar(select(func.count()).select_from(Task).where(*w)) or 0
 
         return {
             "today": S.today(db).isoformat(),
             "day_open": sum(1 for t in S.day_plan(db)["items"] if t["state"] != "done"),
+            "planned_ahead": P.count_ahead(db),
             "backlog": c(Task.state == BACKLOG, Task.kind == "task"),
             "ideas": c(Task.state == BACKLOG, Task.kind == "idea"),
             "archive": c(Task.state == ARCHIVED),
@@ -313,8 +316,24 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
         out = S.day_plan(db, d)
         G.mark_items(db, out["items"])
-        out["goal"] = G.strip(db)
-        out["goal_proposals"] = G.proposals_for_day(db)
+        # цель дня и её предложения — только на сегодня (1.8.1)
+        is_today = out["day"] == out["today"]
+        out["goal"] = G.strip(db) if is_today else None
+        out["goal_proposals"] = G.proposals_for_day(db) if is_today else []
+        return out
+
+    @app.get("/api/calendar")
+    def calendar(start: date, end: date, db: Session = Db):
+        """«Запланированные»: задачи и платежи по дням за диапазон (до 62 дней) и блок «Впереди»."""
+        from . import goals as G
+        from . import planned as P
+
+        out = P.calendar(db, start, end)
+        seen: dict[int, dict] = {}
+        for v in out["days"].values():
+            for t in v["items"]:
+                seen[t["id"]] = t
+        G.mark_items(db, list(seen.values()))
         return out
 
     @app.post("/api/carry/resolve-all")
@@ -331,6 +350,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.post("/api/tasks")
     def task_create(body: dict = Body(...), db: Session = Db):
+        from .planned import check_not_past
+
+        check_not_past(db, body.get("day"))
         return full(db, S.call_with(S.create_task, db, ME, body=body))
 
     @app.post("/api/tasks/reorder")
@@ -344,6 +366,10 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.patch("/api/tasks/{task_id}")
     def task_patch(task_id: int, body: dict = Body(...), db: Session = Db):
+        from .planned import check_not_past
+
+        if "day" in body:
+            check_not_past(db, body.get("day"))
         return full(db, S.call_with(S.update_task, db, ME, task_id, body=body))
 
     @app.post("/api/tasks/{task_id}/complete")

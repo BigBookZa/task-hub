@@ -435,6 +435,8 @@ def plan_task(db: Session, who: Who, task_id: int, day, part: str | None = None,
         raise ServiceError("Нужна дата")
     if t.state == DONE:
         raise ServiceError("Задача уже выполнена")
+    if d < today(db):
+        raise ServiceError("Прошлый день — только просмотр: выберите сегодня или позже")
     with _act(db, who, "tasks.plan", f"Запланировал «{t.title}» на {d:%d.%m}"):
         span = (t.until_day - t.day).days if (t.until_day and t.day) else None
         t.kind, t.state, t.day = "task", PLANNED, d
@@ -555,13 +557,15 @@ def _on_day(d: date):
 
 def day_plan(db: Session, d: date | None = None) -> dict:
     d = d or today(db)
+    is_today = d == today(db)
     tasks = list(db.scalars(
         select(Task).where(Task.kind == "task", Task.state.in_((PLANNED, DONE)), _on_day(d))
     ))
     tasks.sort(key=lambda t: (PART_ORDER.get(t.part, 3), t.time or "99", t.sort, t.id))
     items = briefs(db, tasks)
-    carry = list(db.scalars(select(Task).where(Task.state == CARRY).order_by(Task.carried_from, Task.id)))
-    now = next((i for i in items if i["state"] == PLANNED and not any(w["hard"] for w in i["waiting"])), None)
+    # переносы и «Сейчас» — только на сегодня; другой день — просто план (1.8.1)
+    carry = list(db.scalars(select(Task).where(Task.state == CARRY).order_by(Task.carried_from, Task.id))) if is_today else []
+    now = next((i for i in items if i["state"] == PLANNED and not any(w["hard"] for w in i["waiting"])), None) if is_today else None
     counts = {"all": len(items), "morning": 0, "day": 0, "evening": 0, "waiting": 0, "done": 0}
     for i in items:
         if i["part"] in PARTS:

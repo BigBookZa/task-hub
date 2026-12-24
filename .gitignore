@@ -34,3 +34,4 @@ build/installer/
 # файлы переноса данных (личные данные) и копии .env с ключами — где бы ни лежали
 taskhub-data-*.zip
 env.before-*
+build/shots181/

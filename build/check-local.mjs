@@ -28,6 +28,10 @@ function raw(method, path, headers = {}, body = null) {
 
 const health = await raw("GET", "/api/health");
 ok(health.status === 200, `Task Hub отвечает на 127.0.0.1:${PORT}`);
+// версия работающего Task Hub — та же, что в VERSION исходников (без этого гейт проходил и на старой версии)
+const want = readFileSync(join(process.cwd(), "VERSION"), "utf8").trim();
+const meta = JSON.parse((await raw("GET", "/api/meta")).text || "{}");
+ok(meta.version === want, `версия ${meta.version}, ждали ${want}`);
 ok((await raw("GET", "/api/health", { host: "evil.example" })).status === 400, "чужое имя сервера — 400 (DNS rebinding)");
 ok((await raw("GET", "/", { host: "localhost:" + PORT })).status === 200, "положительный контроль: localhost — 200");
 const h = (await raw("GET", "/")).headers;

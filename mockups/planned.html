@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Запланированные — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<script src="assets/hstatus.js"></script>
+<style>
+  .pl{flex:1;min-height:0;display:grid;grid-template-columns:minmax(330px,.85fr) minmax(0,1fr);gap:0;border-top:1px solid var(--line)}
+  .cal{padding:14px 20px 12px 24px;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  .ch{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+  .ch b{font-size:15px;font-weight:600;margin-right:auto;white-space:nowrap}
+  .ch .btn{padding:4px 8px}
+  .wd,.gr{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .wd span{font-size:11.5px;color:var(--muted);text-align:center;padding-bottom:4px}
+  .wd span:nth-child(n+6){color:var(--red-text)}
+  .cd{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:3px;min-height:58px;padding:5px 6px 6px;border-radius:9px;border:1px solid var(--line);background:var(--raise);
+      font:inherit;color:var(--ink);cursor:pointer;text-align:left;overflow:hidden}
+  .cd:hover{border-color:var(--line-2);background:var(--sunk)}
+  .cd .dn{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+  .cd.out{background:none;border-color:transparent}.cd.out .dn{color:var(--muted);font-weight:400}
+  .cd.past .dn{color:var(--muted)}
+  .cd.today .dn{display:inline-grid;place-items:center;width:22px;height:22px;margin:-2px 0 0 -3px;border-radius:50%;background:var(--teal-btn);color:#fff}
+  .cd.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);background:var(--acc-soft)}
+  .cd.drop{border:1.5px dashed var(--acc);background:var(--acc-soft)}
+  .cd .mk{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:auto}
+  .cd .n{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;border-radius:6px;padding:0 6px;line-height:18px;background:var(--acc-soft);color:var(--acc-text)}
+  .cd.sel .n{background:var(--acc);color:var(--acc-ink)}
+  .cd .n.dn2{background:var(--sunk);color:var(--muted);font-weight:500}
+  .cd .n.cr{background:var(--red-soft);color:var(--red-text)}
+  .cd .rub{font-size:11.5px;font-weight:700;color:var(--amb-text);background:var(--amb-soft);border-radius:6px;padding:0 5px;line-height:18px}
+  .cd .tt{display:none}
+  .leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:12px;color:var(--muted)}
+  .leg i{display:inline-block;font-style:normal;font-size:11px;font-weight:600;border-radius:5px;padding:0 5px;line-height:16px;margin-right:5px}
+  .day{display:flex;flex-direction:column;min-height:0;min-width:0}
+  .dh{display:flex;align-items:center;gap:8px;padding:14px 20px 10px;flex-wrap:wrap}
+  .dh h2{font-size:16px;font-weight:700;white-space:nowrap}
+  .dh .muted{font-size:13px;white-space:nowrap;margin-right:auto}
+  .dh .ga{display:flex;gap:6px}
+  .day .list{padding:0 8px 8px}
+  .row.dr{grid-template-columns:12px 18px minmax(0,1fr) auto 46px;gap:10px;padding:0 10px 0 6px}
+  .grip{width:12px;height:18px;cursor:grab;background:radial-gradient(circle,var(--line-2) 1.3px,transparent 1.6px) 0 0/6px 6px;opacity:.9}
+  .row.dr:hover .grip{background-image:radial-gradient(circle,var(--muted) 1.3px,transparent 1.6px)}
+  .pay{margin:6px 18px 0;padding:9px 12px;border-radius:var(--r);background:var(--amb-soft);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:13px}
+  .pay .r{font-weight:700;color:var(--amb-text)}
+  .pay .t{min-width:0}
+  .pay small{grid-column:2/4;color:var(--amb-text);font-size:12px}
+  .ro{margin:4px 18px 6px;padding:7px 12px;border-radius:var(--r);background:var(--sunk);color:var(--muted);font-size:12.5px}
+  .dempty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:20px 28px;color:var(--muted)}
+  .dempty h3{font-size:15px;color:var(--ink)}
+  .dempty p{max-width:340px;font-size:13px}
+  @media (min-width:1700px){
+    .cal{padding-right:24px}
+    .cd{min-height:84px}
+    .cd .tt{display:flex;flex-direction:column;gap:1px;font-size:11.5px;color:var(--ink-2);min-width:0}
+    .cd .tt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .cd .tt em{font-style:normal;color:var(--muted)}
+    .cd.past .tt{color:var(--muted)}
+  }
+</style>
+</head>
+<body data-page="planned">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+
+  <main class="main">
+    <div class="top">
+      <h1>Запланированные</h1><span class="sub" data-show="data">12 задач впереди</span><span class="sp"></span>
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Найти или спросить Гермеса<kbd>Ctrl K</kbd></div>
+      <button class="btn">+ Задача</button>
+    </div>
+
+    <div class="pl">
+      <section class="cal" aria-label="Календарь">
+        <div class="ch">
+          <b>Декабрь 2026</b>
+          <button class="btn sm ghost" aria-label="Предыдущий месяц"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button class="btn sm">Сегодня</button>
+          <button class="btn sm ghost" aria-label="Следующий месяц"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="wd"><span>пн</span><span>вт</span><span>ср</span><span>чт</span><span>пт</span><span>сб</span><span>вс</span></div>
+        <div class="gr" id="grid"></div>
+        <div class="leg">
+          <span><i style="background:var(--acc-soft);color:var(--acc-text)">3</i>задачи</span>
+          <span><i style="background:var(--sunk);color:var(--muted)">✓4</i>выполнено</span>
+          <span><i style="background:var(--red-soft);color:var(--red-text)">1</i>не закрыта</span>
+          <span><i style="background:var(--amb-soft);color:var(--amb-text)">₽</i>платёж из «Оплат»</span>
+        </div>
+      </section>
+
+      <section class="day" aria-label="Задачи дня" id="day"></section>
+    </div>
+
+    <div class="hint"><span>Перетащите задачу на день в календаре — перенесётся</span><span><kbd>←</kbd> <kbd>→</kbd> день</span><span><kbd>T</kbd> сегодня</span><span><kbd>C</kbd> задача на этот день</span></div>
+  </main>
+
+  <aside class="aside">
+    <div class="ah"><i class="av">Г</i><div><b>Гермес</b><span>в сети</span></div><a class="r btn sm ghost" href="journal.html">Журнал</a></div>
+    <div class="st" style="justify-content:center">
+      <div class="empty sm"><div class="ico"><span class="av sm">Г</span></div><h2>Спросите про планы</h2><p>«Что у меня на следующей неделе?», «перенеси созвон на среду» — Гермес видит календарь и предложит перенос с кнопкой «Подтвердить».</p></div>
+    </div>
+    <div class="comp"><div class="ph2">Написать Гермесу…</div><div class="rw"><span class="chip">@ задача</span><span class="chip">/ команда</span><span class="send"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;stroke-width:2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div>
+  </aside>
+</div>
+
+<script>
+(function () {
+  const empty = (new URLSearchParams(location.search).get('state') || localStorage.getItem('th-state')) === 'empty';
+  // Декабрь 2026: 1-е — вторник, сегодня — чт 24.12
+  const TODAY = 24;
+  const D = empty ? {} : {
+    1: { done: 2, t: ['Проверить пачку прокси', 'Отчёт по прогреву'] },
+    3: { done: 3, t: ['Зарегистрировать 20 аккаунтов', 'Обновить антидетект', 'Созвон'] },
+    8: { done: 1, t: ['Оплатить VPS — 1 290 ₽'] },
+    10: { done: 4, t: ['Партия П-05', 'Прокси на март', 'Постинг', 'Справка'] },
+    15: { done: 2, t: ['Подготовить 20 аккаунтов', 'Отправить партию'] },
+    17: { done: 3, t: ['Партия П-06', 'Проверка отпечатков', 'Постинг'] },
+    21: { done: 3, carry: 1, t: ['Обновить антидетект до 3.4', 'Проверить прокси', 'Постинг'] },
+    22: { done: 4, t: ['Партия П-07', 'Справка «SIM»', 'Постинг', 'Прокси'] },
+    23: { done: 2, t: ['Отправить партию на прогрев', 'Постинг'] },
+    24: { open: 3, done: 2, t: ['Подготовить 20 аккаунтов', 'Зарегистрировать 20 аккаунтов', 'Запустить постинг'] },
+    25: { open: 2, t: ['Партия П-08: прокси', 'Постинг'] },
+    26: { open: 1, rub: 1, t: ['Оплатить домен example.com'] },
+    28: { open: 3, t: ['Подготовить 20 аккаунтов', 'Созвон с поставщиком SIM', 'Постинг'] },
+    29: { open: 4, rub: 1, t: ['Перенести прокси на новый пул', 'Созвон с поставщиком SIM', 'Справка «Прогрев»', 'Постинг'] },
+    30: { open: 1, t: ['Итоги месяца с Гермесом'] },
+    31: { open: 1, t: ['Запустить постинг'] },
+  };
+  const g = document.getElementById('grid');
+  const cells = [];
+  // 30 ноября (пн) … 3 января (вс): 5 недель
+  cells.push({ d: 30, out: true });
+  for (let d = 1; d <= 31; d++) cells.push({ d });
+  for (let d = 1; d <= 3; d++) cells.push({ d, out: true });
+  let sel = empty ? TODAY : 29;
+  function draw() {
+    g.innerHTML = cells.map((c) => {
+      const x = c.out ? null : D[c.d];
+      const cls = ['cd'];
+      if (c.out) cls.push('out');
+      else if (c.d < TODAY) cls.push('past');
+      if (!c.out && c.d === TODAY) cls.push('today');
+      if (!c.out && c.d === sel) cls.push('sel');
+      let mk = '';
+      if (x) {
+        if (x.open) mk += '<b class="n" title="запланировано">' + x.open + '</b>';
+        if (x.carry) mk += '<b class="n cr" title="не закрыта">' + x.carry + '</b>';
+        if (x.done && c.d <= TODAY) mk += '<b class="n dn2" title="выполнено">✓' + x.done + '</b>';
+        if (x.rub) mk += '<span class="rub" title="платёж из «Оплат»">₽</span>';
+      }
+      let tt = '';
+      if (x && x.t) {
+        const n = x.t.length;
+        tt = '<span class="tt">' + x.t.slice(0, 2).map((s) => '<span>' + s + '</span>').join('') + (n > 2 ? '<em>ещё ' + (n - 2) + '</em>' : '') + '</span>';
+      }
+      const lab = c.out ? '' : ' data-d="' + c.d + '"';
+      return '<button class="' + cls.join(' ') + '"' + lab + '><span class="dn">' + c.d + '</span>' + tt + '<span class="mk">' + mk + '</span></button>';
+    }).join('');
+    g.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => { sel = +b.dataset.d; draw(); day(); }; });
+  }
+
+  const W = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+  const wd = (d) => W[(d + 1) % 7]; // 1 декабря 2026 — вторник
+  const row = (ic, t, chip, tm, ro) => '<a class="row' + (ro ? '' : ' dr') + (ic === 'done' ? ' x' : '') + '" href="task.html">' + (ro ? '' : '<i class="grip" title="Перетащите на другой день"></i>') +
+    '<i class="ic ' + ic + '"></i><span class="t">' + t + '</span>' + (chip ? '<span class="chip">' + chip + '</span>' : '<span></span>') + '<span class="tm num">' + (tm || '') + '</span></a>';
+  const DAYS = {
+    29: () =>
+      '<div class="pay"><span class="r">₽</span><span class="t">Платёж: домен example.com — 890 ₽</span><a class="btn sm ghost" href="payments.html">В «Оплаты»</a>' +
+      '<small>Задача «Оплатить» встанет 26.12 — за 3 дня, как задано у платежа</small></div>' +
+      '<div class="scroll"><div class="list">' +
+      '<div class="gh">Утро · 08–12</div>' + row('', 'Перенести прокси на новый пул', 'П-08 · 1/4', '09:00') + row('', 'Созвон с поставщиком SIM', '', '10:30') +
+      '<div class="gh">День · 12–18</div>' + row('', 'Экспресс-справка «Прогрев аккаунтов»', 'Справочник', '14:00') +
+      '<div class="gh">Вечер · 18–23</div>' + row('', 'Запустить постинг', 'П-08 · 4/4', '20:00') +
+      '</div></div>',
+    21: () =>
+      '<div class="ro">Прошедший день — только просмотр. Незакрытую задачу переносят из «Переносов» или «Мой день».</div>' +
+      '<div class="scroll"><div class="list">' +
+      '<div class="gh">Утро · 08–12</div>' + row('done', 'Проверить пачку прокси (50 шт.)', 'П-07 · 1/5', '09:42', 1) + row('blk', 'Обновить антидетект до 3.4<span class="w">перенос</span>', '', '', 1) +
+      '<div class="gh">День · 12–18</div>' + row('done', 'Партия П-07: аккаунты', 'П-07 · 2/5', '15:10', 1) +
+      '<div class="gh">Вечер · 18–23</div>' + row('done', 'Запустить постинг', 'П-06 · 5/5', '20:05', 1) +
+      '</div></div>',
+  };
+  const HEAD = {
+    29: 'через 5 дней · 4 задачи', 21: '3 дня назад · выполнено 3 из 4', 24: 'сегодня',
+  };
+  function day() {
+    const el = document.getElementById('day');
+    const past = sel < TODAY;
+    const title = (sel === TODAY ? 'Сегодня, ' : '') + (sel === TODAY ? wd(sel) : wd(sel)[0].toUpperCase() + wd(sel).slice(1)) + ', ' + sel + ' декабря';
+    const sub = HEAD[sel] || (sel > TODAY ? 'через ' + (sel - TODAY) + ' дн.' : (TODAY - sel) + ' дн. назад');
+    let h = '<div class="dh"><h2>' + title + '</h2><span class="muted">' + sub + '</span>' +
+      '<span class="ga">' + (past ? '' : '<button class="btn sm pri">+ Задача на этот день</button>') +
+      '<a class="btn sm" href="day-nav.html">Открыть в «Мой день»</a></span></div>';
+    if (!empty && DAYS[sel]) h += DAYS[sel]();
+    else if (!empty && sel === TODAY) h += '<div class="scroll"><div class="list"><div class="gh">Утро · 08–12</div>' + row('done', 'Проверить пачку прокси (50 шт.)', 'П-07 · 1/5', '09:42') + row('prog', 'Подготовить 20 аккаунтов', 'П-07 · 2/5', '12/20') +
+      '<div class="gh">День · 12–18</div>' + row('blk', 'Зарегистрировать 20 аккаунтов<span class="w">ждёт</span>', 'П-07 · 3/5', '13:00') + row('done', 'Отправить партию на прогрев', 'П-06 · 4/5', '15:00') +
+      '<div class="gh">Вечер · 18–23</div>' + row('', 'Запустить постинг', 'П-05 · 5/5', '20:00') + '</div></div>';
+    else h += '<div class="dempty"><svg class="i" viewBox="0 0 24 24" style="width:28px;height:28px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>' +
+      '<h3>На ' + sel + ' декабря задач нет</h3>' +
+      (empty ? '<p>В декабре ещё ничего не запланировано. Создайте задачу на нужный день или поставьте дату задаче из беклога — она появится в календаре.</p>'
+             : '<p>' + (past ? 'В этот день задач не было.' : 'Создайте задачу на этот день или перетащите сюда задачу из другого дня.') + '</p>') +
+      (past ? '' : '<div style="display:flex;gap:8px;margin-top:4px"><button class="btn pri">+ Задача на этот день</button><a class="btn" href="backlog.html">Из беклога</a></div>') + '</div>';
+    el.innerHTML = h;
+  }
+  draw(); day();
+})();
+</script>
+</body>
+</html>

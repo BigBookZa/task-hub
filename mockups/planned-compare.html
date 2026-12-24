@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>«Запланированные» — сравнение вариантов</title>
+<style>
+  body{margin:0;font:14px/1.5 Onest,system-ui,sans-serif;background:#F6F7F9;color:#14171C}
+  header{padding:22px 32px 6px}
+  h1{font-size:20px;margin:0 0 4px}
+  header p{margin:0;color:#5C6371}
+  .sw{display:flex;gap:6px;margin:12px 0 0}
+  .sw button{font:500 13px Onest,sans-serif;border:1px solid #D6DBE2;background:#fff;border-radius:8px;padding:5px 12px;cursor:pointer}
+  .sw button.on{background:#14171C;color:#fff;border-color:#14171C}
+  .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;padding:18px 32px 40px}
+  figure{margin:0;background:#fff;border:1px solid #E5E8EC;border-radius:14px;overflow:hidden}
+  figure a{display:block}
+  figure img{display:block;width:100%;border-bottom:1px solid #E5E8EC}
+  figcaption{padding:10px 14px 12px}
+  figcaption b{font-size:15px}
+  figcaption span{color:#5C6371}
+</style>
+</head>
+<body>
+<header>
+  <h1>«Запланированные» — АБ-1 и АБ-2, ниже прежние варианты</h1>
+  <p>Одни данные, разный вид. Щелчок по картинке открывает живой макет: там можно щёлкать по дням.</p>
+  <div class="sw"><button data-s="1366" class="on">1366 × 768</button><button data-s="1920">1920 × 1080</button><button data-t="dark">Тёмная тема</button></div>
+</header>
+<div class="g" id="g"></div>
+<script>
+  const V = [
+    ['planned-ab1', 'АБ-1. Месяц и неделя списком', 'тихий месяц слева с подсвеченной неделей, справа вся неделя по дням — задачи каждого дня под ним'],
+    ['planned-ab2', 'АБ-2. Тихая неделя', 'сверху лента из 7 дней, под ней задачи выбранного дня, справа маленький месяц с подсвеченной неделей'],
+    ['planned-a', 'А. Тихий месяц', 'календарь без рамок, точки вместо счётчиков, справа — большой день и задачи по времени'],
+    ['planned-b', 'Б. Неделя', 'семь крупных карточек дней сверху, под ними задачи дня, справа — маленький месяц и платежи'],
+    ['planned-c', 'В. Большой месяц', 'весь месяц с названиями задач в днях, задачи выбранного дня — в правой колонке вместо Гермеса'],
+    ['planned', 'Было', 'первый макет'],
+  ];
+  let s = '1366', t = 'light';
+  function draw() {
+    document.getElementById('g').innerHTML = V.map(([f, n, d]) => {
+      const th = f === 'planned' && t === 'dark' ? 'dark' : t;
+      return '<figure><a href="' + f + '.html?theme=' + t + '&state=data"><img src="../build/compare/planned/' + f + '-data-' + th + '-' + s + '.png" alt="' + n + '"></a><figcaption><b>' + n + '</b> <span>— ' + d + '</span></figcaption></figure>';
+    }).join('');
+  }
+  document.querySelectorAll('.sw button').forEach((b) => b.onclick = () => {
+    if (b.dataset.s) { s = b.dataset.s; document.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b)); }
+    else { t = t === 'dark' ? 'light' : 'dark'; b.classList.toggle('on', t === 'dark'); }
+    draw();
+  });
+  draw();
+</script>
+</body>
+</html>

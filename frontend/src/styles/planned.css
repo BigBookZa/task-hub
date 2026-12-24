@@ -1,0 +1,110 @@
+/* «Запланированные» (1.8.1, макет АБ-1) и переключатель дня в «Моём дне». */
+
+/* ---- тихий месяц ---- */
+.mh{display:flex;align-items:baseline;gap:8px}
+.mh b{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.mh>span{color:var(--muted);font-size:15px;margin-right:auto}
+.mnav{display:flex;gap:2px;align-items:center;align-self:center}
+.rb{width:30px;height:30px;border-radius:50%;border:0;background:none;color:var(--ink-2);display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+.rb:hover{background:var(--sunk)}
+.rb svg{width:16px;height:16px}
+.mon .mwk,.mon .mgrid{display:grid;grid-template-columns:repeat(7,1fr)}
+.mon .mwk{margin-top:12px}
+.mon .mwk span{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);text-align:center;padding:2px 0 6px}
+.mon .mgrid{row-gap:2px}
+.mon .c{height:44px;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0 0;min-width:0;cursor:pointer;font:inherit;color:var(--ink)}
+.mon .c:hover .n{background:var(--sunk)}
+.mon .c.band{background:var(--sunk)}
+.mon .c.band:hover .n{background:var(--surface)}
+.mon .c.bs{border-radius:12px 0 0 12px}
+.mon .c.be{border-radius:0 12px 12px 0}
+.mon .c .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13.5px;font-weight:500;font-variant-numeric:tabular-nums}
+.mon .c.past .n{color:var(--muted)}
+.mon .c.out .n{color:var(--line-2)}
+.mon .c.today .n{color:var(--teal-text);box-shadow:inset 0 0 0 1.6px var(--teal);font-weight:700}
+.mon .c.sel .n{background:var(--ink);color:var(--surface);box-shadow:none;font-weight:700}
+.mon .c.drop .n{background:var(--acc-soft);color:var(--acc-text);box-shadow:inset 0 0 0 1.6px var(--acc)}
+.mon .c .dots{display:flex;gap:3px;height:5px}
+.mon .c .dots i{width:5px;height:5px;border-radius:50%;background:var(--acc)}
+.mon .c .dots i.dn{background:var(--line-2)}
+.mon .c .dots i.cr{background:var(--red)}
+.mon .c .dots i.py{background:var(--amb)}
+.mon.sm .mwk{margin-top:8px}
+.mon.sm .c{height:36px;gap:2px;padding-top:2px}
+.mon.sm .c .n{width:26px;height:26px;font-size:13px}
+
+/* ---- экран ---- */
+.scr-planned .pa{flex:1;min-height:0;display:grid;grid-template-columns:332px minmax(0,1fr)}
+.pside{padding:6px 22px 20px 24px;display:flex;flex-direction:column;gap:18px;min-height:0;border-right:1px solid var(--line)}
+.sum{display:flex;flex-direction:column;border-top:1px solid var(--line);padding-top:14px;gap:2px}
+.sum h3{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.sl{display:flex;align-items:center;gap:10px;padding:6px 8px;margin:0 -8px;border-radius:8px;font:inherit;font-size:13.5px;color:var(--ink);text-align:left;border:0;background:none;cursor:pointer;min-width:0}
+.sl:hover{background:var(--sunk)}
+.sl>span:last-child{color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:8px}
+.sl .slt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl i{width:7px;height:7px;border-radius:50%;background:var(--acc);flex:0 0 auto}
+.sl i.py{background:var(--amb)}
+
+.wv{display:flex;flex-direction:column;min-width:0;min-height:0}
+.wvh{display:flex;align-items:center;gap:10px;padding:4px 24px 10px}
+.wvh b{font-size:17px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.wvh span{color:var(--muted);font-size:13px;margin-right:auto;white-space:nowrap}
+.wl{padding:0 12px 16px}
+.pnote{margin:4px 12px 10px;padding:10px 12px;border-radius:var(--r);background:var(--sunk);color:var(--muted);font-size:13px}
+.dd{border-top:1px solid var(--line);padding:10px 0 4px;margin:0 12px;border-radius:2px}
+.dd:first-child,.pnote+.dd{border-top:0}
+.dd.drop{background:var(--acc-soft);box-shadow:inset 0 0 0 1.6px var(--acc);border-radius:10px}
+.ddh{display:flex;align-items:center;gap:10px;padding:0 0 4px;min-height:30px}
+.dpick{display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer;min-width:0}
+.ddh .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;flex:0 0 auto}
+.dpick:hover .n{background:var(--sunk)}
+.ddh .wdn{font-weight:600;font-size:14px;white-space:nowrap}
+.ddh .ct{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.ddh .add{margin-left:auto;opacity:0}
+.dd:hover .add,.dd.sel .add,.ddh .add:focus-visible{opacity:1}
+.dd.today .ddh .n{color:var(--teal-text);box-shadow:inset 0 0 0 1.6px var(--teal)}
+.dd.sel .ddh .n{background:var(--ink);color:var(--surface);box-shadow:none}
+.dd.free{padding:7px 0}
+.dd.free .ddh{padding:0;min-height:22px}
+.dd.free .ddh .n{width:30px;height:22px;font-size:13px;font-weight:500;color:var(--muted)}
+.dd.free.sel .ddh .n{color:var(--surface)}
+.dd.free .wdn,.dd.free .ct{color:var(--muted);font-weight:400;font-size:13px}
+.dd.past .wdn{color:var(--muted)}
+
+.tr{display:grid;grid-template-columns:46px 18px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:40px;padding:0 10px 0 2px;margin-left:30px;border-radius:10px;color:var(--ink);cursor:pointer}
+.tr.mv{cursor:grab}
+.tr:hover{background:var(--sunk)}
+.tr:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.tr .tm{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.tr .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr.x .t{color:var(--muted);text-decoration:line-through}
+.tr .chip{max-width:180px}
+
+.payr{margin:2px 0 4px 40px;display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:10px;background:var(--amb-soft);font-size:13px;color:var(--ink);text-decoration:none;min-width:0}
+.payr:hover{filter:brightness(.98)}
+.payr .r{font-weight:700;color:var(--amb-text)}
+.payr .pt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.payr small{margin-left:auto;color:var(--amb-text);font-size:12px;white-space:nowrap}
+.payr.paid{background:var(--sunk);color:var(--muted)}
+.payr.paid .r,.payr.paid small{color:var(--muted)}
+.payr.late small{color:var(--red-text)}
+
+@media (min-width:1700px){
+  .scr-planned .pa{grid-template-columns:420px minmax(0,1fr)}
+  .pside .mon .c{height:58px}
+  .pside .mon .c .n{width:34px;height:34px;font-size:14.5px}
+  .pside{padding-right:28px}
+}
+
+/* ---- «Мой день»: переключатель дня ---- */
+.dsw{position:relative;display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:10px;background:var(--raise);padding:2px;flex:0 0 auto}
+.dsw .rb{width:28px;height:28px;border-radius:8px}
+.dsw .dt{display:inline-flex;align-items:center;gap:6px;font:600 13.5px var(--font);padding:4px 10px;border:0;border-radius:8px;background:none;color:var(--ink);cursor:pointer;white-space:nowrap}
+.dsw .dt:hover,.dsw .dt[aria-expanded="true"]{background:var(--sunk)}
+.dsw .dt svg{color:var(--muted);width:15px;height:15px}
+.dpop{position:absolute;top:calc(100% + 6px);left:0;z-index:40;width:300px;padding:14px 14px 12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14)}
+.dpop .mh b{font-size:15px}
+.dpop .mh>span{font-size:13px}
+.other{margin:0 24px 4px;padding:8px 12px;border-radius:var(--r);background:var(--acc-soft);color:var(--acc-text);font-size:13px;display:flex;align-items:center;gap:10px}
+.other .btn{margin-left:auto;flex:0 0 auto}
+.other.past{background:var(--sunk);color:var(--muted)}

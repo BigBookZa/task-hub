@@ -12,6 +12,7 @@ import GoalForm from "./pages/GoalForm";
 import Goals from "./pages/Goals";
 import Journal from "./pages/Journal";
 import Kb from "./pages/Kb";
+import Planned from "./pages/Planned";
 import KbCompare from "./pages/KbCompare";
 import KbEdit from "./pages/KbEdit";
 import RegistryPage from "./pages/Registry";
@@ -29,8 +30,9 @@ import "./styles/registries.css";
 import "./styles/goals.css";
 import "./styles/kb.css";
 import "./styles/auth.css";
+import "./styles/planned.css";
 
-const TITLES: [RegExp, string][] = [[/^\/goals\/new/, "Новая цель"], [/^\/goals/, "Цели"], [/^\/task/, "Задача"], [/^\/carry/, "Переносы"], [/^\/backlog/, "Беклог и идеи"], [/^\/chains/, "Цепочки"],
+const TITLES: [RegExp, string][] = [[/^\/goals\/new/, "Новая цель"], [/^\/goals/, "Цели"], [/^\/task/, "Задача"], [/^\/planned/, "Запланированные"], [/^\/carry/, "Переносы"], [/^\/backlog/, "Беклог и идеи"], [/^\/chains/, "Цепочки"],
   [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/kb\/new/, "Новая статья"], [/^\/kb\/\d+\/edit/, "Правка статьи"], [/^\/kb\/\d+\/compare/, "Сравнение версий"], [/^\/kb/, "Справочник"], [/^\/registries/, "Новый реестр"], [/^\/r\//, "Реестр"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"]];
 const title = () => {
   if (document.querySelector(".auth")) return; // форма входа держит свой заголовок
@@ -77,6 +79,7 @@ function renderApp() {
             <Route path="/goals/:id" element={<Goals />} />
             <Route path="/goals/:id/edit" element={<GoalForm />} />
             <Route path="/goals/:id/m/:mid" element={<Goals />} />
+            <Route path="/planned" element={<Planned />} />
             <Route path="/carry" element={<Carry />} />
             <Route path="/backlog" element={<Backlog />} />
             <Route path="/chains" element={<Chains />} />

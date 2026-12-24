@@ -18,6 +18,9 @@ def brief(db, t):
 
 def create_task(db, w, title: str = "", day=None, part=None, time=None, estimate_min=None, type_id=None,
                 kind: str = "task", tag=None, until_day=None) -> dict:
+    from .planned import check_not_past
+
+    check_not_past(db, day)
     return brief(db, S.create_task(db, w, title, kind, day, until_day, part, time, estimate_min, type_id, tag))
 
 
@@ -27,6 +30,10 @@ def update_task(db, w, task_id: int, title=None, part=None, time=None, estimate_
                                     day=day, until_day=until_day, type_id=type_id).items() if v is not None}
     if not fields:
         raise S.ServiceError("Нечего менять")
+    if day is not None:
+        from .planned import check_not_past
+
+        check_not_past(db, day)
     return brief(db, S.update_task(db, w, task_id, **fields))
 
 

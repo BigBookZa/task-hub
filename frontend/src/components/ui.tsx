@@ -140,6 +140,8 @@ export function DateSeg({ today, value, onPick, extra = true }: {
     const fri = (5 - new Date(today).getUTCDay() + 7) % 7 || 7;
     if (fri > 1) opts.push({ d: addDays(today, fri), l: wdShort(addDays(today, fri)) });
   }
+  // выбранный день не из списка (например, из «Запланированных») — своей кнопкой, чтобы было видно, куда встанет
+  if (value && !opts.some((o) => o.d === value)) opts.push({ d: value, l: wdShort(value) });
   return (
     <div className="seg">
       {opts.map((o) => <button key={o.d} className={value === o.d ? "on" : ""} onClick={() => onPick(o.d)}>{o.l}</button>)}
