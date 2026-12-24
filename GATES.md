@@ -72,7 +72,8 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, installer/**, deploy/*
   EXPECT: SERVER OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=590f022e1c00e13e59a7becfe00b0f018c21eb032ba9abb97f3c11c9b1062ee7; output-bytes=1417; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G10: пользователь ввёл ключи сервисов в «Оплатах» на https://task.example.com:4443 и видит балансы (слова пользователя и дата)
+- [x] G10: пользователь ввёл ключи сервисов в «Оплатах» на https://task.example.com:4443 и видит балансы (слова пользователя и дата)
+  EVIDENCE: пользователь, 24.12.2026, после проверки 1.8.3 на сервере (переходы по меню и балансы в «Оплатах»): «Да, всё так отлично»
 
 - [x] G11: переходы по меню не очищают экран: при ответах API с задержкой 1,5 с меню реестров, подпись чата Гермеса и уже открытые страницы («Мой день», «Запланированные») видны сразу; положительный контроль — новая страница без данных до ответа; на прежнем коде сценарий падал (меню реестров пропадало)
   CHECK: node build/run.mjs nav-e2e
