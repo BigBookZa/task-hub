@@ -20,7 +20,7 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${PORT}`, locale: "ru-RU", timezoneId: "Asia/Yekaterinburg", trace: "retain-on-failure",
     viewport: { width: 1440, height: 900 } },
   projects: [{ name: "auth" }],
-  outputDir: "test-results",
+  outputDir: "test-results/auth",
   webServer: {
     command: `"${join(ROOT, "backend", ".venv", "Scripts", "python.exe")}" -m uvicorn taskhub.app:create_app --factory --port ${PORT} --log-level warning`,
     cwd: join(ROOT, "backend"),
@@ -29,7 +29,7 @@ export default defineConfig({
     timeout: 60_000,
     env: {
       PYTHONIOENCODING: "utf-8", TASKHUB_DB: DB, TASKHUB_SCHEDULER: "0", TASKHUB_MCP_TOKEN: "e2e-auth",
-      TASKHUB_AUTH: "required", TASKHUB_STATIC: join(ROOT, "frontend", "dist"),
+      TASKHUB_AUTH: "required", TASKHUB_STATIC: process.env.TH_STATIC || join(ROOT, "frontend", "dist"),
     },
   },
 });

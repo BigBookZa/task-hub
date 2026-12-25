@@ -96,6 +96,17 @@ def pack(top: Path) -> None:
     tmp.replace(OUT)
 
 
+def fresh(tar: tarfile.TarFile, members: dict) -> None:
+    """Код и сайт в комплекте — те же байты, что сейчас в исходниках: старый комплект с тем же номером не пройдёт."""
+    for src, dst in ((ROOT / "backend" / "taskhub", "app/taskhub"), (ROOT / "frontend" / "dist", "app/static")):
+        pre = f"{NAME}/{dst}/"
+        want = {p.relative_to(src).as_posix(): p.read_bytes() for p in src.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
+        have = {n[len(pre):]: tar.extractfile(m).read() for n, m in members.items() if m.isfile() and n.startswith(pre)}
+        diff = sorted(k for k in want.keys() | have.keys() if want.get(k) != have.get(k))
+        if diff or not want:
+            fail(f"комплект собран не из текущих исходников ({dst}: {', '.join(diff[:5])}) — соберите заново: node build/make-server-kit.mjs")
+
+
 def verify() -> None:
     if not OUT.exists():
         fail(f"нет {OUT.name}")
@@ -128,6 +139,7 @@ def verify() -> None:
         ver = tar.extractfile(members[f"{NAME}/VERSION"]).read().decode().strip()
         if ver != VERSION:
             fail(f"версия в комплекте {ver}, ожидалась {VERSION}")
+        fresh(tar, members)
     digest = hashlib.sha256(OUT.read_bytes()).hexdigest()
     step(f"{OUT.name}: {len(members)} записей, {OUT.stat().st_size // 1024} КБ, sha256 {digest}")
     print("KIT OK")

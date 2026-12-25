@@ -202,17 +202,24 @@ export function DayInput({ today, value, onPick, onCancel, label, autoFocus, id 
   const show = (iso?: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "");
   const [text, setText] = useState(show(value));
   const [bad, setBad] = useState(false);
-  useEffect(() => setText(show(value)), [value]);
+  // набрано, но ещё не принято: день по умолчанию, пришедший с сервера позже, такой текст не затирает — иначе цепочка
+  // молча вставала на завтра вместо введённого дня
+  const draft = useRef(false);
+  useEffect(() => { if (!draft.current) setText(show(value)); }, [value]);
   const commit = () => {
-    if (!text.trim()) { onCancel?.(); return; }
     const d = parseDay(text, today);
+    draft.current = !d && !!text.trim();
+    if (!text.trim()) { onCancel?.(); return; }
     setBad(!d);
     if (d && d !== value) onPick(d);
   };
+  // без «сегодня» дату без года не понять: из поля уже ушли, а оно пришло только теперь — принять
+  useEffect(() => { if (bad) commit(); }, [today]);
+  const err = bad && !!today;
   return (
-    <input id={id} className={"inp num" + (bad ? " bad" : "")} autoFocus={autoFocus} value={text} placeholder="дд.мм.гггг" inputMode="numeric"
-      aria-label={id ? undefined : label} aria-invalid={bad || undefined} title={bad ? "Дата в виде 24.12 или 24.12.2026" : undefined}
-      onChange={(e) => { setText(e.target.value); setBad(false); }} onBlur={commit}
+    <input id={id} className={"inp num" + (err ? " bad" : "")} autoFocus={autoFocus} value={text} placeholder="дд.мм.гггг" inputMode="numeric"
+      aria-label={id ? undefined : label} aria-invalid={err || undefined} title={err ? "Дата в виде 24.12 или 24.12.2026" : undefined}
+      onChange={(e) => { draft.current = true; setText(e.target.value); setBad(false); }} onBlur={commit}
       onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") onCancel?.(); }} />
   );
 }

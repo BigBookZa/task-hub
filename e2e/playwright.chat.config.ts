@@ -8,21 +8,22 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PY = `"${join(ROOT, "backend", ".venv", "Scripts", "python.exe")}"`;
-const PORT = 8794;
-const HERMES = 8795;
+// в общем прогоне (node build/run.mjs e2e-all) проекты идут одновременно: у каждого свой порт и свой поддельный Hermes
+const PORT = Number(process.env.TH_E2E_PORT || 8794);
+const HERMES = process.env.TH_E2E_PORT ? PORT + 50 : 8795;
+process.env.TH_FAKE_HERMES = `http://127.0.0.1:${HERMES}`; // адрес для сценариев
 const DB = tmpDb("taskhub-chat-", "chat.sqlite3");
 
 export default defineConfig({
   testDir: "./tests",
-  testMatch: /chat\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   retries: 0,
   timeout: 90_000,
   use: { baseURL: `http://127.0.0.1:${PORT}`, locale: "ru-RU", timezoneId: "Asia/Yekaterinburg", trace: "retain-on-failure",
     viewport: { width: 1440, height: 900 } },
-  projects: [{ name: "chat" }],
-  outputDir: "test-results",
+  projects: [{ name: "chat", testMatch: /chat\.spec\.ts/ }],
+  outputDir: `test-results/chat-${PORT}`,
   webServer: [
     {
       command: `${PY} -m uvicorn fake_hermes:app --app-dir tests --port ${HERMES} --log-level warning`,
@@ -40,7 +41,7 @@ export default defineConfig({
       timeout: 60_000,
       env: {
         PYTHONIOENCODING: "utf-8", TASKHUB_DB: DB, TASKHUB_DEV: "1", TASKHUB_SCHEDULER: "0", TASKHUB_MCP_TOKEN: "e2e",
-        TASKHUB_STATIC: join(ROOT, "frontend", "dist"),
+        TASKHUB_STATIC: process.env.TH_STATIC || join(ROOT, "frontend", "dist"),
         TASKHUB_HERMES_URL: `http://127.0.0.1:${HERMES}`, TASKHUB_HERMES_KEY: "fake-key",
         TASKHUB_HERMES_WEBHOOK_URL: `http://127.0.0.1:${HERMES}/webhooks/taskhub`, TASKHUB_HERMES_WEBHOOK_SECRET: "fake-hook-secret",
       },

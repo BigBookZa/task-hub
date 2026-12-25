@@ -1,6 +1,6 @@
 // Карточка задачи: одна колонка — шапка и действия, цепочка, подсказка, чек-лист с подпунктами и «Что сделано»,
 // комментарии и история с откатом.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, type Item, type Part, type TaskFull } from "../api";
 import { askHermes } from "../components/Chat";
@@ -9,6 +9,7 @@ import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { DateSeg, Dialog, Empty, useData, useOutside, useUi } from "../components/ui";
 import { ACTOR_RU, dur, hm, localDay, PART_RU, range, relDay, shortDay, SOURCE_RU, when } from "../util";
+import { partOf, readEst, readTime, type Parts } from "../when";
 
 export default function Task() {
   const id = Number(useParams().id);
@@ -58,11 +59,12 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
   const ui = useUi();
   const nav = useNavigate();
   const [title, setTitle] = useState(t.title);
-  const [moving, setMoving] = useState(false);
+  const [moving, setMoving] = useState<false | true | "est">(false); // "est" — открыто щелчком по оценке
   const [more, setMore] = useState(false);
   const [linking, setLinking] = useState(false);
   const [types] = useData(api.types);
-  const moveRef = useOutside(moving, () => setMoving(false));
+  const [settings] = useData(api.settings);
+  const moveRef = useOutside(!!moving, () => setMoving(false));
   const moreRef = useOutside(more, () => setMore(false));
   useEffect(() => setTitle(t.title), [t.title]);
 
@@ -70,8 +72,10 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
     try {
       await f();
       if (msg) ui.toast(msg, { undoLast: true });
+      return true;
     } catch (e) {
       ui.fail(e);
+      return false;
     }
   };
   const saveTitle = () => title.trim() && title !== t.title && act(() => api.patchTask(t.id, { title }));
@@ -89,8 +93,10 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></h1>
           <div className="meta">
             {stateChip(t)}
-            <span className="chip">{whenChip}</span>
-            <span className="chip">{est ? `≈ ${dur(est)}` : "без оценки"}</span>
+            {t.state === "done" ? <><span className="chip">{whenChip}</span><span className="chip">{est ? `≈ ${dur(est)}` : "без оценки"}</span></> : <>
+              <button className="chip" onClick={() => setMoving(true)} title="Изменить день, часть дня или время">{whenChip}</button>
+              <button className="chip" onClick={() => setMoving("est")} title="Изменить оценку">{est ? `≈ ${dur(est)}` : "без оценки"}</button>
+            </>}
             {t.type ? <Link className="chip" to={`/types/${t.type.id}`}>Тип: {t.type.name}</Link> : (
               <select className="chip" aria-label="Тип задачи" value="" onChange={(e) => e.target.value && act(() => api.patchTask(t.id, { type_id: Number(e.target.value) }), "Тип выбран: подставлены подсказка и чек-лист")}>
                 <option value="">Тип: нет</option>
@@ -112,14 +118,22 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
                 }, `Готово: «${t.title}»`)}>Готово</button>}
             {t.state !== "done" && (
               <div style={{ position: "relative" }} ref={moveRef}>
-                <button className="btn" onClick={() => setMoving((v) => !v)} aria-expanded={moving}>{t.day ? "Перенести" : "Запланировать"}</button>
+                <button className="btn" onClick={() => setMoving((v) => !v)} aria-expanded={!!moving}>{t.day ? "Перенести" : "Запланировать"}</button>
                 {moving && (
-                  <div className="pop" style={{ top: 40, left: 0 }}>
+                  <div className="pop when" style={{ top: 40, left: 0 }}>
                     <DateSeg today={today} value={t.day} onPick={(d) => { setMoving(false); act(() => api.plan(t.id, d), "Перенесено"); }} />
                     <div className="seg" style={{ alignSelf: "flex-start" }}>
                       {(["morning", "day", "evening"] as Part[]).map((p) => (
                         <button key={p} className={t.part === p ? "on" : ""} onClick={() => act(() => api.patchTask(t.id, { part: p }))}>{PART_RU[p]}</button>
                       ))}
+                    </div>
+                    <div className="when2">
+                      <PopField label="Время" value={t.time || ""} hint="15:30" bad="Время в виде 15:30" read={(s) => { const v = readTime(s); return v === null ? "" : v; }}
+                        onSave={(v) => act(() => api.patchTask(t.id, v ? { time: v, part: partOf(v, settings?.parts as Parts | undefined) } : { time: null }), v ? `Время: ${v}` : "Время убрано")} />
+                      {t.checklist?.left_min
+                        ? <div className="field"><span>Оценка</span><small className="muted">≈ {dur(t.checklist.left_min)} — по чек-листу</small></div>
+                        : <PopField label="Оценка" value={dur(t.estimate_min)} hint="20 мин" bad="Оценка в виде «20 мин» или «1,5 ч»" autoFocus={moving === "est"} read={(s) => { const v = readEst(s); return v ? dur(v) : v === null ? "" : undefined; }}
+                            onSave={(v) => act(() => api.patchTask(t.id, { estimate_min: v ? readEst(v) : null }), v ? `Оценка: ${v}` : "Оценка убрана")} />}
                     </div>
                     {t.state !== "backlog" && <button className="btn sm" onClick={() => { setMoving(false); act(() => api.backlog(t.id), "Задача в беклоге"); }}>В беклог</button>}
                   </div>
@@ -159,6 +173,42 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
       </div>
       {linking && <LinkDialog t={t} onClose={() => setLinking(false)} />}
     </div>
+  );
+}
+
+/** Поле в окошке «Перенести»: принимается по Enter, при уходе из поля и при закрытии окошка щелчком мимо. Escape —
+ * не менять. read приводит набранное к виду, в котором оно хранится («1530» → «15:30»), или не понимает (undefined). */
+function PopField({ label, value, hint, bad, read, onSave, autoFocus }: {
+  label: string; value: string; hint: string; bad: string; autoFocus?: boolean;
+  read: (s: string) => string | undefined; onSave: (v: string) => Promise<boolean>;
+}) {
+  const ui = useUi();
+  const [text, setText] = useState(value);
+  const [err, setErr] = useState(false);
+  const saved = useRef(value);
+  useEffect(() => { saved.current = value; setText(value); setErr(false); }, [value]);
+  const commit = (closing = false) => {
+    if (text.trim() === saved.current) { if (!closing) setErr(false); return; }
+    const v = read(text);
+    if (v === undefined) {
+      if (closing) ui.toast(`${bad}. Не понял: «${text.trim()}»`, { err: true });
+      else setErr(true);
+      return;
+    }
+    const same = v === saved.current;
+    saved.current = v;
+    if (!closing) { setText(v); setErr(false); }
+    if (!same) void onSave(v).then((ok) => { if (!ok) { saved.current = value; setText(value); } }); // не сохранилось — снова как на сервере
+  };
+  const last = useRef(commit);
+  last.current = commit;
+  useEffect(() => () => last.current(true), []);
+  return (
+    <label className="field">{label}
+      <input className={"inp num" + (err ? " bad" : "")} value={text} placeholder={hint} autoFocus={autoFocus} autoComplete="off" aria-invalid={err || undefined}
+        title={err ? bad : undefined} onChange={(e) => { setText(e.target.value); setErr(false); }} onBlur={() => commit()}
+        onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") last.current = () => undefined; }} />
+    </label>
   );
 }
 

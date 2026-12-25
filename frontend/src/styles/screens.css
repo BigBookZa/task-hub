@@ -27,6 +27,25 @@
 .scr-task .card{max-width:760px;padding:6px 28px 40px}
 .scr-task .card h1{font-size:26px;font-weight:700;letter-spacing:-.015em;line-height:1.25}
 .scr-task .card h1 input{font:inherit;letter-spacing:inherit;border:0;background:none;width:100%;padding:0;color:var(--ink);outline:none}
+/* метки понятого из названия: высота ряда не меняется, пока печатают — окно не прыгает */
+.marks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:24px}
+.marks small{color:var(--muted);font-size:12.5px}
+.marks .chip{height:24px;padding:0 3px 0 9px;font-size:12.5px;color:var(--ink-2);gap:3px}
+.marks .chip button{border:0;background:none;color:var(--muted);cursor:pointer;width:18px;height:18px;border-radius:5px;display:inline-grid;place-items:center;padding:0}
+.marks .chip button:hover{background:var(--sunk);color:var(--ink)}
+.ntl{list-style:none;margin:0;padding:0;max-height:min(40vh,420px);overflow:auto;border:1px solid var(--line);border-radius:var(--r)}
+.ntl li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:3px 10px;min-height:38px}
+.ntl li+li{border-top:1px solid var(--line)}
+.ntl .inp{border-color:transparent;background:none;padding:5px 8px;text-overflow:ellipsis}
+.ntl .inp:hover:not(:disabled){border-color:var(--line)}
+.ntl .inp:focus{border-color:var(--acc);background:var(--raise)}
+.ntl li.off .inp{color:var(--muted);text-decoration:line-through}
+.ntl .marks{flex-wrap:nowrap}
+.scr-task .pop.when{width:max-content}
+.when2{display:grid;grid-template-columns:repeat(2,140px);gap:8px}
+.when2 .field{font-size:12.5px;color:var(--muted)}
+.when2 .inp{padding:6px 9px;font-size:13.5px}
+.scr-task button.chip:hover{border-color:var(--line-2);color:var(--ink)}
 .scr-task .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .scr-task .acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;position:relative}
 .scr-task .blk{margin-top:26px}

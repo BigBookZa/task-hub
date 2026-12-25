@@ -1,7 +1,7 @@
 // Проверки этапа 1 для GATES.md. Каждый режим печатает итоговое слово только при полном успехе.
-// node build/run.mjs <backend-tests|mcp-smoke|frontend-build|e2e|no-scroll|hbar|registries|goals|chat|plugin-doctor|design|deployed-goals|kb|deployed-kb|deployed-chat>
+// node build/run.mjs <backend-tests|mcp-smoke|frontend-build|e2e-all|e2e|no-scroll|hbar|registries|goals|chat|plugin-doctor|design|deployed-goals|kb|deployed-kb|deployed-chat>
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync, readFileSync, readdirSync, unlinkSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, readFileSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,14 +51,49 @@ function stop(srv) {
   try { rmSync(srv.dir, { recursive: true, force: true }); } catch {}
 }
 
+/** То же, что run(), но не ждёт: для частей, которые идут одновременно. */
+function runAsync(cmd, args, opts = {}) {
+  return new Promise((done) => {
+    const c = spawn(cmd, args, { cwd: opts.cwd || ROOT, shell: !!opts.shell, stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, PYTHONIOENCODING: "utf-8", ...(opts.env || {}) } });
+    let out = "";
+    c.stdout.setEncoding("utf8").on("data", (d) => (out += d));
+    c.stderr.setEncoding("utf8").on("data", (d) => (out += d));
+    // дерево целиком: у npx и pytest свои дочерние процессы, иначе сервер сценария остался бы жить
+    const timer = setTimeout(() => { out += "\nпрервано по времени"; spawnSync("taskkill", ["/F", "/T", "/PID", String(c.pid)]); }, opts.timeout || 900000);
+    c.on("error", (e) => { out += String(e); });
+    c.on("close", (code) => { clearTimeout(timer); done({ code, out }); });
+  });
+}
+
+/** Тесты бэкенда — четырьмя частями одновременно (файлы делятся по размеру, у каждой части своя временная папка).
+ *  Пройденных должно быть ровно столько, сколько собрал pytest: пропавший файл или тест — ошибка, а не «всё хорошо». */
 async function backendTests() {
-  // весь набор идёт 11–17 мин (213 тестов на 24.12.2026): общий предел run() в 15 мин его обрывал
-  const r = run(PY, ["-m", "pytest", "-q"], { cwd: join(ROOT, "backend"), timeout: 2400000 });
-  process.stdout.write(r.out.split("\n").slice(-6).join("\n") + "\n");
-  const m = r.out.match(/(\d+) passed/);
-  if (r.code !== 0 || !m || /\d+ (failed|error)/.test(r.out)) fail("pytest");
-  if (Number(m[1]) < 15) fail(`мало тестов: ${m[1]}`);
-  console.log(`BACKEND TESTS OK (${m[1]} passed)`);
+  const cwd = join(ROOT, "backend");
+  const parts = Array.from({ length: 4 }, () => ({ size: 0, files: [] }));
+  const files = readdirSync(join(cwd, "tests")).filter((n) => /^test_.*\.py$/.test(n))
+    .map((n) => ({ n, size: statSync(join(cwd, "tests", n)).size })).sort((a, b) => b.size - a.size);
+  for (const f of files) {
+    const p = parts.reduce((a, b) => (b.size < a.size ? b : a));
+    p.files.push("tests/" + f.n);
+    p.size += f.size;
+  }
+  const t0 = Date.now();
+  const res = await Promise.all(parts.map((p, i) => runAsync(PY, ["-m", "pytest", "-q", `--basetemp=.pytest_tmp-p${i}`, ...p.files], { cwd })));
+  const col = run(PY, ["-m", "pytest", "--collect-only", "-q", "--basetemp=.pytest_tmp-c"], { cwd });
+  const want = Number((col.out.match(/(\d+) tests? collected/) || [])[1] || 0);
+  let got = 0, bad = 0;
+  res.forEach((r, i) => {
+    const m = r.out.match(/(\d+) passed/);
+    got += m ? Number(m[1]) : 0;
+    const wrong = r.code !== 0 || !m || /\d+ (failed|error)/.test(r.out);
+    bad += wrong;
+    process.stdout.write(wrong ? `часть ${i + 1}:\n${r.out.split("\n").slice(-60).join("\n")}\n` : `часть ${i + 1}: ${m[1]} passed, файлов ${parts[i].files.length}\n`);
+  });
+  if (bad) fail("pytest");
+  if (!want || got !== want) fail(`прошло ${got}, а собрано ${want}`);
+  console.log(`за ${Math.round((Date.now() - t0) / 1000)} с`);
+  console.log(`BACKEND TESTS OK (${got} passed)`);
 }
 
 /** Балансы сервисов (в «Оплатах» с 1.8.2) и платежи «за N дней»: свой набор тестов, не меньше 36. */
@@ -79,6 +114,23 @@ async function plannedTests() {
   if (r.code !== 0 || !m || /\d+ (failed|error)/.test(r.out)) fail("pytest planned");
   if (Number(m[1]) < 10) fail(`мало тестов календаря: ${m[1]}`);
   console.log(`PLANNED TESTS OK (${m[1]} passed)`);
+}
+
+/** Набор тестов одной темы: все пройдены и их не меньше min (пропавшие тесты — ошибка). */
+async function suite(word, files, min) {
+  const r = await Promise.all(files.map((f, i) => runAsync(PY, ["-m", "pytest", "-q", `--basetemp=.pytest_tmp-s${i}`, `tests/${f}`], { cwd: join(ROOT, "backend") })));
+  let got = 0;
+  const bad = r.filter((x, i) => {
+    const m = x.out.match(/(\d+) passed/);
+    got += m ? Number(m[1]) : 0;
+    const wrong = x.code !== 0 || !m || /\d+ (failed|error|skipped)/.test(x.out);
+    console.log(`${wrong ? "FAIL" : "ok  "} ${files[i]}: ${m ? m[1] : 0} passed`);
+    if (wrong) process.stdout.write(x.out.split("\n").slice(-40).join("\n") + "\n");
+    return wrong;
+  });
+  if (bad.length) fail(word.toLowerCase());
+  if (got < min) fail(`мало тестов: ${got}, ждали не меньше ${min}`);
+  console.log(`${word} (${got} passed)`);
 }
 
 async function mcpSmoke() {
@@ -149,6 +201,46 @@ function playwright(project, word, config, env) {
   const m = r.out.match(/(\d+) passed/);
   if (r.code !== 0 || !m || /\d+ (failed|flaky)/.test(r.out)) fail(project);
   console.log(`${word} (${m[1]} passed)`);
+}
+
+/** Все сценарии в браузере. Интерфейс собирается один раз, дальше по три проекта одновременно: у каждого свой порт,
+ *  своя база и своя папка результатов. «nav» мерит мгновенность перехода (0,4 с) и идёт один, без соседей. */
+async function e2eAll() {
+  if (!process.env.TH_STATIC) frontendBuild();
+  const dir = mkdtempSync(join(tmpdir(), "taskhub-auth-"));
+  const jobs = [
+    { p: "no-scroll" }, { p: "chat", config: "playwright.chat.config.ts" }, { p: "registries" }, { p: "goals" },
+    { p: "auth", config: "playwright.auth.config.ts", env: { TH_AUTH_DB: join(dir, "auth.sqlite3") } },
+    { p: "kb" }, { p: "balances" }, { p: "planned" }, { p: "e2e" }, { p: "hbar" }, { p: "when" }, { p: "nav" }];
+  // новый проект в playwright.config.ts, которого нет в списке, — ошибка: иначе он молча не проверялся бы
+  const known = ["playwright.config.ts", "playwright.chat.config.ts", "playwright.auth.config.ts"].flatMap((f) =>
+    [...readFileSync(join(ROOT, "e2e", f), "utf8").matchAll(/\{ name: "([\w-]+)"/g)].map((m) => m[1]));
+  const lost = known.filter((n) => !jobs.some((j) => j.p === n));
+  if (!known.length || lost.length) fail("проекты не попали в общий прогон: " + (lost.join(", ") || "список пуст"));
+  const t0 = Date.now();
+  let total = 0;
+  const bad = [];
+  const one = async (j, i) => {
+    const t = Date.now();
+    const args = ["playwright", "test", ...(j.config ? ["--config", j.config] : []), "--project", j.p, "--reporter=line"];
+    const r = await runAsync("npx", args, { cwd: join(ROOT, "e2e"), shell: true, env: { TH_E2E_PORT: String(8800 + i), ...(j.env || {}) } });
+    const m = r.out.match(/(\d+) passed/);
+    const wrong = r.code !== 0 || !m || /\d+ (failed|flaky)/.test(r.out);
+    if (wrong) bad.push(j.p);
+    total += m ? Number(m[1]) : 0;
+    const tail = r.out.split("\n").filter((l) => !l.startsWith("[WebServer]")).slice(-60).join("\n");
+    process.stdout.write(`${wrong ? "FAIL" : "ok  "} ${j.p}: ${m ? m[1] : 0} passed, ${Math.round((Date.now() - t) / 1000)} с\n${wrong ? tail + "\n" : ""}`);
+  };
+  try {
+    const queue = jobs.map((j, i) => [j, i]).filter(([j]) => j.p !== "nav");
+    await Promise.all(Array.from({ length: 3 }, async () => { while (queue.length) await one(...queue.shift()); }));
+    await one(jobs.find((j) => j.p === "nav"), jobs.length - 1);
+  } finally {
+    try { rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+  if (bad.length) fail("сценарии: " + bad.join(", "));
+  console.log(`за ${Math.round((Date.now() - t0) / 1000)} с`);
+  console.log(`E2E ALL OK (${total} passed, проектов ${jobs.length})`);
 }
 
 function design() {
@@ -319,9 +411,12 @@ const modes = {
   balances: balancesTests,
   "balances-e2e": () => { frontendBuild(); playwright("balances", "BALANCES E2E OK"); },
   "planned-tests": () => plannedTests(),
+  "bulk-tests": () => suite("BULK TESTS OK", ["test_bulk_tasks.py"], 12),
   "planned-e2e": () => { frontendBuild(); playwright("planned", "PLANNED E2E OK"); },
+  "e2e-all": e2eAll,
   "no-scroll": () => playwright("no-scroll", "NO-SCROLL OK"),
   "nav-e2e": () => { frontendBuild(); playwright("nav", "NAV E2E OK"); },
+  "when-e2e": () => { frontendBuild(); playwright("when", "WHEN E2E OK"); },
   hbar: () => playwright("hbar", "HBAR OK"),
   registries: () => playwright("registries", "REGISTRIES OK"),
   goals: () => playwright("goals", "GOALS OK"),

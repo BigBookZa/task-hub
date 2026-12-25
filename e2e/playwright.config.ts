@@ -4,7 +4,8 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PORT = 8792;
+// у каждого проекта в общем прогоне (node build/run.mjs e2e-all) свой порт, своя база и своя папка результатов
+const PORT = Number(process.env.TH_E2E_PORT || 8792);
 const DB = tmpDb("taskhub-e2e-", "e2e.sqlite3");
 
 export default defineConfig({
@@ -24,8 +25,9 @@ export default defineConfig({
     { name: "balances", testMatch: /balances\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "planned", testMatch: /planned\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "nav", testMatch: /nav\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: "when", testMatch: /when\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
   ],
-  outputDir: "test-results",
+  outputDir: `test-results/${PORT}`,
   webServer: {
     command: `"${join(ROOT, "backend", ".venv", "Scripts", "python.exe")}" -m uvicorn taskhub.app:create_app --factory --port ${PORT} --log-level warning`,
     cwd: join(ROOT, "backend"),
@@ -34,7 +36,7 @@ export default defineConfig({
     timeout: 60_000,
     env: {
       PYTHONIOENCODING: "utf-8", TASKHUB_DB: DB, TASKHUB_DEV: "1", TASKHUB_SCHEDULER: "0", TASKHUB_MCP_TOKEN: "e2e",
-      TASKHUB_STATIC: join(ROOT, "frontend", "dist"),
+      TASKHUB_STATIC: process.env.TH_STATIC || join(ROOT, "frontend", "dist"),
       // только для сценариев: ключ шифрования ключей сервисов и «свой сервис» на 127.0.0.1 (пробный сервер балансов)
       TASKHUB_SECRET_KEY: "ZTJlLW9ubHktbm90LWEtcmVhbC1rZXktMzItYnl0ZXM", TASKHUB_BALANCE_ALLOW_LOCAL: "1",
     },

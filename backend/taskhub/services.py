@@ -382,6 +382,29 @@ def create_task(db: Session, who: Who, title: str = "", kind: str = "task", day=
     return t
 
 
+MAX_BULK = 100
+
+
+def create_tasks(db: Session, who: Who, rows: list) -> list[Task]:
+    """Несколько задач разом (вставленный список). Одна группа истории: «Отменить» убирает все. Ошибка в любой строке —
+    не создаётся ни одной."""
+    if not isinstance(rows, list) or not rows:
+        raise ServiceError("Нет ни одной задачи")
+    n = len(rows)
+    if n > MAX_BULK:
+        raise ServiceError(f"За раз — не больше {MAX_BULK} задач, а здесь {n}")
+    word = "задач" if n % 10 in (0, 5, 6, 7, 8, 9) or 10 < n % 100 < 20 else "задачу" if n % 10 == 1 else "задачи"
+    names = "; ".join(str(r.get("title") or "").strip() for r in rows if isinstance(r, dict))
+    out = []
+    with _act(db, who, "tasks.create", f"Создал списком {n} {word}", names[:200]):
+        for k, r in enumerate(rows, 1):
+            try:
+                out.append(call_with(create_task, db, who, body=r))
+            except ServiceError as e:
+                raise ServiceError(f"Строка {k}: {e.message}") from e
+    return out
+
+
 EDITABLE = {"title", "part", "time", "estimate_min", "tag", "hint", "type_id", "day", "until_day", "kind"}
 
 

@@ -4,6 +4,8 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -11,6 +13,15 @@ from taskhub import clock  # noqa: E402
 from taskhub.config import Config  # noqa: E402
 
 TOKEN = "test-token"
+
+
+@event.listens_for(Engine, "connect")
+def _no_fsync(conn, _rec):
+    """Только тесты: база каждого теста временная, ждать записи на диск незачем. На жёстком диске это 50 с → 7 с
+    на test_core. Рабочая база эту настройку не получает."""
+    cur = conn.cursor()
+    cur.execute("PRAGMA synchronous=OFF")
+    cur.close()
 
 
 def make_cfg(tmp_path, dev=True) -> Config:

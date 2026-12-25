@@ -5,6 +5,7 @@ backend/.venv/
 .pytest_cache/
 frontend/node_modules/
 frontend/dist/
+frontend/dist-*/
 e2e/node_modules/
 e2e/test-results/
 e2e/playwright-report/
@@ -25,7 +26,7 @@ backups/
 build/_*/
 build/compare/
 build/shots-auth/
-backend/.pytest_tmp/
+backend/.pytest_tmp*/
 build/*.log
 build/g11-*.json
 build/tmp/
@@ -36,3 +37,4 @@ taskhub-data-*.zip
 env.before-*
 build/shots181/
 build/shots182/
+build/shots184/

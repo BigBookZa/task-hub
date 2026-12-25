@@ -6,7 +6,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { measure } from "./measure";
 
-const FAKE = "http://127.0.0.1:8795";
+const FAKE = process.env.TH_FAKE_HERMES!; // задаёт playwright.chat.config.ts
 
 async function fresh(api: APIRequestContext) {
   await api.post("/api/dev/reset", { data: {} });

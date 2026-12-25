@@ -1,5 +1,6 @@
 // Сценарий этапа 1: шаблон «Партия» на дату → задачи в «Моём дне» → шаг 2 ждёт шаг 1 → «Готово» снимает
 // блокировку → чек-лист с подпунктами и «Что сделано» → перенос после полуночи → разбор переноса → откат из журнала.
+// Поле даты: набранное раньше ответа сервера не затирается днём по умолчанию, Enter принимает, Escape отменяет.
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
 async function setup(api: APIRequestContext) {
@@ -124,4 +125,68 @@ test("откат с конфликтом спрашивает подтвержд
   await dlg.getByRole("button", { name: "Откатить всё равно" }).click();
   await expect(ev).toHaveClass(/undone/);
   expect((await (await request.get(`/api/tasks/${t.id}`)).json()).title).toBe("Исходное");
+});
+
+const plus = (iso: string, n: number) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const ruDay = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
+// «Сегодня» страница шаблона получает отдельным запросом. На медленном сервере дату успевают набрать до ответа: раньше
+// день по умолчанию (завтра) затирал набранное, и цепочка молча вставала на завтра (найдено 25.12.2026 под нагрузкой).
+for (const v of [{ name: "с годом, курсор ещё в поле", year: true }, { name: "без года, из поля уже ушли", year: false }]) {
+  test(`дата набрана раньше ответа сервера (${v.name}): цепочка встаёт на введённый день`, async ({ page, request }) => {
+    const tplId = await setup(request);
+    const today = (await (await request.get("/api/counts")).json()).today as string;
+    const want = plus(today, 5);
+    let answer!: () => void;
+    const held = new Promise<void>((ok) => { answer = ok; });
+    await page.route("**/api/counts", async (route) => { await held; await route.continue(); });
+
+    await page.goto(`/templates/${tplId}`);
+    const day = page.getByLabel(/Первый день/);
+    const run = page.getByRole("button", { name: "Запустить на дату" });
+    await day.fill(v.year ? ruDay(want) : ruDay(want).slice(0, 5));
+    if (!v.year) await day.press("Tab");
+    await expect(run).toBeDisabled(); // контроль: «сегодня» ещё не пришло
+    await expect.soft(day).not.toHaveAttribute("aria-invalid"); // дату без года пока не понять — это не ошибка
+
+    answer();
+    await expect(run).toBeEnabled();
+    await expect.soft(day).toHaveValue(ruDay(want));
+    await run.click();
+    await expect(page).toHaveURL(/\/chains\/\d+/);
+    const chain = await (await request.get(`/api/chains/${page.url().split("/").pop()}`)).json();
+    expect(chain.steps.map((s: { day: string }) => s.day)).toEqual([want, want, want]);
+  });
+}
+
+test("поле даты: Escape отменяет, непонятная дата не принимается, Enter принимает", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: {} });
+  const today = (await (await request.get("/api/counts")).json()).today as string;
+  const t = await (await request.post("/api/tasks", { data: { title: "Продлить домен", day: today } })).json();
+  await request.post("/api/dev/today", { data: { day: plus(today, 1) } });
+  await page.goto("/carry");
+  const card = page.locator(".cr", { hasText: "Продлить домен" });
+  const field = card.getByLabel("Дата");
+  const task = async () => (await (await request.get(`/api/tasks/${t.id}`)).json()) as { state: string; day: string };
+
+  await card.getByRole("button", { name: "Дата…" }).click();
+  await field.fill(ruDay(plus(today, 9)));
+  await field.press("Escape");
+  await expect(field).toHaveCount(0);
+  expect((await task()).state).toBe("carry");
+
+  await card.getByRole("button", { name: "Дата…" }).click();
+  await expect(field).toHaveValue(""); // отменённое не вернулось
+  await field.fill("40.12");
+  await field.press("Enter");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveValue("40.12");
+  expect((await task()).state).toBe("carry");
+
+  await field.fill(ruDay(plus(today, 9)).slice(0, 5));
+  await expect(field).not.toHaveAttribute("aria-invalid");
+  await field.press("Enter");
+  await expect(card).toHaveCount(0);
+  expect(await task()).toMatchObject({ state: "planned", day: plus(today, 9) });
+  await request.post("/api/dev/today", { data: { day: null } });
 });

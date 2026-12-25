@@ -428,6 +428,7 @@ export const api = {
   tasks: (p: { state?: State; kind?: string; q?: string; chain_id?: number }) => get<TaskBrief[]>("/api/tasks" + qs(p)),
   task: (id: number) => get<TaskFull>(`/api/tasks/${id}`),
   createTask: (b: Record<string, unknown>) => req<TaskFull>("POST", "/api/tasks", b),
+  createTasks: (tasks: Record<string, unknown>[]) => req<{ ids: number[] }>("POST", "/api/tasks/bulk", { tasks }),
   patchTask: (id: number, b: Record<string, unknown>) => req<TaskFull>("PATCH", `/api/tasks/${id}`, b),
   complete: (id: number, force = false) => req<TaskFull>("POST", `/api/tasks/${id}/complete`, { force }),
   reopen: (id: number) => req<TaskFull>("POST", `/api/tasks/${id}/reopen`),

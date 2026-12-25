@@ -358,6 +358,18 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         check_not_past(db, body.get("day"))
         return full(db, S.call_with(S.create_task, db, ME, body=body))
 
+    @app.post("/api/tasks/bulk")
+    def tasks_bulk(body: dict = Body(...), db: Session = Db):
+        """Вставленный список: все задачи — одно действие, «Отменить» убирает их разом."""
+        from .planned import check_not_past
+
+        rows = body.get("tasks")
+        for r in rows if isinstance(rows, list) else []:
+            if isinstance(r, dict):
+                check_not_past(db, r.get("day"))
+        ids = [t.id for t in S.create_tasks(db, ME, rows)]
+        return ok(db, {"ids": ids})
+
     @app.post("/api/tasks/reorder")
     def task_reorder(body: dict = Body(...), db: Session = Db):
         S.reorder(db, ME, body.get("ids", []))
