@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore,
   type PointerEvent as PE, type ReactNode, type Ref, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { api, net, notify, type Calendar } from "../api";
 import { Icon } from "../components/Icon";
 import { gridDays, monthOf, MonthGrid, MonthHead, shiftMonth, type DayMark } from "../components/Month";
@@ -29,13 +29,14 @@ export function useBack(to: string) {
   return () => void ((window.history.state?.idx ?? 0) > 0 ? nav(-1) : nav(to, { replace: true }));
 }
 
-export function Bar({ title, sub, back, lead, children }: {
-  title?: ReactNode; sub?: ReactNode; back?: string; lead?: ReactNode; children?: ReactNode;
+export function Bar({ title, sub, back, close, lead, children }: {
+  title?: ReactNode; sub?: ReactNode; back?: string; /** крестик вместо стрелки: на экране есть что потерять */ close?: () => void; lead?: ReactNode; children?: ReactNode;
 }) {
   const go = useBack(back || "/");
   return (
-    <header className={"p-bar" + (back ? " sub" : "")}>
-      {back && <button className="p-ib" onClick={go} aria-label="Назад"><Icon n="left" /></button>}
+    <header className={"p-bar" + (back || close ? " sub" : "")}>
+      {close ? <button className="p-ib" onClick={close} aria-label="Закрыть"><Icon n="x" /></button>
+        : back && <button className="p-ib" onClick={go} aria-label="Назад"><Icon n="left" /></button>}
       {lead}
       <div className="p-tt">{title && <h1>{title}</h1>}{sub}</div>
       {children}
@@ -47,6 +48,11 @@ export function Bar({ title, sub, back, lead, children }: {
 
 export function Blank({ icon, title, text, children }: { icon: string; title: string; text?: string; children?: ReactNode }) {
   return <div className="p-empty"><Icon n={icon} /><h2>{title}</h2>{text && <p>{text}</p>}{children}</div>;
+}
+
+/** Открыли по старой ссылке, а объекта уже нет. back — страница выше, up — как она подписана на кнопке. */
+export function Lost({ icon, back, up, title, text }: { icon: string; back: string; up: string; title: string; text: string }) {
+  return <><Bar back={back} /><main><Blank icon={icon} title={title} text={text}><Link className="btn" to={back}>{up}</Link><Link className="btn ghost" to="/journal?actor=me">Журнал</Link></Blank></main></>;
 }
 
 /** Данных экрана ещё нет: идёт загрузка — пусто, связи нет — так и сказать. */

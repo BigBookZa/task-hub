@@ -77,11 +77,6 @@ const sections = (
     <Route path="/types" element={<Types />} />
     <Route path="/types/:id" element={<Types />} />
     <Route path="/journal" element={<Journal />} />
-    <Route path="/kb" element={<Kb />} />
-    <Route path="/kb/new" element={<KbEdit />} />
-    <Route path="/kb/:id" element={<Kb />} />
-    <Route path="/kb/:id/edit" element={<KbEdit />} />
-    <Route path="/kb/:id/compare" element={<KbCompare />} />
     <Route path="/registries/new" element={<RegistryNew />} />
     <Route path="/r/:id/board" element={<RegistryPage mode="board" />} />
     <Route path="/r/:id/fields" element={<RegistryPage mode="fields" />} />
@@ -114,6 +109,11 @@ function App() {
         <Route path="/goals/:id/edit" element={<GoalForm />} />
         <Route path="/goals/:id/m/:mid" element={<Goals />} />
         <Route path="/r/:id" element={<RegistryPage mode="table" />} />
+        <Route path="/kb" element={<Kb />} />
+        <Route path="/kb/new" element={<KbEdit />} />
+        <Route path="/kb/:id" element={<Kb />} />
+        <Route path="/kb/:id/edit" element={<KbEdit />} />
+        <Route path="/kb/:id/compare" element={<KbCompare />} />
         {sections}
         <Route path="/more" element={<Navigate to="/" replace />} />
         <Route path="/hermes" element={<Navigate to="/" replace />} />

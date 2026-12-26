@@ -1,4 +1,5 @@
 // Клиент REST API Task Hub и типы ответов.
+import { dropDrafts } from "./util";
 
 export type Part = "morning" | "day" | "evening";
 export type State = "backlog" | "planned" | "done" | "carry" | "archived";
@@ -66,6 +67,7 @@ export interface ArticleVersion {
 export interface ArticleBrief {
   id: number; title: string; kind: ArticleKind; kind_ru: string; section: string; version: number; updated_at: string; pos: number;
   last: ArticleVersion | null; step: string | null;
+  /** начало текста — у экспресс-справки в списке */ lead?: string;
 }
 export interface UsedIn { target: "task" | "type" | "step" | "registry"; id: number; label: string; template_id?: number; pos?: number; state?: string; link_id?: number }
 export interface ArticleComment {
@@ -216,7 +218,7 @@ export interface Proposal {
   created_at: string; decided_at: string | null; group_id: string | null; error: string | null; changes: ProposalChange[];
 }
 export type ChatItem =
-  | { kind: "msg"; role: "me" | "hermes"; text: string; at: string | null; tools?: string[] }
+  | { kind: "msg"; role: "me" | "hermes"; text: string; at: string | null; tools?: string[]; run?: string }
   | { kind: "act"; at: string; group: Group }
   | { kind: "proposal"; at: string; proposal: Proposal }
   | { kind: "notice"; at: string; text: string; sent_at: string | null; error: string | null; due_at: string | null };
@@ -468,7 +470,7 @@ export const api = {
   backupNow: () => req<Backup>("POST", "/api/backup", {}),
   authStatus: () => get<AuthStatus>("/api/auth/status"),
   login: (password: string, code: string) => req<{ ok: boolean }>("POST", "/api/auth/login", { password, code }, true),
-  logout: () => req<{ ok: boolean }>("POST", "/api/auth/logout", {}, true),
+  logout: () => req<{ ok: boolean }>("POST", "/api/auth/logout", {}, true).then((r) => { dropDrafts(); return r; }),
   setupStart: (token: string) => req<SetupInfo>("POST", "/api/auth/setup/start", { token }, true),
   setupFinish: (token: string, password: string, code: string) =>
     req<{ ok: boolean }>("POST", "/api/auth/setup/finish", { token, password, code }, true),

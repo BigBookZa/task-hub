@@ -85,13 +85,12 @@ function Talk({ scope }: { scope: string }) {
   const connected = !!useHermes()?.connected;
   const [info, setInfo] = useState<ChatScope | null>(() => chatPeek(scope)?.scope ?? null);
   const onInfo = useCallback((s: ChatScope | null) => setInfo(s), []);
-  const { st, live, text, setText, view, setView, past, setPast, fresh, sig, ro, busy, send, stop, fresher } = useChat(scope, onInfo);
+  const { st, items, live, text, setText, view, setView, past, setPast, fresh, sig, ro, busy, send, stop, fresher } = useChat(scope, onInfo);
   const root = scope === "day";
 
   const { box, toEnd } = useFeed(sig);
   const say = (t?: string) => { toEnd(); send(t); };
 
-  const items = st?.items || [];
   const empty = !items.length && !live;
   const off = !!st && !st.configured;
   return (

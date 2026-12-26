@@ -6,7 +6,7 @@ import { Link, useLocation } from "react-router-dom";
 import type { ShellProps } from "../components/Shell";
 import { Bar } from "./ui";
 
-const NAME: Record<string, string> = { chains: "Цепочки", templates: "Шаблоны", types: "Типы задач", kb: "Справочник" };
+const NAME: Record<string, string> = { chains: "Цепочки", templates: "Шаблоны", types: "Типы задач" };
 
 /** Что написано у стрелки, куда она ведёт, если открыли по ссылке, и что показывать: список или запись. */
 function place(path: string): { up: string; name: string; view: string } {

@@ -101,7 +101,7 @@ function quote(b: Block, ctx: MdCtx, key: string, cls = ""): ReactNode {
   const ls = b.text.split("\n");
   const head = ls[0].match(/^\*\*(.+)\*\*\s*$/);
   return (
-    <div key={key} className={"call" + cls}>
+    <div key={key} className={"call" + (head && /^стоп/i.test(head[1]) ? " halt" : "") + cls}>
       {head && <b>{head[1]}</b>}
       {lines((head ? ls.slice(1) : ls).join("\n"), ctx, key)}
     </div>

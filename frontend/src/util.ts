@@ -102,3 +102,8 @@ export const statusClass = (t: TaskBrief, nowId?: number | null) => {
 };
 
 export const chainLabel = (t: TaskBrief) => (t.chain ? `${t.chain.name} · ${t.chain.pos}/${t.chain.total}` : t.tag || t.type?.name || "");
+
+/** Забыть несохранённые правки в памяти телефона: одну статью — по началу ключа, все — при выходе из Task Hub. */
+export const dropDrafts = (prefix = "th-draft:") => {
+  try { Object.keys(localStorage).filter((k) => k.startsWith(prefix)).forEach((k) => localStorage.removeItem(k)); } catch { /* память закрыта — и помнить нечего */ }
+};

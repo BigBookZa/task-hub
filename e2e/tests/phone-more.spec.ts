@@ -1,6 +1,6 @@
-// Разделы из «Ещё» на телефоне (1.9.2): «Оплаты» и «Цели», 390×844, касания. Платёж, баланс сервиса, цель и веха проходят
-// тот же путь, что на компьютере; ошибочное касание возвращает «Отменить», «Назад» не ведёт в уже отправленную форму.
-import { expect, test, type Page } from "@playwright/test";
+// Разделы из «Ещё» на телефоне: «Оплаты» и «Цели» (1.9.2), «Справочник» (1.9.3), 390×844, касания. Платёж, баланс сервиса,
+// цель, веха и статья проходят тот же путь, что на компьютере; ошибочное касание возвращает «Отменить», «Назад» не ведёт в уже отправленную форму.
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { choose, get, inDays, li, menu, more, ruDay, sheet, tap, toast, undo, wallet } from "./touch";
 
 let errs: string[] = [];
@@ -380,4 +380,286 @@ test("новая цель: виды, «Как посчитает Task Hub», «�
   await page.getByRole("link", { name: "Открыть реестр" }).tap();
   await expect(page).toHaveURL(/\/r\/\d+$/);
   await expect(page.getByText("acc-0703", { exact: true })).toBeVisible();
+});
+
+/** Фото с телефона: шум 2600×1950 точек, JPEG больше полутора мегабайт — как снимок камеры. */
+async function photo(page: Page, name: string) {
+  const b64 = await page.evaluate(async () => {
+    const c = document.createElement("canvas");
+    c.width = 2600; c.height = 1950;
+    const g = c.getContext("2d")!, d = g.createImageData(c.width, c.height);
+    for (let i = 0; i < d.data.length; i += 65536) crypto.getRandomValues(d.data.subarray(i, Math.min(i + 65536, d.data.length)));
+    for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255;
+    g.putImageData(d, 0, 0);
+    return c.toDataURL("image/jpeg", 0.7).split(",")[1];
+  });
+  const buffer = Buffer.from(b64, "base64");
+  expect(buffer.length, "пробное фото — как с камеры").toBeGreaterThan(1_500_000);
+  await page.locator('input[type="file"]').setInputFiles({ name, mimeType: "image/jpeg", buffer });
+  return buffer.length;
+}
+
+const kbId = async (r: APIRequestContext, title: string) => {
+  const kb = await get(r, "/api/kb");
+  return [...kb.guide, ...kb.quick].find((a: { title: string }) => a.title === title)?.id as number;
+};
+const foot = (page: Page) => page.locator(".p-foot");
+
+test("«Справочник»: список, поиск помнит «Назад», правка Гермеса, комментарий, привязка, версии, удаление", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  const sim = await kbId(request, "Регистрация через SIM"), one = () => get(request, `/api/kb/articles/${sim}`);
+  await page.goto("/more");
+  await page.locator("main").getByRole("link", { name: /Справочник/ }).tap();
+  await expect(page).toHaveURL(/\/kb$/);
+  await expect(h1(page)).toHaveText("Справочник");
+  await expect(page.locator(".p-gh")).toHaveText(["Инфраструктура", "Конвейер"]);
+  await expect(page.locator("main .p-li[data-id]")).toHaveCount(7);
+  await expect(li(page, "Регистрация через SIM")).toContainText("версия 3");
+  await expect(li(page, "Регистрация через SIM").locator(".chip")).toHaveText("1 правка");
+
+  // экспресс-справка: вместо версии — начало ответа; вкладки не копятся в «Назад»
+  await page.getByRole("tab", { name: /Экспресс-справка/ }).tap();
+  await expect(li(page, "Код SMS не пришёл")).toContainText("Ждите 5 минут, потом отмените номер");
+  await page.getByRole("tab", { name: /Комментарии/ }).tap();
+  await expect(page.getByTestId("kb-comments").locator(".p-li")).toContainText("SMS-сервис тормозил вечером");
+  await page.getByRole("tab", { name: /Инструкции/ }).tap();
+
+  // поиск: регистр не важен, «Назад» из статьи возвращает к найденному, следующее «Назад» — в «Ещё»
+  const find = page.getByLabel("Найти в справочнике"), hits = page.getByTestId("kb-search").locator(".p-li");
+  await find.fill("СТОП-СИГНАЛ");
+  await expect(hits.first()).toBeVisible();
+  const n = await hits.count();
+  expect(n).toBeGreaterThan(2);
+  await find.fill("отпечаток");
+  await expect(hits).toHaveCount(1);
+  await expect(hits.locator("mark")).toHaveText(/отпечаток/i);
+  await hits.tap();
+  await expect(h1(page)).toHaveText("Подготовка аккаунтов");
+  await expect(menu(page)).toBeHidden();
+  await tap(page, "Назад");
+  await expect(find).toHaveValue("отпечаток");
+  await expect(hits).toHaveCount(1);
+  await find.fill("такого слова нет");
+  await expect(page.getByRole("heading", { name: "Ничего не нашлось" })).toBeVisible();
+  await tap(page, "Очистить поиск");
+  await expect(page.locator("main .p-li[data-id]")).toHaveCount(7);
+
+  // правка Гермеса: «было — стало», почему, «Принять»
+  const s = sheet(page), art = page.getByTestId("article"), sug = page.locator(".p-sug");
+  await li(page, "Регистрация через SIM").tap();
+  await expect(sug).toContainText("Гермес предлагает правку: код ждём 5 минут");
+  await sug.getByRole("button", { name: "Посмотреть" }).tap();
+  await expect(s).toHaveAttribute("aria-label", "Код ждём 5 минут");
+  await expect(s.locator("del")).toContainText("3");
+  await expect(s.locator("ins")).toContainText("5");
+  await expect(s).toContainText("9 пришли на 4-й минуте");
+  await s.getByRole("button", { name: "Принять" }).tap();
+  await shut(page);
+  await expect(art).toContainText("не пришёл за 5 минут");
+  await expect(page.locator(".p-bar small")).toContainText("версия 4");
+  await expect(sug).toHaveCount(0);
+
+  // комментарий: добавить, удалить, вернуть
+  const notes = page.getByTestId("article-comments");
+  await expect(notes.locator(".p-hist")).toHaveCount(1);
+  await notes.getByLabel("Комментарий к статье").fill("Вечером коды идут дольше");
+  await tap(page, "Отправить комментарий");
+  await expect(notes.locator(".p-hist")).toHaveCount(2);
+  await expect(notes.getByLabel("Комментарий к статье")).toHaveValue("");
+  await tap(page, "Удалить комментарий «Вечером коды идут дольше»");
+  await expect(notes.locator(".p-hist")).toHaveCount(1);
+  await page.locator(".toast").last().getByRole("button", { name: "Отменить" }).tap();
+  await expect(notes.locator(".p-hist")).toHaveCount(2);
+
+  // привязать к задаче — статья появляется в ней, переход и «Назад»
+  const used = page.getByTestId("used-in"), was = await used.locator(".p-li").count();
+  await more(page, "Привязать к задаче или шаблону");
+  await s.getByLabel("Найти", { exact: true }).fill("ночную копию");
+  const row = s.locator(".p-li").first(), title = (await row.locator("b").textContent())!;
+  await row.tap();
+  await expect(used.locator(".p-li")).toHaveCount(was + 1);
+  await used.locator(".p-li").filter({ hasText: title }).tap();
+  await expect(page).toHaveURL(/\/task\/\d+$/);
+  await expect(page.locator(".p-app")).toContainText("Регистрация через SIM");
+  await tap(page, "Назад");
+  await expect(h1(page)).toHaveText("Регистрация через SIM");
+
+  // версии: пара по умолчанию, другая пара, целиком, «Вернуть» = новая версия
+  await foot(page).getByRole("link", { name: "Версии, 4" }).tap();
+  await expect(h1(page)).toHaveText("Версии");
+  const cmp = page.getByTestId("kb-compare");
+  await expect(page.getByRole("button", { name: /^Было: версия 3/ })).toBeVisible();
+  await expect(cmp.locator("ins").first()).toContainText("5");
+  await tap(page, "Показать статью целиком");
+  await expect(cmp).toContainText("Заполните имя и дату рождения");
+  await choose(page, "Было", "версия 1");
+  await expect(page).toHaveURL(/a=1&b=4/);
+  await expect(cmp).toContainText("Стоп-сигнал");
+  await tap(page, "Вернуть версию 1");
+  await expect(toast(page, "Текст v1 вернулся версией 5")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/kb/${sim}$`));
+  await expect(art).not.toContainText("Стоп-сигнал");
+  expect((await one()).version).toBe(5);
+  await undo(page, "Текст v1 вернулся");
+  await expect(art).toContainText("Стоп-сигнал");
+
+  // удаление — с вопросом; «Назад» после возврата не ведёт в удалённую статью
+  await more(page, "Удалить статью");
+  await expect(s).toHaveAttribute("aria-label", "Удалить статью «Регистрация через SIM»?");
+  await s.getByRole("button", { name: "Не удалять" }).tap();
+  await shut(page);
+  await more(page, "Удалить статью");
+  await s.getByRole("button", { name: "Удалить", exact: true }).tap();
+  await expect(page).toHaveURL(/\/kb$/);
+  await expect(li(page, "Регистрация через SIM")).toHaveCount(0);
+  await undo(page, "Регистрация через SIM");
+  await expect(li(page, "Регистрация через SIM")).toBeVisible();
+  await tap(page, "Назад");
+  await expect(page).toHaveURL(/\/more$/);
+  await page.goto("/kb/999999");
+  await expect(page.getByRole("heading", { name: "Статьи нет" })).toBeVisible();
+  await page.getByRole("link", { name: "К справочнику" }).tap();
+  await expect(li(page, "Регистрация через SIM")).toBeVisible();
+});
+
+test("статья с телефона: новая, разметка, фото легче, черновик возвращается, правка Гермеса со своим текстом", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: false } });
+  await page.goto("/kb");
+  await expect(page.getByRole("heading", { name: "Справочник пуст" })).toBeVisible();
+  await page.getByRole("link", { name: "Написать инструкцию" }).tap();
+  const s = sheet(page), title = page.getByLabel("Название статьи"), text = page.getByLabel("Текст статьи"), save = foot(page).getByRole("button");
+  await expect(save).toBeDisabled();
+  await title.fill("Проверка прокси");
+  await text.fill("Открыть чекер\nВставить список");
+
+  // разметка: выделенные строки — шаги, просмотр показывает результат
+  await text.evaluate((e: HTMLTextAreaElement) => { e.focus(); e.setSelectionRange(0, e.value.length); });
+  await tap(page, "Шаги");
+  await expect(text).toHaveValue(/1\. Открыть чекер\n2\. Вставить список/);
+  await tap(page, "Просмотр");
+  await expect(page.getByTestId("kb-preview").locator("ol li")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Жирный" })).toBeDisabled();
+  await tap(page, "Просмотр");
+
+  // раздел: новый из поиска; вид
+  await tap(page, "Вид и раздел");
+  await tap(page, "Раздел: без раздела");
+  await s.getByLabel("Найти раздел или назвать новый").fill("Конвейер");
+  await s.getByRole("button", { name: "Новый раздел «Конвейер»" }).tap();
+  await expect(page.locator(".p-sheet")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Раздел: Конвейер" })).toBeVisible();
+  await s.getByRole("button", { name: "Готово" }).tap();
+  await expect(page.getByTestId("dirty")).toHaveText("Инструкция · Конвейер");
+  // привязка новой статьи ждёт сохранения вместе с ней
+  const t = await (await request.post("/api/tasks", { data: { title: "Проверить прокси партии 7" } })).json();
+  await tap(page, "Вид и раздел");
+  await tap(page, "Привязать");
+  await s.locator(".p-li").filter({ hasText: "Проверить прокси партии 7" }).tap();
+  await expect(s.getByRole("button", { name: "Отвязать: Проверить прокси партии 7" })).toBeVisible();
+  await s.getByRole("button", { name: "Готово" }).tap();
+
+  // фото с камеры уменьшается до отправки
+  const big = await photo(page, "IMG_0412.jpg");
+  await expect(page.getByTestId("kb-upload")).toContainText("в статье", { timeout: 20_000 });
+  const src = (await text.inputValue()).match(/\]\((files\/[^)]+)\)/)![1];
+  const sent = await request.get("/" + src);
+  expect(sent.status()).toBe(200);
+  expect((await sent.body()).length, "фото ушло легче").toBeLessThan(big * 0.8);
+  await expect(text).toHaveValue(/!\[[^\]]*\]\(files\//);
+
+  // страницу выгрузили из памяти — набранное вернулось; «Начать заново» забывает
+  await page.reload();
+  await expect(page.locator(".p-note.amb")).toContainText("Вернулась несохранённая статья: сегодня");
+  await expect(title).toHaveValue("Проверка прокси");
+  await expect(text).toHaveValue(/1\. Открыть чекер/);
+  await save.tap();
+  await expect(page).toHaveURL(/\/kb\/\d+$/);
+  await expect(page.getByTestId("article").locator("img")).toHaveAttribute("src", "/" + src);
+  const id = Number(page.url().match(/(\d+)$/)![1]);
+  const made = await get(request, `/api/kb/articles/${id}`);
+  expect([made.section, made.used_in.map((u: { id: number }) => u.id)]).toEqual(["Конвейер", [t.id]]);
+  await tap(page, "Назад");
+  await expect(page).toHaveURL(/\/kb$/); // не в пустую форму
+  await page.getByRole("link", { name: "Статья", exact: true }).tap();
+  await expect(title).toHaveValue("");
+  await expect(page.locator(".p-note.amb")).toHaveCount(0);
+
+  // закрыть с набранным — вопрос; пустую закрывает сразу
+  await tap(page, "Закрыть");
+  await expect(page).toHaveURL(/\/kb$/);
+  await page.getByRole("link", { name: "Статья", exact: true }).tap();
+  await title.fill("Лишнее");
+  await tap(page, "Закрыть");
+  await expect(s).toHaveAttribute("aria-label", "Закрыть без сохранения?");
+  await s.getByRole("button", { name: "Вернуться" }).tap();
+  await shut(page);
+  await expect(title).toHaveValue("Лишнее");
+  await tap(page, "Закрыть");
+  await s.getByRole("button", { name: "Не сохранять" }).tap();
+  await expect(page).toHaveURL(/\/kb$/);
+  await page.getByRole("link", { name: "Статья", exact: true }).tap();
+  await expect(title).toHaveValue("");
+
+  // правка: подпись, номер версии на кнопке, черновик при сохранённой статье; статью тем временем изменили
+  await page.goto(`/kb/${id}`);
+  await foot(page).getByRole("link", { name: "Править" }).tap();
+  await expect(save).toBeDisabled();
+  await text.fill("1. Открыть чекер\n2. Вставить весь список");
+  await page.getByLabel("Что изменили").fill("вставляем всё сразу");
+  await expect(page.getByTestId("dirty")).toContainText("не сохранено");
+  await expect(save).toHaveText("Сохранить версию 2");
+  await request.patch(`/api/kb/articles/${id}`, { data: { body: "Другой текст с компьютера", note: "с компьютера" } });
+  await page.reload();
+  await expect(page.locator(".p-note.amb")).toContainText("С тех пор статья изменилась, сейчас версия 2");
+  await expect(text).toHaveValue("1. Открыть чекер\n2. Вставить весь список");
+  await tap(page, "Начать заново");
+  await s.getByRole("button", { name: "Вернуться" }).tap();
+  await shut(page);
+  await expect(text).toHaveValue("1. Открыть чекер\n2. Вставить весь список");
+  await tap(page, "Начать заново");
+  await s.getByRole("button", { name: "Начать заново" }).tap();
+  await expect(text).toHaveValue("Другой текст с компьютера");
+  await expect(page.locator(".p-note.amb")).toHaveCount(0);
+
+  // форма открыта и не тронута, статью сменили с компьютера, вернулись к телефону — в поле новый текст; тронута — предупреждение
+  const seen = () => page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  await request.patch(`/api/kb/articles/${id}`, { data: { body: "Ещё один текст с компьютера" } });
+  await seen();
+  await expect(text).toHaveValue("Ещё один текст с компьютера");
+  await expect(save).toBeDisabled();
+  await text.fill("Своё");
+  await request.patch(`/api/kb/articles/${id}`, { data: { body: "И ещё один" } });
+  await seen();
+  await expect(page.locator(".p-note.amb")).toContainText("Пока вы правили, статья изменилась, сейчас версия 4");
+  await expect(text).toHaveValue("Своё");
+  await text.fill("1. Открыть чекер\n2. Вставить весь список");
+  await page.getByLabel("Что изменили").fill("вставляем всё сразу");
+  await save.tap();
+  await expect(page).toHaveURL(new RegExp(`/kb/${id}$`));
+  const now = await get(request, `/api/kb/articles/${id}`);
+  expect([now.version, now.versions[0].note]).toEqual([5, "вставляем всё сразу"]);
+
+  // «Изменить» у правки Гермеса: его текст уже в поле, сохранили своё — предложение закрыто
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  const sim = await kbId(request, "Регистрация через SIM");
+  await page.goto(`/kb/${sim}`);
+  await page.locator(".p-sug").getByRole("button", { name: "Посмотреть" }).tap();
+  await s.getByRole("link", { name: "Изменить" }).tap();
+  await expect(page.getByTestId("dirty")).toContainText("с правкой Гермеса");
+  await expect(text).toHaveValue(/не пришёл за 5 минут/);
+  await text.fill((await text.inputValue()).replace("за 5 минут", "за 6 минут"));
+  await save.tap();
+  await expect(page).toHaveURL(new RegExp(`/kb/${sim}$`));
+  await expect(page.getByTestId("article")).toContainText("за 6 минут");
+  await expect(page.locator(".p-sug")).toHaveCount(0);
+
+  // «Отклонить»: предложение уходит, статья прежняя
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  await page.goto(`/kb/${await kbId(request, "Регистрация через SIM")}`);
+  await page.locator(".p-sug").getByRole("button", { name: "Посмотреть" }).tap();
+  await s.getByRole("button", { name: "Отклонить" }).tap();
+  await expect(toast(page, "Правка отклонена")).toBeVisible();
+  await shut(page);
+  await expect(page.locator(".p-sug")).toHaveCount(0);
+  await expect(page.getByTestId("article")).toContainText("за 3 минуты");
 });

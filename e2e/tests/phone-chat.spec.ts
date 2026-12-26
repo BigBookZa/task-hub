@@ -97,13 +97,21 @@ test("общий чат: ответ, «Стоп», разрешение, сбо�
   await says(page, "Принял: Что у меня сегодня?.");
   await send(page, "расскажи долго про прокси");
   await says(page, "слово2");
+  const asked = talk(page).locator(".u").filter({ hasText: "расскажи долго про прокси" });
+  await page.reload(); // чат открыли посреди ответа: просьба одна, прошлый ответ на месте
+  await says(page, "слово4");
+  await expect(asked).toHaveCount(1);
+  await expect(talk(page)).toContainText("Принял: Что у меня сегодня?.");
   await tap(page, "Остановить ответ Гермеса");
   await expect(talk(page)).toContainText("Остановлено", { timeout: 20_000 });
+  await idle(page);
+  await expect(asked).toHaveCount(1);
 
   await send(page, "разреши почистить папку");
   const ask = talk(page).locator(".conf.ask");
   await expect(ask).toContainText("Удалить папку build/tmp", { timeout: 20_000 });
   expect(await fit(page, "разрешение")).toEqual([]);
+  await expect(asked).toHaveCount(1); // прошлая просьба не пропала
   await ask.getByRole("button", { name: "Разрешить один раз" }).tap();
   await says(page, "Разрешено, удалил.");
   await send(page, "сломайся");
@@ -141,6 +149,19 @@ test("общий чат: ответ, «Стоп», разрешение, сбо�
   await expect(talk(page).locator(".u")).toHaveCount(0);
 });
 
+test("новая статья: «Попросить черновик у Гермеса» открывает разговор с просьбой, пустая форма потом чистая", async ({ page }) => {
+  await page.goto("/kb/new?kind=quick");
+  await expect(page.getByRole("button", { name: "Попросить черновик у Гермеса" })).toBeDisabled();
+  await page.getByLabel("Название статьи").fill("Код SMS не пришёл");
+  await tap(page, "Попросить черновик у Гермеса");
+  await expect(page).toHaveURL(/\/hermes\/kb$/);
+  await expect(talk(page).locator(".u")).toContainText("Напиши черновик экспресс-справки для справочника «Код SMS не пришёл»");
+  await idle(page);
+  await page.goto("/kb/new");
+  await expect(page.getByLabel("Название статьи")).toHaveValue("");
+  await expect(page.locator(".p-note.amb")).toHaveCount(0);
+});
+
 test("Гермесу из других экранов: «Собрать день», пункт чек-листа, разбор переноса, статья", async ({ page, request }) => {
   const t = await task(request, "Подготовить 20 аккаунтов", ["Завести 8 почт", "Профили в антидетекте"]);
   await page.goto("/");
@@ -163,7 +184,7 @@ test("Гермесу из других экранов: «Собрать день
   // чат статьи — со страницы статьи, «Назад» возвращает к ней
   const a = await (await request.post("/api/kb/articles", { data: { title: "Регистрация через SIM", kind: "guide", section: "Аккаунты", body: "1. Взять номер." } })).json();
   await page.goto(`/kb/${a.id}`);
-  await page.getByRole("link", { name: "Чат с Гермесом" }).tap();
+  await page.getByRole("link", { name: "Гермес по этой статье" }).tap();
   await expect(page).toHaveURL(new RegExp(`/hermes/article:${a.id}$`));
   await expect(page.getByTestId("chat-scope")).toContainText("Статья · Регистрация через SIM");
   await tap(page, "Назад");

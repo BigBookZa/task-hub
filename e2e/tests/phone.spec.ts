@@ -472,14 +472,14 @@ test("«Ещё»: тема и все разделы открываются, «Н
   await expect(page.getByText("acc-0703", { exact: true })).toBeVisible();
   await tap(page, "Назад");
 
-  // справочник: сначала список, статья — на весь экран
+  // справочник: список, статья — на весь экран (подробно — phone-more.spec.ts)
   await page.getByRole("link", { name: /Справочник/ }).tap();
   await expect(page).toHaveURL(/\/kb$/);
-  await page.locator(".kbl a").filter({ hasText: "Регистрация через SIM" }).first().tap();
-  await expect(page.locator(".art").getByRole("heading", { name: "Регистрация через SIM" })).toBeVisible();
-  await expect(page.locator(".kbl")).toBeHidden();
+  await page.locator("main .p-li").filter({ hasText: "Регистрация через SIM" }).tap();
+  await expect(page.getByRole("heading", { level: 1, name: "Регистрация через SIM" })).toBeVisible();
+  await expect(menu(page)).toBeHidden();
   await tap(page, "Назад");
-  await expect(page.locator(".kbl").first()).toBeVisible();
+  await expect(page).toHaveURL(/\/kb$/);
 });
 
 test("нет связи: полоса, ничего не потеряно, связь вернулась — экран сам оживает", async ({ page, context, request }) => {

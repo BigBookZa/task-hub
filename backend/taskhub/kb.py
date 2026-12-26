@@ -55,6 +55,12 @@ def plain(md: str) -> str:
     return re.sub(r"[ \t]+", " ", out)
 
 
+def lead(body: str, n: int = 90) -> str:
+    """Начало текста без разметки и картинок — подпись экспресс-справки в списке на телефоне."""
+    t = " ".join(plain(_MD[0][0].sub("", body or "")).split())
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0].rstrip(" ,;:.—-") + "…"
+
+
 def read_minutes(body: str) -> int:
     return max(1, round(len(plain(body).split()) / 150))
 
@@ -188,7 +194,8 @@ def listing(db: Session) -> dict:
         ArticleVersion.article_id.in_([a.id for a in arts]))) } if arts else {}
     out = {"guide": [], "quick": []}
     for a in sorted(arts, key=lambda x: (norm(x.section or "\uffff"), x.pos, x.id)):
-        out[a.kind].append(brief(db, a, lasts.get((a.id, a.version))))
+        b = brief(db, a, lasts.get((a.id, a.version)))
+        out[a.kind].append({**b, "lead": lead(a.body)} if a.kind == "quick" else b)
     pending = db.scalar(select(func.count()).select_from(Proposal).where(
         Proposal.article_id.is_not(None), Proposal.state == "pending")) or 0
     comments = db.scalar(select(func.count()).select_from(ArticleComment)) or 0

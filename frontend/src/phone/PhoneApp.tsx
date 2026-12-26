@@ -12,6 +12,8 @@ import PhoneChat from "./Chat";
 import PhoneDay from "./Day";
 import PhoneGoalForm from "./GoalForm";
 import PhoneGoals, { PhoneGoal, PhoneMilestone } from "./Goals";
+import PhoneKb, { PhoneArticle, PhoneCompare } from "./Kb";
+import PhoneKbEdit from "./KbEdit";
 import PhoneMore, { paintTop } from "./More";
 import { PhoneNewTask } from "./NewTask";
 import PhoneRegistry from "./Payments";
@@ -70,7 +72,7 @@ export function PhoneApp({ sections }: { sections: ReactNode }) {
   // «сегодня» — при показе: на мобильной связи «+» нажимают раньше, чем оно придёт, и задача уходила без даты
   const newDay = !adding || !today ? null : "day" in adding ? adding.day : adding.at && adding.at > today ? adding.at : today;
 
-  const own = /^\/(task|hermes|goals)\//.test(loc.pathname); // у карточки, формы и чата объекта внизу свои кнопки
+  const own = /^\/(task|hermes|goals|kb)\//.test(loc.pathname); // у карточки, формы и чата объекта внизу свои кнопки
   const chat = /^\/hermes(\/|$)/.test(loc.pathname); // прокручивается только лента, экран стоит
   return (
     <PhoneCtx.Provider value={{ add }}>
@@ -92,6 +94,11 @@ export function PhoneApp({ sections }: { sections: ReactNode }) {
           <Route path="/goals/:id/edit" element={<PhoneGoalForm />} />
           <Route path="/goals/:id/m/:mid" element={<PhoneMilestone />} />
           <Route path="/r/:id" element={<PhoneRegistry />} />
+          <Route path="/kb" element={<PhoneKb />} />
+          <Route path="/kb/new" element={<PhoneKbEdit />} />
+          <Route path="/kb/:id" element={<PhoneArticle />} />
+          <Route path="/kb/:id/edit" element={<PhoneKbEdit />} />
+          <Route path="/kb/:id/compare" element={<PhoneCompare />} />
           {sections}
           <Route path="*" element={<PhoneDay />} />
         </Routes>

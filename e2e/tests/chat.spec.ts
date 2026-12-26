@@ -109,6 +109,9 @@ test("«Остановить»: из панели и из строки сост�
   // второй раз — кнопкой в строке состояния, с другой страницы
   await send(page, "ещё раз долго");
   await expect(panel(page).locator(".say").last()).toContainText("слово2", { timeout: 15_000 });
+  await page.reload(); // страницу открыли посреди ответа: просьба видна один раз
+  await expect(panel(page).locator(".say").last()).toContainText("слово4", { timeout: 15_000 });
+  await expect(panel(page).locator(".u").filter({ hasText: "ещё раз долго" })).toHaveCount(1);
   await page.goto("/");
   const stopBtn = page.locator(".hsb").first().getByRole("button", { name: "Остановить" });
   await expect(stopBtn).toBeVisible({ timeout: 10_000 });

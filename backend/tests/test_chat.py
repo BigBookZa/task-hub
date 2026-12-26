@@ -103,6 +103,28 @@ def test_stop_and_status_line(hclient, fake_hermes):
     assert hclient.post("/api/chat/stop", json={"task_id": t["id"]}).status_code == 409  # уже не идёт
 
 
+def test_running_turn_marked(hclient, fake_hermes):
+    """Чат открыли посреди хода: сохранённая просьба помечена тем же ходом, что и поток, — экран покажет её один раз."""
+    def msgs():
+        return [i for i in hclient.get("/api/chat").json()["items"] if i["kind"] == "msg"]
+
+    hclient.post("/api/chat", json={"text": "что на сегодня?"})
+    hclient.get("/api/chat/stream")
+    hclient.post("/api/chat", json={"text": "расскажи долго"})
+    th, box = stream_in_thread(hclient)
+    deadline = time.time() + 5
+    while time.time() < deadline and len(msgs()) < 3:
+        time.sleep(0.05)
+    now = msgs()
+    wait_ok(lambda: hclient.post("/api/chat/stop", json={}))
+    th.join(15)
+    run = json.loads(box["body"].split("event: user\ndata: ")[1].splitlines()[0])["run"]
+    assert [(m["text"], m.get("run")) for m in now] == [
+        ("что на сегодня?", None), ("Принял: что на сегодня?.", None), ("расскажи долго", run)]
+    # остановленный ход остаётся на экране с пометкой «Остановлено» — метка нужна и после него
+    assert [m.get("run") for m in msgs() if m["role"] == "me"] == [None, run]
+
+
 def test_approval(hclient, fake_hermes):
     hclient.post("/api/chat", json={"text": "разреши почистить папку"})
     th, box = stream_in_thread(hclient)

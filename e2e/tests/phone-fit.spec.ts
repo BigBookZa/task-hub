@@ -202,6 +202,57 @@ test("свои экраны: веха и форма цели — с данным
   ], true, "demo");
 });
 
+test("свои экраны: справочник — с данными", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  const kb = await get(request, "/api/kb");
+  const a = `/kb/${kb.guide.find((x: { title: string }) => x.title.includes("SIM")).id}`;
+  const { go, steps } = kit(page);
+  await run(page, [
+    ["справочник", steps("/kb")],
+    ["справочник: экспресс", steps("/kb?tab=quick")],
+    ["справочник: комментарии", steps("/kb?tab=comments")],
+    ["справочник: поиск", steps("/kb?q=" + encodeURIComponent("прокси"))],
+    ["справочник: не нашлось", steps("/kb?q=" + encodeURIComponent("такого слова нет"))],
+    ["статья", steps(a)],
+    ["статья: комментарий", async () => { await go(a); await page.getByLabel("Комментарий к статье").fill("Вечером коды идут дольше, утром быстрее\nпроверено на П-06"); }],
+    ["статья: правка Гермеса", steps(a, "Посмотреть")],
+    ["статья: ещё", steps(a, "Ещё действия")],
+    ["статья: привязать", steps(a, "Ещё действия", "Привязать к задаче или шаблону")],
+    ["статья: удалить", steps(a, "Ещё действия", "Удалить статью")],
+    ["экспресс-справка", steps(`/kb/${kb.quick[0].id}`)],
+    ["нет статьи", steps("/kb/999999")],
+    ["версии", steps(a + "/compare")],
+    ["версии: было", steps(a + "/compare", /^Было/)],
+    ["версии: целиком", steps(a + "/compare", "Показать статью целиком")],
+  ], true, "demo");
+});
+
+test("свои экраны: правка статьи — с данными", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  const kb = await get(request, "/api/kb");
+  const e = `/kb/${kb.guide.find((x: { title: string }) => x.title.includes("SIM")).id}/edit`;
+  const { go, steps } = kit(page);
+  const text = page.getByLabel("Текст статьи");
+  await run(page, [
+    ["правка статьи", steps(e, "Как оформить текст")],
+    ["правка статьи: просмотр", steps(e, "Просмотр")],
+    ["правка статьи: вид и раздел", steps(e, "Вид и раздел")],
+    ["правка статьи: раздел", steps(e, "Вид и раздел", /^Раздел:/)],
+    ["правка статьи: привязать", steps(e, "Вид и раздел", "Привязать")],
+    ["правка статьи: ссылка", steps(e, "Ссылка")],
+    ["правка статьи: фото", async () => {
+      await go(e);
+      await page.locator('input[type="file"]').setInputFiles({ name: "снимок экрана с очень длинным названием от 26 декабря.png", mimeType: "image/png",
+        buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+      await expect(page.getByTestId("kb-upload")).toContainText("в статье");
+    }],
+    ["правка статьи: вернулся черновик", async () => { await go(e); await text.fill("1. Открыть чекер\n2. Вставить список"); await page.reload(); await expect(page.locator(".p-note.amb")).toBeVisible(); }],
+    ["правка статьи: закрыть", async () => { await page.getByRole("button", { name: "Закрыть" }).tap(); }],
+    ["новая статья", async () => { await page.evaluate(() => localStorage.clear()); await go("/kb/new"); }],
+    ["новая экспресс-справка", async () => { await go("/kb/new?kind=quick"); await page.getByLabel("Название статьи").fill("Что делать, если код из SMS не пришёл за пять минут"); }],
+  ], true, "demo");
+});
+
 test("свои экраны: пусто", async ({ page, request }) => {
   await request.post("/api/dev/reset", { data: { demo: false } });
   await request.post("/api/dev/hermes/reset");
@@ -210,7 +261,9 @@ test("свои экраны: пусто", async ({ page, request }) => {
   const pay = (await (await request.post("/api/registries/template", { data: { key: "payments" } })).json()).id as number;
   const one = await (await request.post("/api/goals", { data: { name: "Закрытая цель с длинным названием, которое переносится", kind: "level", target: 80 } })).json();
   await request.post(`/api/goals/${one.id}/close`, { data: { reached: false } });
-  const { steps } = kit(page);
+  const { go, steps } = kit(page);
+  await run(page, [["справочник: пусто", () => go("/kb")]], true, "empty");
+  const art = await (await request.post("/api/kb/articles", { data: { title: "Статья без текста с длинным названием, которое переносится на две строки" } })).json();
   await run(page, [
     ["день", steps("/")],
     ["другой день", steps("/?d=2030-01-05")],
@@ -229,6 +282,11 @@ test("свои экраны: пусто", async ({ page, request }) => {
     ["цели", steps("/goals", "Закрытые цели, 1")],
     ["закрытая цель", steps(`/goals/${one.id}`)],
     ["новая цель", steps("/goals/new", /^Откуда значение/)],
+    ["справочник", steps("/kb")],
+    ["статья без текста", steps(`/kb/${art.id}`)],
+    ["статья: одна версия", steps(`/kb/${art.id}/compare`)],
+    ["справочник: комментариев нет", steps("/kb?tab=comments")],
+    ["справочник: экспресс-справки нет", steps("/kb?tab=quick")],
   ], true, "empty");
 });
 
@@ -236,11 +294,8 @@ for (const state of ["demo", "empty"] as const) {
   test(`остальные разделы не прокручиваются вбок: ${state}`, async ({ page, request }) => {
     await request.post("/api/dev/reset", { data: { demo: state === "demo" } });
     const { go } = kit(page);
-    const paths = ["/chains", "/templates", "/types", "/journal", "/kb", "/kb?tab=quick", "/kb?tab=comments", "/kb/new", "/registries/new", "/settings", "/settings/telegram"];
+    const paths = ["/chains", "/templates", "/types", "/journal", "/registries/new", "/settings", "/settings/telegram"];
     if (state === "empty") for (const key of ["accounts", "payments"]) await request.post("/api/registries/template", { data: { key } });
-    const kb = await get(request, "/api/kb");
-    const art = [...kb.guide, ...kb.quick].find((x: { title: string }) => x.title.includes("SIM"));
-    if (art) paths.push(`/kb/${art.id}`, `/kb/${art.id}/edit`, `/kb/${art.id}/compare`);
     for (const r of (await get(request, "/api/registries")).items) {
       paths.push(`/r/${r.id}/fields`);
       if (r.name === "Оплаты") continue; // свой экран — в проверке «оплаты и балансы»

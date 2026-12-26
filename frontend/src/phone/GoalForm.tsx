@@ -6,8 +6,7 @@ import { Icon } from "../components/Icon";
 import { useData } from "../components/ui";
 import { useGoalForm } from "../pages/GoalForm";
 import { num, sigChip } from "../pages/Goals";
-import { Lost } from "./Goals";
-import { Bar, Choice, DateField, Fold, Grow, Seg, Toggle, useBack, Wait } from "./ui";
+import { Bar, Choice, DateField, Fold, Grow, Lost, Seg, Toggle, useBack, Wait } from "./ui";
 
 const KINDS: [GoalKind, string, string][] = [
   ["accum", "Накопить к сроку", "5 млн ₽ к 12.12.2027 или долг 300 тыс. → 0"],
@@ -22,7 +21,7 @@ export default function PhoneGoalForm() {
   const { id } = useParams();
   const editId = id ? Number(id) : null;
   const [g, , err] = useData(() => (editId ? api.goal(editId) : Promise.resolve(undefined)), [editId]);
-  if (err instanceof ApiError && err.status === 404) return <Lost back="/goals" title="Цели нет" text="Её удалили или откатили создание. Удалённое возвращает журнал." />;
+  if (err instanceof ApiError && err.status === 404) return <Lost icon="goals" back="/goals" up="К целям" title="Цели нет" text="Её удалили или откатили создание. Удалённое возвращает журнал." />;
   if (editId && g?.id !== editId) return <><Bar back={`/goals/${editId}`} title="Правка цели" /><main><Wait /></main></>;
   return <Form key={editId || "new"} editId={editId} />;
 }

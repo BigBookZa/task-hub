@@ -43,6 +43,7 @@ export function placeholderOf(scope: string) {
 }
 
 interface Live {
+  run?: string; // какой это ход: его просьба и ответ уже сохранены в переписке с той же меткой
   text: string;
   reply: string;
   tools: { id: string | null; text: string; state: "run" | "ok" | "fail" }[];
@@ -82,14 +83,14 @@ const actNote = (g: Group) => (g.source === "telegram" ? "Telegram" : g.source =
 /** mid — время стоит отдельной строкой над действиями (телефон); tg — в ней уже сказано, что это из Telegram. */
 function Acts({ groups, ro, mid, tg }: { groups: Group[]; ro?: boolean; mid?: boolean; tg?: boolean }) {
   const ui = useUi();
-  const small = (g: Group) => (mid ? (tg && g.source === "telegram" ? "" : actNote(g)) : [hm(g.at), actNote(g)].filter(Boolean).join(" · "));
+  const note = (g: Group) => (tg && g.source === "telegram" ? "" : actNote(g));
   return (
     <div className="acts2">
       {groups.map((g) => (
         <div key={g.group_id}>
           <i className="ok" />
           <span className="tx"><span className={g.undone_by ? "gone" : ""}>{g.summary}</span>
-            {small(g) && <small>{small(g)}</small>}</span>
+            {mid ? note(g) && <small>{note(g)}</small> : <small>{hm(g.at)}{note(g) && ` · ${note(g)}`}</small>}</span>
           {g.undone_by ? <span className="muted" style={{ fontSize: 12.5 }}>откачено</span>
             : ro ? <Link className="undo" to="/journal">в журнале</Link>
             : <button className="undo" onClick={() => ui.undo(g.group_id)}>Откатить</button>}
@@ -326,7 +327,7 @@ export function useChat(scope: string, onInfo?: (s: ChatScope | null) => void) {
     let cur: Live = { text: "", reply: "", tools: [], approval: null, approved: null, done: null };
     const put = () => setLive({ ...cur, tools: [...cur.tools] });
     src.addEventListener("idle", () => { src.close(); setLive(null); load(); });
-    src.addEventListener("user", (e) => { cur.text = JSON.parse((e as MessageEvent).data).text; put(); });
+    src.addEventListener("user", (e) => { const d = JSON.parse((e as MessageEvent).data); cur.text = d.text; cur.run = d.run; put(); });
     src.onmessage = (e) => {
       const ev = JSON.parse(e.data) as RunEvent;
       if (ev.t === "delta") cur.reply += ev.text;
@@ -369,7 +370,9 @@ export function useChat(scope: string, onInfo?: (s: ChatScope | null) => void) {
     window.addEventListener("th-chat", h);
     return () => window.removeEventListener("th-chat", h);
   }, [scope, attach]);
-  const sig = `${st?.items.length}-${live?.reply.length}-${live?.tools.length}-${!!live?.approval}-${!!live?.done}-${view}`;
+  // ход на экране идёт потоком — из переписки его же сообщения второй раз не показывать
+  const items = (st?.items || []).filter((x) => !(live && x.kind === "msg" && x.run && (live.run ? x.run === live.run : st?.busy)));
+  const sig = `${items.length}-${live?.reply.length}-${live?.tools.length}-${!!live?.approval}-${!!live?.done}-${view}`;
 
   const ro = !!st?.read_only;
   const busy = !!(live && !live.done) || !!st?.busy;
@@ -388,12 +391,12 @@ export function useChat(scope: string, onInfo?: (s: ChatScope | null) => void) {
     setPast(false);
     api.chatNew(scope).then(() => { setView(null); setFresh(true); setLive(null); return load(); }).catch(ui.fail);
   };
-  return { st, live, text, setText, view, setView, past, setPast, fresh, sig, ro, busy, send, stop, fresher };
+  return { st, items, live, text, setText, view, setView, past, setPast, fresh, sig, ro, busy, send, stop, fresher };
 }
 
 export function Chat({ scope, connected, onInfo }: { scope: string; connected: boolean; onInfo?: (s: ChatScope | null) => void }) {
   const chat = useChat(scope, onInfo);
-  const { st, live, text, setText, view, setView, past, setPast, fresh, sig, ro, busy, stop, fresher } = chat;
+  const { st, items, live, text, setText, view, setView, past, setPast, fresh, sig, ro, busy, stop, fresher } = chat;
   const [menu, setMenu] = useState<"cmd" | "task" | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const inp = useRef<HTMLTextAreaElement>(null);
@@ -409,7 +412,6 @@ export function Chat({ scope, connected, onInfo }: { scope: string; connected: b
   };
   const prefill = (t: string) => { setText(t); window.setTimeout(() => inp.current?.focus(), 0); };
 
-  const items = st?.items || [];
   const empty = !items.length && !live;
   const hasThread = !!st?.thread && !ro;
   return (

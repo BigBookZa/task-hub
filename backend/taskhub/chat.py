@@ -117,6 +117,7 @@ class Run:
     events: list[dict] = field(default_factory=list)
     done: bool = False
     started: float = field(default_factory=time.time)
+    id: str = field(default_factory=lambda: secrets.token_hex(4))
     wake: asyncio.Event = field(default_factory=asyncio.Event)
 
     def push(self, ev: dict) -> None:
@@ -479,11 +480,18 @@ def register(app: FastAPI, SM, cfg) -> None:
             except HermesError as e:
                 msgs, err = [], e.message
             pending_tools: list[str] = []
+            # Hermes сохраняет просьбу в начале хода. Её и ответ на неё помечаем ходом: пока экран показывает этот ход
+            # потоком, второй раз из переписки их не рисует.
+            run = runs.get(scope)
+            mark: dict = {}
             for m in msgs[-200:]:
                 at = _iso(m.get("timestamp"))
                 role = m.get("role")
+                if (role == "user" and run and run.session_id == th.session_id
+                        and (m.get("timestamp") or 0) >= run.started):
+                    mark = {"run": run.id}
                 if role == "user" and (m.get("content") or "").strip():
-                    items.append({"kind": "msg", "role": "me", "text": m["content"], "at": at})
+                    items.append({"kind": "msg", "role": "me", "text": m["content"], "at": at, **mark})
                 elif role == "assistant":
                     for tc in m.get("tool_calls") or []:
                         fn = (tc or {}).get("function") or {}
@@ -496,11 +504,11 @@ def register(app: FastAPI, SM, cfg) -> None:
                             pending_tools.append(w)
                     if (m.get("content") or "").strip():
                         items.append({"kind": "msg", "role": "hermes", "text": m["content"], "at": at,
-                                      "tools": pending_tools})
+                                      "tools": pending_tools, **mark})
                         pending_tools = []
             if pending_tools:
                 items.append({"kind": "msg", "role": "hermes", "text": "", "at": items[-1]["at"] if items else None,
-                              "tools": pending_tools})
+                              "tools": pending_tools, **mark})
         # срок жизни разговора: с начала до закрытия; нового ещё нет — с закрытия прошлого
         kind, n = scope_obj(scope)
         today = S.today(db)
@@ -659,7 +667,7 @@ def register(app: FastAPI, SM, cfg) -> None:
                 yield "event: idle\ndata: {}\n\n"
                 return
             i = max(0, since)
-            yield f"event: user\ndata: {json.dumps({'text': run.text}, ensure_ascii=False)}\n\n"
+            yield f"event: user\ndata: {json.dumps({'text': run.text, 'run': run.id}, ensure_ascii=False)}\n\n"
             while True:
                 wake = run.wake
                 while i < len(run.events):

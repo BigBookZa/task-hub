@@ -9,28 +9,33 @@ import { Shell } from "../components/Shell";
 import { Empty, useData, useUi } from "../components/ui";
 import { useTitles } from "./Kb";
 
-export default function KbCompare() {
-  const { id } = useParams();
-  const aid = Number(id);
+/** Две версии статьи и что между ними изменилось — общее для компьютера и телефона. */
+export function useCompare(aid: number) {
   const [sp, setSp] = useSearchParams();
   const ui = useUi();
-  const nav = useNavigate();
-  const [art] = useData(() => api.article(aid), [aid]);
+  const [art, , err] = useData(() => api.article(aid), [aid]);
   const [vers] = useData(() => api.articleVersions(aid), [aid]);
   const [list] = useData(api.kb);
   const ctx = useTitles(list);
-  const [only, setOnly] = useState(false);
   const cur = art?.version ?? 0;
   const a = Number(sp.get("a")) || (vers && vers.length > 1 ? vers[1].version : 0);
   const b = Number(sp.get("b")) || cur;
   const va = vers?.find((v) => v.version === a);
   const vb = vers?.find((v) => v.version === b);
   const rows = useMemo(() => (va && vb ? diffBlocks(va.body || "", vb.body || "") : []), [va, vb]);
-  const st = diffStats(rows);
-  const revert = async () => {
-    try { const r = await api.revertArticle(aid, a); ui.toast(`Текст v${a} вернулся версией ${r.version}`, { undoLast: true }); nav(`/kb/${aid}`); }
-    catch (e) { ui.fail(e); }
+  const pick = (x: number, y: number) => setSp({ a: String(x), b: String(y) }, { replace: true });
+  const revert = async (n: number) => {
+    try { const r = await api.revertArticle(aid, n); ui.toast(`Текст v${n} вернулся версией ${r.version}`, { undoLast: true }); return true; }
+    catch (e) { ui.fail(e); return false; }
   };
+  return { art, vers, err, ctx, cur, a, b, va, vb, rows, st: diffStats(rows), pick, revert };
+}
+
+export default function KbCompare() {
+  const aid = Number(useParams().id);
+  const nav = useNavigate();
+  const { art, vers, ctx, cur, a, b, va, vb, rows, st, pick, revert } = useCompare(aid);
+  const [only, setOnly] = useState(false);
   const label = (n: number) => { const v = vers?.find((x) => x.version === n); return v ? `${dm(v.at)} · ${v.who}${v.note ? `: ${v.note}` : ""}` : ""; };
 
   const side = art && vers ? (
@@ -44,7 +49,7 @@ export default function KbCompare() {
                 <li key={v.version} className={v.version === a || v.version === b ? "pick" : ""}><b>v{v.version}</b>
                   <span>{dm(v.at)} · {v.who}{v.note ? `: ${v.note}` : ""}</span>
                   {v.version === b ? <span className="chip grn">стало</span> : v.version === a ? <span className="chip red">было</span>
-                    : <button className="lnk" onClick={() => setSp({ a: String(v.version), b: String(b) })}>Сравнить с v{b}</button>}
+                    : <button className="lnk" onClick={() => pick(v.version, b)}>Сравнить с v{b}</button>}
                 </li>
               ))}
             </ul></div></section>
@@ -69,12 +74,12 @@ export default function KbCompare() {
             <h2>Что изменилось</h2>
             <div className="pair">
               <div className="field"><label htmlFor="cmp-a">Было</label>
-                <select id="cmp-a" className="inp" value={a} onChange={(e) => setSp({ a: e.target.value, b: String(b) })}>
+                <select id="cmp-a" className="inp" value={a} onChange={(e) => pick(Number(e.target.value), b)}>
                   {vers.filter((v) => v.version !== b).map((v) => <option key={v.version} value={v.version}>v{v.version} · {label(v.version)}</option>)}
                 </select></div>
               <span className="arr"><Icon n="carry" size={16} /></span>
               <div className="field"><label htmlFor="cmp-b">Стало</label>
-                <select id="cmp-b" className="inp" value={b} onChange={(e) => setSp({ a: String(a), b: e.target.value })}>
+                <select id="cmp-b" className="inp" value={b} onChange={(e) => pick(a, Number(e.target.value))}>
                   {vers.filter((v) => v.version !== a).map((v) => <option key={v.version} value={v.version}>v{v.version} · {label(v.version)}</option>)}
                 </select></div>
             </div>
@@ -93,7 +98,7 @@ export default function KbCompare() {
             {a !== cur ? <p className="help">«Вернуть v{a}» запишет текст v{a} новой версией {cur + 1}. Версия {cur} останется в истории, вернуть можно и её.</p>
               : <p className="help">v{a} — текущая версия.</p>}
             <span className="sp" />
-            {a !== cur && <button className="btn" onClick={revert}>Вернуть v{a}</button>}
+            {a !== cur && <button className="btn" onClick={() => void revert(a).then((ok) => { if (ok) nav(`/kb/${aid}`); })}>Вернуть v{a}</button>}
             <Link className="btn ghost" to={`/kb/${aid}`}>Закрыть</Link>
           </div>
         </div>

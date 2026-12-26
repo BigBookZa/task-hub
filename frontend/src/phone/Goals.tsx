@@ -8,7 +8,7 @@ import { Icon } from "../components/Icon";
 import { useData, useUi } from "../components/ui";
 import { MiniBars, num, ruDate, sigChip, sigLine, useGoalActs, useGoalValue, useMilestone } from "../pages/Goals";
 import { plural, shortDay } from "../util";
-import { Bar, Blank, Choice, DateField, Fold, Grow, Seg, Sheet, TextSheet, Toggle, useBack, Wait } from "./ui";
+import { Bar, Blank, Choice, DateField, Fold, Grow, Lost, Seg, Sheet, TextSheet, Toggle, useBack, Wait } from "./ui";
 
 const PER: Record<string, string> = { day: "в день", week: "в неделю", month: "в месяц" };
 const TONE: Record<Goal["color"], string> = { red: "red", amber: "amb", teal: "", gray: "" };
@@ -76,15 +76,11 @@ export default function PhoneGoals() {
 
 // ---------- карточка цели ----------
 
-export function Lost({ back, title, text }: { back: string; title: string; text: string }) {
-  return <><Bar back={back} /><main><Blank icon="goals" title={title} text={text}><Link className="btn" to={back}>{back === "/goals" ? "К целям" : "К цели"}</Link><Link className="btn ghost" to="/journal?actor=me">Журнал</Link></Blank></main></>;
-}
-
 export function PhoneGoal() {
   const id = Number(useParams().id);
   const [g, , err] = useData(() => api.goal(id), [id]);
   const [counts] = useData(api.counts);
-  if (err instanceof ApiError && err.status === 404) return <Lost back="/goals" title="Цели нет" text="Её удалили или откатили создание. Удалённое возвращает журнал." />;
+  if (err instanceof ApiError && err.status === 404) return <Lost icon="goals" back="/goals" up="К целям" title="Цели нет" text="Её удалили или откатили создание. Удалённое возвращает журнал." />;
   if (!g || g.id !== id || !counts) return <><Bar back="/goals" /><main><Wait /></main></>;
   return <Card key={id} g={g} today={counts.today} />;
 }
@@ -220,9 +216,9 @@ export function PhoneMilestone() {
   const gid = Number(id), isNew = mid === "new";
   const [g, , err] = useData(() => api.goal(gid), [gid], { fresh: true });
   const [counts] = useData(api.counts);
-  if (err instanceof ApiError && err.status === 404) return <Lost back="/goals" title="Цели нет" text="Её удалили или откатили создание. Удалённое возвращает журнал." />;
+  if (err instanceof ApiError && err.status === 404) return <Lost icon="goals" back="/goals" up="К целям" title="Цели нет" text="Её удалили или откатили создание. Удалённое возвращает журнал." />;
   if (!g || g.id !== gid || !counts) return <><Bar back={`/goals/${gid}`} /><main><Wait /></main></>;
-  if (!isNew && !g.milestones?.some((m) => m.id === Number(mid))) return <Lost back={`/goals/${gid}`} title="Вехи нет" text="Её удалили. Удалённое возвращает журнал." />;
+  if (!isNew && !g.milestones?.some((m) => m.id === Number(mid))) return <Lost icon="goals" back={`/goals/${gid}`} up="К цели" title="Вехи нет" text="Её удалили. Удалённое возвращает журнал." />;
   return <MsForm key={mid} g={g} mid={isNew ? null : Number(mid)} today={counts.today} />;
 }
 

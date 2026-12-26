@@ -2,14 +2,13 @@
 // внутри раздела), статья, справа — правки Гермеса, история версий и комментарии (макет kb).
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, type Article, type ArticleBrief, type ArticleKind, type ChatScope, type KbList } from "../api";
+import { api, type Article, type ArticleBrief, type ArticleKind, type ChatScope, type KbList, type Proposal } from "../api";
 import { Chat } from "../components/Chat";
 import { useHermes } from "../components/HermesBar";
 import { dm } from "../components/kb";
 import { Icon } from "../components/Icon";
 import { Markdown, type MdCtx } from "../components/md";
 import { ScopeLabel, Shell } from "../components/Shell";
-import { isPhone, usePhone } from "../phone/usePhone";
 import { Dialog, Empty, useData, useUi } from "../components/ui";
 import { plural } from "../util";
 
@@ -22,6 +21,35 @@ export function useTitles(list: KbList | undefined): MdCtx {
   return useMemo(() => ({
     titles: Object.fromEntries([...(list?.guide || []), ...(list?.quick || [])].map((a) => [norm(a.title), a.id])),
   }), [list]);
+}
+
+/** Статьи по разделам, в порядке списка. */
+export function bySection(items: ArticleBrief[]) {
+  const g: [string, ArticleBrief[]][] = [];
+  for (const a of items) {
+    const s = a.section || "Без раздела", last = g[g.length - 1];
+    if (last && last[0] === s) last[1].push(a); else g.push([s, [a]]);
+  }
+  return g;
+}
+
+/** Действия со статьёй — общие для компьютера и телефона; true — получилось. */
+export function useArticleActs(a: Article) {
+  const ui = useUi();
+  const n = a.versions.length;
+  const run = async (f: () => Promise<unknown>, msg = "", undoLast = true) => {
+    try { await f(); if (msg) ui.toast(msg, { undoLast }); return true; } catch (e) { ui.fail(e); return false; }
+  };
+  return {
+    remove: () => run(() => api.deleteArticle(a.id).then(() => gone.add(a.id)), `Статья «${a.title}» удалена`),
+    comment: (text: string) => run(() => api.commentArticle(a.id, { text })),
+    uncomment: (id: number) => run(() => api.deleteArticleComment(id), "Комментарий удалён"),
+    link: (target: string, id: number) => run(() => api.linkArticle(a.id, target, id), "Статья привязана"),
+    accept: (p: Proposal) => run(() => api.accept(p.id), "Правка принята — новая версия статьи", false),
+    reject: (p: Proposal) => run(() => api.reject(p.id), "Правка отклонена", false),
+    /** Что пропадёт вместе со статьёй. */
+    goes: `Уйдут ${n > 1 ? `все ${n} ${plural(n, "версия", "версии", "версий")}` : "текст"}, комментарии и ссылки из задач, типов и шаблонов. Вернуть можно кнопкой «Отменить» или из журнала.`,
+  };
 }
 
 export function KbTop({ q, setQ, kind }: { q?: string; setQ?: (s: string) => void; kind?: ArticleKind }) {
@@ -63,7 +91,6 @@ export default function Kb() {
   const shown: Article | null = aid ? (art || null) : null;
   const nav = useNavigate();
   useEffect(() => {
-    if (isPhone()) return; // на телефоне сначала список
     const first = items.find((x) => !gone.has(x.id));
     if (!aid && list && tab !== "comments" && first && !q) nav(`/kb/${first.id}${tab === "quick" ? "?tab=quick" : ""}`, { replace: true });
   }, [aid, list, tab, items, q, nav]);
@@ -112,15 +139,7 @@ function ArticleList({ items, current, tab }: { items: ArticleBrief[]; current: 
   const ui = useUi();
   const [drag, setDrag] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
-  const groups = useMemo(() => {
-    const g: [string, ArticleBrief[]][] = [];
-    for (const a of items) {
-      const s = a.section || "Без раздела";
-      const last = g[g.length - 1];
-      if (last && last[0] === s) last[1].push(a); else g.push([s, [a]]);
-    }
-    return g;
-  }, [items]);
+  const groups = useMemo(() => bySection(items), [items]);
   const drop = async (target: ArticleBrief) => {
     const from = items.find((x) => x.id === drag);
     setDrag(null); setOver(null);
@@ -158,14 +177,10 @@ function versionLine(a: Article): string {
 }
 
 function ArticleView({ a, ctx }: { a: Article; ctx: MdCtx }) {
-  const ui = useUi();
+  const acts = useArticleActs(a);
   const nav = useNavigate();
   const [del, setDel] = useState(false);
-  const remove = async () => {
-    setDel(false);
-    try { await api.deleteArticle(a.id); gone.add(a.id); ui.toast(`Статья «${a.title}» удалена`, { undoLast: true }); nav(`/kb${a.kind === "quick" ? "?tab=quick" : ""}`); }
-    catch (e) { ui.fail(e); }
-  };
+  const remove = async () => { setDel(false); if (await acts.remove()) nav(`/kb${a.kind === "quick" ? "?tab=quick" : ""}`); };
   return (
     <article className="art" data-testid="article">
       <h2>{a.title}</h2>
@@ -186,7 +201,7 @@ function ArticleView({ a, ctx }: { a: Article; ctx: MdCtx }) {
       {del && (
         <Dialog title={`Удалить статью «${a.title}»?`} onClose={() => setDel(false)}
           foot={<><button className="btn" onClick={() => setDel(false)}>Не удалять</button><button className="btn danger" onClick={remove}>Удалить</button></>}>
-          <p>Уйдут все {a.versions.length} {plural(a.versions.length, "версия", "версии", "версий")}, комментарии и ссылки из задач, типов и шаблонов. Вернуть можно кнопкой «Отменить» или из журнала.</p>
+          <p>{acts.goes}</p>
         </Dialog>
       )}
     </article>
@@ -196,27 +211,25 @@ function ArticleView({ a, ctx }: { a: Article; ctx: MdCtx }) {
 /** Панель статьи: вкладки «Гермес» (чат этой статьи, правки приходят карточкой «было/стало»), «История версий»,
  * «Комментарии». Точка у «Гермеса» — правка ждёт решения. */
 function ArticleSide({ a }: { a: Article }) {
-  const ui = useUi();
+  const acts = useArticleActs(a);
   const connected = !!useHermes()?.connected;
   const [text, setText] = useState("");
-  const phone = usePhone(); // чат статьи на телефоне — свой экран
-  const [picked, setTab] = useState<"chat" | "ver" | "cm">("chat");
-  const tab = phone && picked === "chat" ? "ver" : picked;
+  const [tab, setTab] = useState<"chat" | "ver" | "cm">("chat");
   const [info, setInfo] = useState<ChatScope | null>(null);
   const send = async () => {
     const t = text.trim();
     if (!t) return;
     setText("");
-    try { await api.commentArticle(a.id, { text: t }); } catch (e) { setText(t); ui.fail(e); }
+    if (!(await acts.comment(t))) setText(t);
   };
   const tabBtn = (k: typeof tab, label: ReactNode) => (
     <button role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
   );
   return (
     <aside className="aside" aria-label="Гермес и история статьи">
-      {!phone && <div className="ah"><i className="av">Г</i><div style={{ minWidth: 0 }}><b>Гермес</b><ScopeLabel info={info ?? { scope: `article:${a.id}`, label: "Статья", name: a.title, link: "", task_id: null, bar: "" }} connected={connected} /></div></div>}
+      <div className="ah"><i className="av">Г</i><div style={{ minWidth: 0 }}><b>Гермес</b><ScopeLabel info={info ?? { scope: `article:${a.id}`, label: "Статья", name: a.title, link: "", task_id: null, bar: "" }} connected={connected} /></div></div>
       <div className="ptabs" role="tablist" aria-label="Панель статьи">
-        {!phone && tabBtn("chat", <>Гермес{a.proposals.length > 0 && <i className="dot" title="Правка ждёт вашего решения" />}</>)}
+        {tabBtn("chat", <>Гермес{a.proposals.length > 0 && <i className="dot" title="Правка ждёт вашего решения" />}</>)}
         {tabBtn("ver", <>История версий<span>{a.versions.length}</span></>)}
         {tabBtn("cm", <>Комментарии{a.comments.length ? <span>{a.comments.length}</span> : null}</>)}
       </div>
@@ -237,7 +250,7 @@ function ArticleSide({ a }: { a: Article }) {
             {a.comments.map((c) => (
               <div key={c.id} className="one">«{c.text}» <small>· {c.author === "hermes" ? "Гермес" : "вы"}
                 {c.task_id ? <>, из задачи <Link to={`/task/${c.task_id}`}>«{c.task_title}»</Link></> : null}, {dm(c.at)}</small>
-                <button className="x" onClick={() => api.deleteArticleComment(c.id).then(() => ui.toast("Комментарий удалён", { undoLast: true }), ui.fail)} aria-label="Удалить комментарий">удалить</button></div>
+                <button className="x" onClick={() => void acts.uncomment(c.id)} aria-label="Удалить комментарий">удалить</button></div>
             ))}
             <input className="inp" placeholder="Комментарий к статье…" aria-label="Комментарий к статье" value={text}
               onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} />

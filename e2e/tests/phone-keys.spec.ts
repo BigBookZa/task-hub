@@ -1,6 +1,6 @@
 // Клавиатура iPhone и палец (1.9.1): модель Safari — iphone.ts, поддельный Hermes — playwright.chat.config.ts. Поле ввода
 // стоит на клавиатуре, шапка на месте, лента под пальцем не дёргается — и в чате, и в «Новой задаче». С 1.9.2 — шторки и
-// форма «Оплат» и «Целей»: поле, где печатают, на виду, кнопка нажимается с открытой клавиатурой.
+// форма «Оплат» и «Целей», с 1.9.3 — правка статьи: поле, где печатают, на виду, кнопка нажимается с открытой клавиатурой.
 import { devices, expect, test, type Page } from "@playwright/test";
 import { iphone, KB, overKeys } from "./iphone";
 
@@ -275,6 +275,65 @@ test("форма на всю страницу: поле над клавиату�
   await expect(foot).toBeVisible();
   await expect.poll(() => at(page, ".p-foot", "bottom")).toBe(664);
   await expect(page.getByLabel("Название")).toHaveValue("Подушка");
+});
+
+test("статья: поля над клавиатурой, разметка и «Отправить» её не закрывают, текст растёт без прокрутки в поле", async ({ page }) => {
+  await page.goto("/kb/new");
+  const foot = page.locator(".p-foot"), text = page.getByLabel("Текст статьи"), title = page.getByLabel("Название статьи");
+  await title.tap();
+  await keys(page);
+  await expect(foot).toBeHidden();
+  await inSight(page, "Название статьи");
+  await title.fill("Проверка прокси");
+  await text.tap();
+  await keys(page);
+  await expect.poll(() => text.evaluate((e) => { const v = window.visualViewport!, r = e.getBoundingClientRect(); return r.top >= v.offsetTop && r.top + 60 <= v.offsetTop + v.height; }), { message: "начало текста на виду" }).toBe(true);
+  await text.fill("открыть чекер\n" + Array.from({ length: 30 }, (_, i) => `строка ${i + 1}`).join("\n"));
+  expect(await text.evaluate((e) => [e.scrollHeight <= e.clientHeight + 1, getComputedStyle(e).overflowY]), "поле растёт, внутри не прокручивается").toEqual([true, "hidden"]);
+  // выделили слово, нажали «Жирный»: слово жирное, поле в работе, клавиатура не закрылась, место на странице прежнее
+  await text.evaluate((e: HTMLTextAreaElement) => e.setSelectionRange(0, 7));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const y = await page.evaluate(() => document.documentElement.scrollTop);
+  await page.getByRole("button", { name: "Жирный" }).tap();
+  await expect(text).toHaveValue(/^\*\*открыть\*\* чекер\n/);
+  await expect(text).toBeFocused();
+  expect(await page.evaluate(() => window.iphone.kb()), "клавиатура открыта").toBe(KB);
+  expect(await page.evaluate(() => document.documentElement.scrollTop), "страница не прыгнула").toBe(y);
+  await look(page, "kb-edit");
+  await hide(page);
+  await keys(page, false);
+  await expect(foot).toBeVisible();
+  // фото: клавиатура сама не выезжает, «Сохранить» с места не уходит, второе фото встаёт после первого
+  await page.evaluate(() => {
+    const w = window as unknown as { typed: number };
+    w.typed = 0;
+    new MutationObserver(() => { if (document.documentElement.classList.contains("p-typing")) w.typed++; }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  });
+  const px = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  for (const n of [1, 2]) {
+    await page.locator('input[type="file"]').setInputFiles({ name: `снимок-${n}.png`, mimeType: "image/png", buffer: px });
+    await expect.poll(async () => (await text.inputValue()).match(/!\[Скриншот\]\(files\//g)?.length).toBe(n);
+  }
+  const both = await text.inputValue();
+  expect(both.indexOf("снимок-1"), "по порядку").toBeLessThan(both.indexOf("снимок-2"));
+  await expect(text).not.toBeFocused();
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => (window as unknown as { typed: number }).typed), "клавиатура не выезжала").toBe(0);
+  await foot.getByRole("button", { name: "Сохранить первую версию" }).tap();
+  await expect(page).toHaveURL(/\/kb\/\d+$/);
+
+  // комментарий внизу статьи: поле и кнопка над клавиатурой, после отправки можно писать дальше
+  const note = page.getByLabel("Комментарий к статье");
+  await note.tap();
+  await keys(page);
+  await inSight(page, "Комментарий к статье");
+  await note.fill("Вечером дольше");
+  await expect.poll(() => overKeys(page, ".p-add .p-send"), { message: "«Отправить» над клавиатурой" }).toBeLessThanOrEqual(0);
+  await look(page, "kb-note");
+  await page.getByRole("button", { name: "Отправить комментарий" }).tap();
+  await expect(page.getByTestId("article-comments").locator(".p-hist")).toHaveCount(1);
+  await expect(note).toBeFocused();
+  await expect(note).toHaveValue("");
 });
 
 test("свернулась или развернулась панель Safari — это не клавиатура: меню на месте", async ({ page }) => {

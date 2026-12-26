@@ -263,3 +263,15 @@ def test_reorder_and_sections(client):
     art(client, "Без раздела статья", section="")
     names = [x["title"] for x in client.get("/api/kb").json()["guide"]]
     assert names[-1] == "Без раздела статья"
+
+
+def test_quick_lead_in_list(client):
+    """У экспресс-справки в списке — начало ответа без разметки и картинок; у инструкции его нет."""
+    art(client, "Код SMS не пришёл", "![Скриншот](files/a.png)\n**Ждите 5 минут**, потом отмените номер в [[Сервис SMS]]:\n\n1. деньги вернутся;\n2. два номера подряд без кода — смените сервис.", kind="quick")
+    art(client, "Пустая", "", kind="quick")
+    art(client)
+    kb = client.get("/api/kb").json()
+    lead = {a["title"]: a["lead"] for a in kb["quick"]}
+    assert lead["Код SMS не пришёл"] == "Ждите 5 минут, потом отмените номер в Сервис SMS: деньги вернутся; два номера подряд без…"
+    assert len(lead["Код SMS не пришёл"]) <= 91 and lead["Пустая"] == ""
+    assert "lead" not in kb["guide"][0]
