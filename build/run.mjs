@@ -212,7 +212,8 @@ async function e2eAll() {
     { p: "no-scroll" }, { p: "chat", config: "playwright.chat.config.ts" }, { p: "registries" }, { p: "goals" },
     { p: "auth", config: "playwright.auth.config.ts", env: { TH_AUTH_DB: join(dir, "auth.sqlite3") } },
     { p: "kb" }, { p: "balances" }, { p: "planned" }, { p: "e2e" }, { p: "hbar" }, { p: "when" }, { p: "phone" },
-    { p: "phone-chat", config: "playwright.chat.config.ts" }, { p: "nav" }];
+    { p: "phone-chat", config: "playwright.chat.config.ts" }, { p: "phone-keys", config: "playwright.chat.config.ts" },
+    { p: "phone-safari", config: "playwright.chat.config.ts" }, { p: "nav" }];
   // новый проект в playwright.config.ts, которого нет в списке, — ошибка: иначе он молча не проверялся бы
   const known = ["playwright.config.ts", "playwright.chat.config.ts", "playwright.auth.config.ts"].flatMap((f) =>
     [...readFileSync(join(ROOT, "e2e", f), "utf8").matchAll(/\{ name: "([\w-]+)"/g)].map((m) => m[1]));
@@ -264,6 +265,35 @@ async function phoneFit() {
   if (bad.length || got !== want) fail(`прошло ${got} из ${want}\n${bad.join("\n")}`);
   console.log(`за ${Math.round((Date.now() - t0) / 1000)} с`);
   console.log(`PHONE FIT OK (${got} passed)`);
+}
+
+const KEYS = "playwright.chat.config.ts";
+/** Клавиатура iPhone и палец: модель Safari в Chromium и те же сценарии без касаний в движке WebKit, одновременно. */
+async function phoneKeys() {
+  if (!process.env.TH_STATIC) frontendBuild();
+  const t0 = Date.now(), got = [];
+  await Promise.all([["phone-keys", 8], ["phone-safari", 6]].map(async ([p, least], i) => {
+    const r = await runAsync("npx", ["playwright", "test", "--config", KEYS, "--project", p, "--reporter=line"], { cwd: join(ROOT, "e2e"), shell: true, env: { TH_E2E_PORT: String(8880 + i) } });
+    const n = Number(r.out.match(/(\d+) passed/)?.[1] || 0);
+    if (r.code !== 0 || n < least || /\d+ (failed|flaky|skipped)/.test(r.out)) fail(`${p}: прошло ${n}, нужно от ${least}\n${r.out.split("\n").filter((l) => !l.startsWith("[WebServer]")).slice(-60).join("\n")}`);
+    got.push(`${p} — ${n}`);
+  }));
+  console.log(`за ${Math.round((Date.now() - t0) / 1000)} с: ${got.join(", ")}`);
+  console.log("PHONE KEYS OK");
+}
+
+/** Положительный контроль: сборка 1.9.0 с ошибками, на которые пожаловался пользователь, обязана упасть именно на них. */
+async function phoneKeysOld() {
+  const dist = join(ROOT, "frontend", "dist-190");
+  if (!existsSync(join(dist, "index.html"))) fail("нет сборки 1.9.0: frontend/dist-190");
+  const must = [["общий чат", "низ поля — верх клавиатуры"], ["палец при открытой", "палец от .p-talk .u на -160: поле ввода"], ["Гермес пишет", "строка под пальцем"]];
+  await Promise.all(must.map(async ([name, words], i) => {
+    const r = await runAsync("npx", ["playwright", "test", "--config", KEYS, "--project", "phone-keys", "-g", `"${name}"`, "--reporter=line"], { cwd: join(ROOT, "e2e"), shell: true,
+      env: { TH_E2E_PORT: String(8890 + i), TH_STATIC: dist } });
+    if (r.code === 0 || !/1 failed/.test(r.out) || !r.out.includes("Error: " + words)) fail(`«${name}» на 1.9.0 не упал на «${words}»:\n${r.out.slice(-3000)}`);
+    console.log(`«${name}»: 1.9.0 падает — ${words}`);
+  }));
+  console.log("OLD BUILD FAILS OK");
 }
 
 function design() {
@@ -440,6 +470,8 @@ const modes = {
   "planned-e2e": () => { frontendBuild(); playwright("planned", "PLANNED E2E OK"); },
   "e2e-all": e2eAll,
   "phone-fit": phoneFit,
+  "phone-keys": phoneKeys,
+  "phone-keys-old": phoneKeysOld,
   "no-scroll": () => playwright("no-scroll", "NO-SCROLL OK"),
   "nav-e2e": () => { frontendBuild(); playwright("nav", "NAV E2E OK"); },
   "when-e2e": () => { frontendBuild(); playwright("when", "WHEN E2E OK"); },

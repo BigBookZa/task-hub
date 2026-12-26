@@ -3,7 +3,7 @@
    страницу при вводе). Классы p-* — только телефон; общие (.btn, .chip, .seg…) переопределены под .is-phone. */
 :root{
   --scrim:rgba(20,23,28,.42);--shadow-up:0 -6px 24px rgba(20,23,28,.10);
-  --nav:60px;--safe:env(safe-area-inset-bottom,0px);--kb:0px;
+  --nav:60px;--safe:env(safe-area-inset-bottom,0px);--kb:0px;--vvt:0px;--vvh:100vh;
 }
 [data-theme="dark"]{--scrim:rgba(0,0,0,.6);--shadow-up:0 -6px 24px rgba(0,0,0,.45)}
 
@@ -21,7 +21,6 @@ html.p-lock{overflow:hidden}
   padding:0 env(safe-area-inset-right,0px) calc(var(--nav) + var(--safe)) env(safe-area-inset-left,0px)}
 .p-app main{padding-bottom:24px}
 .p-app.own:has(.p-foot){padding-bottom:calc(61px + var(--safe))}
-.p-app.own:has(.p-comp){padding-bottom:0}
 @media(min-width:641px){.p-app{box-shadow:0 0 0 1px var(--line)}}
 .is-phone .red{color:var(--red-text)}.is-phone .ambt{color:var(--amb-text)}
 .p-x{flex:1;min-width:0}
@@ -346,8 +345,17 @@ button.p-li:active,a.p-li:active{background:var(--sunk)}
 .p-id>small{display:block;font-size:13px;color:var(--muted)}
 .p-id .p-btns{margin-top:8px}
 
-/* ---- Гермес: разговор (сообщения — components/Chat) ---- */
-.p-talk{flex:1;display:flex;flex-direction:column;gap:12px;padding:8px 16px 16px}
+/* ---- Гермес: разговор (сообщения — components/Chat). Экран стоит, прокручивается одна лента: клавиатура iPhone страницу не
+   сжимает, и поле ввода поверх прокручиваемой страницы пришлось бы двигать скриптом вслед за пальцем — экран дрожал ---- */
+html:has(.p-app.chat){overflow:hidden;overscroll-behavior:none;background:var(--surface)}
+.p-app.chat{position:fixed;inset:0;min-height:0;overflow:hidden}
+.p-app.chat.own{padding-bottom:0}
+.p-app.chat>:is(.p-bar,.p-hs,.p-comp){flex:0 0 auto;touch-action:none}
+.p-talk{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:8px 16px 16px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}
+.p-talk::-webkit-scrollbar{display:none}
+.p-talk>*{flex-shrink:0}
+/* всегда есть 1px прокрутки: блок, которому прокручивать нечего, Safari не держит и двигает под пальцем весь экран */
+:is(.p-talk,.p-sheet)::before{content:"";position:absolute;top:0;left:0;width:1px;height:calc(100% + 1px);visibility:hidden;pointer-events:none}
 .p-app main.p-talk{padding-bottom:16px}
 .p-talk>.p-wait{flex:1}
 .is-phone .st-day{align-self:center;font-size:13px}
@@ -383,28 +391,40 @@ button.p-li:active,a.p-li:active{background:var(--sunk)}
 .is-phone .conf li>i.cb:not(.on){display:none}
 .is-phone .cb{position:relative;width:20px;height:20px;border-width:1.8px;border-radius:5px}
 .is-phone button.cb::after{content:"";position:absolute;inset:-13px}
-.p-comp{position:sticky;z-index:4;bottom:calc(var(--nav) + var(--safe));background:var(--surface);border-top:1px solid var(--line);padding:8px 12px}
-.p-comp.low{bottom:0;padding-bottom:calc(8px + var(--safe))}
+.p-comp{background:var(--surface);border-top:1px solid var(--line);padding:8px 12px}
+.p-comp.low{padding-bottom:calc(8px + var(--safe))}
+.p-comp .inp{touch-action:none;overscroll-behavior:contain}
 .p-comp .in{display:flex;align-items:flex-end;gap:8px}
 .is-phone .p-comp .inp,.is-phone .p-add textarea.inp{min-height:44px;padding:9px 13px}
 .p-comp>p{margin:2px 4px 10px;font-size:14px;color:var(--muted)}
 .p-send{width:44px;height:44px;flex:0 0 auto;display:grid;place-items:center;border:0;padding:0;border-radius:var(--r-c);background:var(--btn-pri);color:var(--btn-pri-ink);cursor:pointer}
 .p-send:disabled{opacity:.45;cursor:default}
 .p-send.stop i{width:13px;height:13px;border-radius:var(--r-xs);background:currentColor}
-.p-sugg{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-6px -12px 0;padding:6px 12px 9px}
+.p-sugg{display:flex;gap:8px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;margin:-6px -12px 0;padding:6px 12px 9px}
 .p-sugg::-webkit-scrollbar{display:none}
 .p-sugg .chip{flex:0 0 auto}
 
-/* клавиатура открыта: меню и кнопки внизу уступают место, поле ввода стоит над ней */
+/* клавиатура открыта: меню и кнопки внизу уступают место, чат занимает ровно видимую часть (--vvt и --vvh — usePhone.ts) */
 .p-typing :is(.p-tabbar,.p-foot){display:none}
-.p-typing .p-app,.p-typing .p-app.own:has(.p-foot,.p-comp){padding-bottom:var(--kb)}
-.p-typing .p-comp,.p-typing .p-comp.low{bottom:var(--kb);padding-bottom:8px}
+.p-typing .p-app.chat{top:var(--vvt);bottom:auto;height:var(--vvh);padding-bottom:0}
+.p-typing .p-comp.low{padding-bottom:8px}
+/* телефон боком: над клавиатурой ~130px — всё место ленте и полю (по ширине: с клавиатурой Android и прямой экран «боком») */
+@media(max-height:500px) and (min-width:560px){.p-typing .p-app.chat>.p-bar,.p-typing .p-sugg{display:none}}
 
 /* ---- шторка снизу ---- */
 .p-scrim{position:fixed;inset:0;z-index:19;border:0;padding:0;background:var(--scrim);animation:p-fade .18s ease-out;touch-action:none}
-.p-sheet{position:fixed;z-index:20;left:0;right:0;bottom:var(--kb);max-width:640px;margin:0 auto;max-height:calc(88vh - var(--kb));max-height:calc(88dvh - var(--kb));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+.p-sheet{position:fixed;z-index:20;left:0;right:0;bottom:var(--kb);max-width:640px;margin:0 auto;max-height:88vh;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
   padding:0 env(safe-area-inset-right,0px) calc(12px + var(--safe)) env(safe-area-inset-left,0px);border-radius:var(--r-l) var(--r-l) 0 0;background:var(--surface);box-shadow:var(--shadow-up);outline:0;animation:p-up .24s cubic-bezier(.22,.8,.3,1)}
-.p-typing .p-sheet{padding-bottom:12px}
+.p-typing .p-sheet{max-height:calc(var(--vvh) - 8px);padding-bottom:12px}
+.p-typing .p-gr{height:12px}.p-typing .p-sht{padding-bottom:4px}
+/* «Добавить» и «Сохранить» всегда над клавиатурой; длинный текст прокручивается в своём поле и под кнопку не заходит */
+.p-typing .p-sheet textarea.inp{max-height:max(48px,calc(var(--vvh) - 172px));overflow-y:auto!important}
+.p-typing .p-sheet .p-go{margin-top:12px}
+@media(min-height:501px),(max-width:559px){
+  .p-typing .p-sheet{scroll-padding-bottom:72px}
+  .p-typing .p-sheet .p-go{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 12px var(--surface)}
+  .p-typing .p-sheet .p-btns.p-go{background:var(--surface)}
+}
 .p-sheet::-webkit-scrollbar{display:none}
 .p-grab{position:sticky;top:0;z-index:2;background:var(--surface);touch-action:none}
 .p-gr{position:relative;display:block;height:18px}
@@ -426,6 +446,7 @@ button.p-li:active,a.p-li:active{background:var(--sunk)}
 @keyframes p-toast{from{opacity:0;transform:translateY(16px)}}
 .is-phone .veil{place-items:end center;background:var(--scrim);animation:p-fade .18s ease-out}
 .is-phone .dlg{width:100%!important;max-width:640px;max-height:88vh;max-height:88dvh;border:0;border-radius:var(--r-l) var(--r-l) 0 0;box-shadow:var(--shadow-up);animation:p-up .24s cubic-bezier(.22,.8,.3,1);margin-bottom:var(--kb)}
+.p-typing .dlg{max-height:calc(var(--vvh) - 12px)}
 .is-phone .dlg .dh{padding:10px 8px 6px 16px;border-bottom:0}
 .is-phone .dlg .dh h2{font-size:18px;font-weight:700;line-height:1.3}
 .is-phone .dlg .dh .btn{width:44px;min-height:44px;padding:0;color:var(--ink-2)}

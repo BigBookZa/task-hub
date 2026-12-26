@@ -1,0 +1,223 @@
+// Клавиатура iPhone и палец (1.9.1): модель Safari — iphone.ts, поддельный Hermes — playwright.chat.config.ts. Поле ввода
+// стоит на клавиатуре, шапка на месте, лента под пальцем не дёргается — и в чате, и в «Новой задаче».
+import { devices, expect, test, type Page } from "@playwright/test";
+import { iphone, KB, overKeys } from "./iphone";
+
+const FAKE = process.env.TH_FAKE_HERMES!;
+test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, userAgent: devices["iPhone 14"].userAgent, actionTimeout: 10_000 });
+let errs: string[] = [];
+test.beforeEach(async ({ page, request }) => {
+  errs = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  await request.post("/api/dev/reset", { data: {} });
+  await request.post("/api/dev/hermes/reset");
+  await request.post(`${FAKE}/_test/state`);
+  await request.post("/api/hermes/events", { data: { events: [{ type: "hello" }] }, headers: { authorization: "Bearer e2e" } });
+  await iphone(page);
+});
+test.afterEach(() => expect(errs, errs.join("\n")).toEqual([]));
+
+const talk = (page: Page) => page.getByTestId("chat-stream");
+const field = (page: Page) => page.getByLabel("Сообщение Гермесу");
+const menu = (page: Page) => page.getByRole("navigation", { name: "Главное меню" });
+const idle = (page: Page) => expect(page.getByRole("button", { name: "Отправить" })).toBeVisible({ timeout: 20_000 });
+const keys = (page: Page, open = true) => expect.poll(() => page.evaluate(() => window.iphone.kb())).toBe(open ? KB : 0);
+const hide = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement).blur());
+/** Место на экране: сдвиг видимой части вычтен. */
+const at = (page: Page, sel: string, side: "top" | "bottom" = "top") => page.evaluate(([s, d]) => {
+  const all = document.querySelectorAll(s);
+  return Math.round(all[all.length - 1].getBoundingClientRect()[d as "top" | "bottom"] - window.visualViewport!.offsetTop);
+}, [sel, side] as const);
+const spread = (xs: number[]) => Math.max(...xs) - Math.min(...xs);
+
+/** Снимок для просмотра глазами: TH_SHOTS=<папка>. Серое поле — место клавиатуры. */
+async function look(page: Page, name: string) {
+  if (!process.env.TH_SHOTS) return;
+  await page.waitForTimeout(400);
+  await page.evaluate(() => {
+    const d = document.createElement("div"), v = window.visualViewport!;
+    d.id = "look";
+    d.style.cssText = `position:fixed;z-index:99;left:0;right:0;top:${v.offsetTop + v.height}px;bottom:0;background:#8a8f98`;
+    document.body.append(d);
+  });
+  await page.screenshot({ path: `${process.env.TH_SHOTS}/${test.info().project.name}-${name}.png` });
+  await page.evaluate(() => document.getElementById("look")!.remove());
+}
+
+/** Разговор длиннее экрана. */
+async function longTalk(page: Page, path = "/hermes") {
+  await page.goto(path);
+  await idle(page);
+  await field(page).fill(Array.from({ length: 40 }, (_, i) => `строка ${i + 1}`).join("\n"));
+  await page.getByRole("button", { name: "Отправить" }).tap();
+  await expect(talk(page).locator(".say").last()).toContainText("Принял: строка 1", { timeout: 20_000 });
+  await idle(page);
+  await hide(page);
+  await keys(page, false);
+}
+
+for (const [name, path] of [["общий чат", "/hermes"], ["чат раздела", "/hermes/kb"]]) {
+  test(`${name}: поле ввода встаёт на клавиатуру, шапка и конец разговора видны`, async ({ page }) => {
+    await longTalk(page, path);
+    const pic = path.split("/").pop()!;
+    await look(page, `${pic}-0`);
+    await field(page).tap();
+    await keys(page);
+    await expect.poll(() => overKeys(page, ".p-comp"), { message: "низ поля — верх клавиатуры" }).toBe(0);
+    expect(await at(page, ".p-bar"), "шапка у верхнего края").toBe(0);
+    expect(await at(page, ".p-talk .say", "bottom"), "последний ответ над полем").toBeLessThanOrEqual(await at(page, ".p-comp"));
+    await expect(menu(page)).toHaveCount(0);
+    await look(page, `${pic}-1-keys`);
+
+    // первая буква прячет подсказки, длинное сообщение растит поле вверх — конец разговора остаётся виден
+    await field(page).pressSequentially("п");
+    await expect.poll(async () => (await at(page, ".p-talk .say", "bottom")) - (await at(page, ".p-comp"))).toBeLessThanOrEqual(0);
+    await field(page).fill("первая\nвторая\nтретья\nчетвёртая");
+    await expect.poll(() => overKeys(page, ".p-comp")).toBe(0);
+    await expect.poll(async () => (await at(page, ".p-talk .say", "bottom")) - (await at(page, ".p-comp"))).toBeLessThanOrEqual(0);
+
+    await look(page, `${pic}-2-long`);
+
+    // отправили: клавиатура открыта, поле на ней, новое сообщение видно
+    await page.getByRole("button", { name: "Отправить" }).tap();
+    await expect(field(page)).toBeFocused();
+    await expect(talk(page).locator(".say").last()).toContainText("Принял: первая", { timeout: 20_000 });
+    await idle(page);
+    await expect.poll(() => overKeys(page, ".p-comp")).toBe(0);
+    await expect.poll(async () => (await at(page, ".p-talk .say", "bottom")) - (await at(page, ".p-comp"))).toBeLessThanOrEqual(0);
+
+    // убрали клавиатуру: всё на прежних местах
+    await hide(page);
+    await keys(page, false);
+    const low = path === "/hermes" ? "верх меню" : "низ экрана";
+    if (path === "/hermes") await expect(menu(page)).toBeVisible();
+    const floor = path === "/hermes" ? await at(page, ".p-tabbar") : 664;
+    await expect.poll(() => at(page, ".p-comp", "bottom"), { message: `поле снова внизу: ${low}` }).toBe(floor);
+    expect(await at(page, ".p-bar")).toBe(0);
+  });
+}
+
+test("Safari всё-таки сдвинула страницу, клавиатура сменила высоту, телефон повернули: чат в видимой части", async ({ page }) => {
+  await page.addInitScript(() => window.iphone.worst(true, 24));
+  await longTalk(page);
+  const seen = async (what: string, bar = true) => {
+    await expect.poll(() => overKeys(page, ".p-comp"), { message: `${what}: поле на клавиатуре` }).toBe(0);
+    if (bar) await expect.poll(() => at(page, ".p-bar"), { message: `${what}: шапка наверху` }).toBe(0);
+    await expect.poll(async () => (await at(page, ".p-talk .say", "bottom")) - (await at(page, ".p-comp")), { message: `${what}: конец разговора виден` }).toBeLessThanOrEqual(0);
+  };
+  await field(page).tap();
+  await keys(page);
+  expect(await page.evaluate(() => window.iphone.pan()), "модель сдвинула страницу").toBeGreaterThan(50);
+  await seen("сдвиг");
+  await page.evaluate(() => window.iphone.size(390));
+  await seen("эмодзи");
+  await page.setViewportSize({ width: 750, height: 342 });
+  await page.evaluate(() => window.iphone.size(209));
+  await seen("поворот", false);
+  expect(await page.locator(".p-talk").evaluate((e) => e.clientHeight), "лента не схлопнулась").toBeGreaterThan(40);
+  await look(page, "side");
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.evaluate((n) => window.iphone.size(n), KB);
+  await seen("снова прямо");
+  // убрали клавиатуру, а экран остался сдвинутым: чат сам возвращает его
+  await hide(page);
+  await expect.poll(() => page.evaluate(() => window.iphone.pan()), { message: "экран на месте" }).toBe(0);
+  await expect.poll(() => at(page, ".p-bar")).toBe(0);
+  await expect.poll(async () => (await at(page, ".p-comp", "bottom")) - (await at(page, ".p-tabbar"))).toBe(0);
+});
+
+test("палец при открытой клавиатуре: лента едет, поле и шапка стоят, экран не дрожит", async ({ page }) => {
+  await longTalk(page);
+  await field(page).tap();
+  await keys(page);
+  const soft = expect.configure({ soft: true }); // показать все расхождения сразу
+  await soft.poll(() => overKeys(page, ".p-comp")).toBe(0);
+  const was = await at(page, ".p-talk .u");
+  for (const [from, dy] of [[".p-talk .u", -160], [".p-talk .u", 400], [".p-comp", 150], [".p-comp textarea", 150], [".p-bar", 150], [".p-bar", -150]] as const) {
+    const seen = await page.evaluate(([f, d]) => window.iphone.drag(f, d), [from, dy] as const);
+    const what = `палец от ${from} на ${dy}`;
+    soft(spread(seen.map((s) => s.comp)), `${what}: поле ввода`).toBeLessThanOrEqual(1);
+    soft(spread(seen.map((s) => s.bar)), `${what}: шапка`).toBeLessThanOrEqual(1);
+    if (dy === -160) soft((await at(page, ".p-talk .u")) - was, "лента проехала за пальцем").toBeGreaterThan(140);
+  }
+  expect(await overKeys(page, ".p-comp")).toBe(0);
+});
+
+test("Гермес пишет, а ленту держат пальцем: она стоит, отпустили внизу — снова едет за ответом", async ({ page }) => {
+  await longTalk(page);
+  await field(page).fill("расскажи долго про прокси");
+  await page.getByRole("button", { name: "Отправить" }).tap();
+  await expect(talk(page).locator(".say").last()).toContainText("слово2", { timeout: 20_000 });
+  // чуть отлистали вверх и держим палец: ответ растёт, строка под пальцем не двигается
+  const seen = await page.evaluate(() => window.iphone.drag(".p-talk .u", -60, 90));
+  const held = seen.slice(30).map((s) => s.row);
+  expect(spread(held), `строка под пальцем: ${held.join(" ")}`).toBeLessThanOrEqual(1);
+  // отпустили — лента не убегает
+  const row = await at(page, ".p-talk .u");
+  await page.waitForTimeout(700);
+  expect(Math.abs((await at(page, ".p-talk .u")) - row)).toBeLessThanOrEqual(1);
+  // вернулись к концу — дальше лента снова сама держит конец
+  await page.evaluate(() => window.iphone.drag(".p-talk .u", 900));
+  await page.waitForTimeout(700);
+  await expect.poll(async () => (await at(page, ".p-talk .say", "bottom")) - (await at(page, ".p-comp"))).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Остановить ответ Гермеса" }).tap();
+  await expect(talk(page)).toContainText("Остановлено", { timeout: 20_000 });
+});
+
+test("«Новая задача»: шторка стоит на клавиатуре, «Добавить» видно, палец её не сдвигает", async ({ page, browserName }) => {
+  await page.goto("/");
+  await menu(page).getByRole("button", { name: "Новая задача" }).tap();
+  await expect(page.getByLabel("Название")).toBeFocused();
+  await keys(page);
+  await expect.poll(() => overKeys(page, ".p-sheet")).toBe(0);
+  expect(await at(page, ".p-sheet")).toBeGreaterThanOrEqual(0);
+  // «Добавить» целиком над клавиатурой и до прокрутки, и после
+  for (const top of [0, 999]) {
+    await page.locator(".p-sheet").evaluate((e, y) => { e.scrollTop = y; }, top);
+    await expect.poll(() => overKeys(page, ".p-sheet .p-go"), { message: `«Добавить», прокрутка ${top}` }).toBeLessThanOrEqual(0);
+  }
+  await page.locator(".p-sheet").evaluate((e) => { e.scrollTop = 0; });
+  // принятый макет: всё над клавиатурой, прокручивать нечего (1px — запас, чтобы шторка держала палец)
+  expect(await page.locator(".p-sheet").evaluate((e) => e.scrollHeight - e.clientHeight), "шторка помещается").toBeLessThanOrEqual(1);
+  await look(page, "add");
+  if (browserName === "webkit") { // водить пальцем в этом движке нечем — сразу добавляем
+    await page.getByLabel("Название").fill("Задача с клавиатуры");
+    await page.getByRole("button", { name: "Добавить", exact: true }).tap();
+    await expect(page.getByRole("heading", { name: "Задача с клавиатуры" })).toBeVisible(); // одна на день — в «Сейчас»
+    await expect(page.locator(".p-sheet")).toHaveCount(0);
+    return;
+  }
+  const seen = await page.evaluate(() => window.iphone.drag(".p-sheet .p-go", 150).then(() => window.iphone.pan()));
+  expect(seen, "видимая часть не уехала").toBe(0);
+  await expect.poll(() => overKeys(page, ".p-sheet")).toBe(0);
+});
+
+test("длинный текст в шторке: строка, где печатают, не под кнопкой, «Сохранить» над клавиатурой", async ({ page, request }) => {
+  const { today } = await (await request.get("/api/counts")).json();
+  const t = await (await request.post("/api/tasks", { data: { title: "Завести аккаунты", day: today } })).json();
+  await page.goto(`/task/${t.id}`);
+  await page.getByRole("button", { name: "Ещё действия" }).tap();
+  await page.locator(".p-sheet").getByRole("button", { name: "Написать подсказку" }).tap();
+  const text = page.locator(".p-sheet textarea");
+  await expect(text).toBeFocused();
+  await keys(page);
+  await text.fill(Array.from({ length: 14 }, (_, i) => `шаг ${i + 1}`).join("\n"));
+  await expect.poll(() => overKeys(page, ".p-sheet .p-go"), { message: "«Сохранить» над клавиатурой" }).toBeLessThanOrEqual(0);
+  expect(await at(page, ".p-sheet textarea", "bottom"), "поле кончается над кнопкой").toBeLessThanOrEqual(await at(page, ".p-sheet .p-go"));
+  expect(await at(page, ".p-sheet textarea"), "поле не уехало вверх").toBeGreaterThan(40);
+  expect(await text.evaluate((e) => [e.clientHeight >= 100, e.scrollHeight > e.clientHeight, getComputedStyle(e).overflowY]), "длинное прокручивается в самом поле").toEqual([true, true, "auto"]);
+  await look(page, "text");
+  await page.locator(".p-sheet").getByRole("button", { name: "Сохранить" }).tap();
+  await expect(page.locator(".p-sheet")).toHaveCount(0);
+  await expect(page.locator(".p-app")).toContainText("шаг 14");
+});
+
+test("свернулась или развернулась панель Safari — это не клавиатура: меню на месте", async ({ page }) => {
+  await page.goto("/");
+  await expect(menu(page)).toBeVisible();
+  for (const n of [140, 0, 140]) {
+    await page.evaluate((x) => window.iphone.panel(x), n);
+    await page.waitForTimeout(200);
+    await expect(menu(page)).toBeVisible();
+  }
+});

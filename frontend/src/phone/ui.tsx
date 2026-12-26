@@ -9,6 +9,7 @@ import { Icon } from "../components/Icon";
 import { gridDays, monthOf, MonthGrid, MonthHead, shiftMonth, type DayMark } from "../components/Month";
 import { useData } from "../components/ui";
 import { addDays, wdShort } from "../util";
+import { IPHONE } from "./usePhone";
 
 /** Что умеет оболочка: открыть «Новую задачу» — на день, без даты (null) или на день экрана (без аргумента). */
 export const PhoneCtx = createContext<{ add: (day?: string | null) => void }>({ add: () => undefined });
@@ -74,6 +75,7 @@ export function Sheet({ label, title, sub, onClose, children }: {
   useEffect(() => {
     const id = ++seq;
     const el = box.current!;
+    const { href } = window.location, y = window.scrollY;
     stack.push(id);
     document.documentElement.classList.add("p-lock");
     if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
@@ -98,8 +100,11 @@ export function Sheet({ label, title, sub, onClose, children }: {
       if (!stack.length) document.documentElement.classList.remove("p-lock");
       document.removeEventListener("keydown", key, true);
       if (watch) { watch.onclose = null; watch.destroy(); }
-      // поле не трогаем: фокус в нём снова открыл бы клавиатуру
-      if (from?.isConnected && !from.matches("input,textarea")) from.focus({ preventScroll: true });
+      // поле не трогаем: фокус в нём снова открыл бы клавиатуру; следующая шторка уже поставила фокус к себе — тоже
+      const now = document.activeElement, free = !now || now === document.body || el.contains(now);
+      if (free && from?.isConnected && !from.matches("input,textarea")) from.focus({ preventScroll: true });
+      // iPhone сдвигал страницу к полю в шторке — вернуть её на место
+      if (IPHONE && window.location.href === href && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
     };
   }, [from]);
 
@@ -213,18 +218,23 @@ export function Tabs<T extends string>({ items, value, onPick, label }: { items:
 
 // ---------- поле, которое растёт под текст ----------
 
-export function Grow({ ref, max = 168, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement>; max?: number }) {
+export function Grow({ ref, max = 168, autoFocus, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement>; max?: number }) {
   const own = useRef<HTMLTextAreaElement | null>(null);
   const fit = useCallback(() => {
     const el = own.current;
     if (!el) return;
+    const row = el.parentElement!;
+    row.style.height = `${row.offsetHeight}px`; // пока меряем, соседи стоят: лента чата не прыгает на каждой букве
     el.style.height = "auto";
     const h = el.scrollHeight + (el.offsetHeight - el.clientHeight);
     el.style.height = `${Math.min(h, max)}px`;
     el.style.overflowY = h > max ? "auto" : "hidden";
+    el.style.touchAction = h > max ? "pan-y" : "";
+    row.style.height = "";
   }, [max]);
   useLayoutEffect(fit, [p.value, fit]);
   useEffect(() => { void document.fonts?.ready.then(fit); }, [fit]);
+  useLayoutEffect(() => { if (autoFocus) own.current?.focus({ preventScroll: true }); }, []); // без сдвига страницы на iPhone
   return <textarea {...p} ref={(el) => { own.current = el; if (typeof ref === "function") ref(el); else if (ref) ref.current = el; }} />;
 }
 
@@ -241,6 +251,7 @@ export function useScrollMemory() {
     const was = window.history.scrollRestoration;
     window.history.scrollRestoration = "manual";
     const on = () => {
+      if (path.current?.startsWith("/hermes")) return; // там прокручивается лента, а не страница
       if (!document.documentElement.classList.contains("p-lock")) pos.current.set(cur.current, window.scrollY);
       document.documentElement.classList.toggle("p-scrolled", window.scrollY > 4);
     };

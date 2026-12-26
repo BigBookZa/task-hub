@@ -112,13 +112,13 @@ test("общий чат: ответ, «Стоп», разрешение, сбо�
   expect(await fit(page, "общий чат")).toEqual([]);
 
   // длинная лента: открыли заново — сразу конец; полистали вверх — новое сообщение возвращает вниз
-  const low = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY);
+  const low = () => talk(page).evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop);
   await page.setViewportSize({ width: 390, height: 480 }); // низкий экран: лента длиннее него
   await page.reload();
   await expect(talk(page).locator(".u").filter({ hasText: "сломайся" })).toBeVisible();
   await expect.poll(low).toBeLessThan(4);
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  expect(await talk(page).evaluate((e) => e.scrollTop)).toBeGreaterThan(100);
+  await talk(page).evaluate((e) => e.scrollTo(0, 0));
   await send(page, "и ещё вопрос");
   await says(page, "Принял: и ещё вопрос.");
   await idle(page);

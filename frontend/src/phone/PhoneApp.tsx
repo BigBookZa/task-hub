@@ -23,7 +23,7 @@ export function PhoneApp({ sections }: { sections: ReactNode }) {
   const nav = useNavigate();
   const [counts] = useData(api.counts);
   const today = counts?.today;
-  const [adding, setAdding] = useState<{ day: string | null } | null>(null);
+  const [adding, setAdding] = useState<{ day: string | null } | { at: string | null } | null>(null);
   const here = useRef(loc);
   here.current = loc;
 
@@ -60,16 +60,18 @@ export function PhoneApp({ sections }: { sections: ReactNode }) {
 
   /** Без аргумента — на день, открытый на экране: другой день в «Моём дне» и «Календаре», «без даты» в беклоге. */
   const add = useCallback((day?: string | null) => {
-    if (day !== undefined) { setAdding({ day }); return; }
     const { pathname, search } = here.current;
-    const d = pathname === "/" || pathname === "/planned" ? new URLSearchParams(search).get("d") : null;
-    setAdding({ day: pathname === "/backlog" ? null : d && today && d > today ? d : today ?? null });
-  }, [today]);
+    const at = pathname === "/" || pathname === "/planned" ? new URLSearchParams(search).get("d") : null;
+    setAdding(day !== undefined ? { day } : pathname === "/backlog" ? { day: null } : { at });
+  }, []);
+  // «сегодня» — при показе: на мобильной связи «+» нажимают раньше, чем оно придёт, и задача уходила без даты
+  const newDay = !adding || !today ? null : "day" in adding ? adding.day : adding.at && adding.at > today ? adding.at : today;
 
   const own = /^\/(task\/|hermes\/)/.test(loc.pathname); // у карточки и у чата объекта внизу свои кнопки
+  const chat = /^\/hermes(\/|$)/.test(loc.pathname); // прокручивается только лента, экран стоит
   return (
     <PhoneCtx.Provider value={{ add }}>
-      <div className={"p-app" + (own ? " own" : "")}>
+      <div className={"p-app" + (own ? " own" : "") + (chat ? " chat" : "")}>
         <NetStrip />
         <HermesStrip />
         <Routes>
@@ -86,7 +88,7 @@ export function PhoneApp({ sections }: { sections: ReactNode }) {
         </Routes>
       </div>
       {!own && <TabBar path={loc.pathname} search={loc.search} waiting={counts?.proposals || 0} onAdd={() => add()} />}
-      {adding && today && <PhoneNewTask today={today} day={adding.day} onClose={() => setAdding(null)} />}
+      {adding && today && <PhoneNewTask today={today} day={newDay} onClose={() => setAdding(null)} />}
     </PhoneCtx.Provider>
   );
 }
@@ -95,7 +97,7 @@ function TabBar({ path, search, waiting, onAdd }: { path: string; search: string
   const on = path === "/" ? "/" : path === "/planned" ? "/planned" : path === "/hermes" ? "/hermes" : "/more";
   const it = (to: string, icon: ReactNode, label: string, aria?: string, extra?: ReactNode) => (
     <Link to={to} className={on === to ? "on" : ""} aria-current={on === to ? "page" : undefined} aria-label={aria}
-      onClick={(e) => { if (path === to && !search) { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); } }}>
+      onClick={(e) => { if (path === to && !search) { e.preventDefault(); (document.querySelector(".p-talk") || window).scrollTo({ top: 0, behavior: "smooth" }); } }}>
       <span className="ph">{icon}</span>{label}{extra}
     </Link>
   );

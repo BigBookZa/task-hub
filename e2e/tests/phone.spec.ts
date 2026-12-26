@@ -182,6 +182,21 @@ test("новая задача: дата, время и оценка из наз�
   expect(await titles(request, "2026-12-25")).not.toContain("позвонить поставщику");
 });
 
+test("«+» нажали раньше, чем с сервера пришёл сегодняшний день: новая задача — на сегодня", async ({ page, request }) => {
+  await seed(request);
+  let free = () => {};
+  const late = new Promise<void>((r) => { free = r; });
+  await page.route("**/api/counts", async (r) => { await late; await r.continue(); });
+  await page.goto("/");
+  await tap(page, "Новая задача");
+  await page.waitForTimeout(300);
+  free();
+  await expect(sheet(page).getByRole("button", { name: "Сегодня", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await sheet(page).getByLabel("Название").fill("Задача с медленной связи");
+  await sheet(page).getByRole("button", { name: "Добавить", exact: true }).tap();
+  await expect.poll(() => titles(request, TODAY)).toContain("Задача с медленной связи");
+});
+
 test("карточка задачи: чек-лист, «что сделано», время, название, связь, комментарий, готово и назад на то же место", async ({ page, request }) => {
   await seed(request);
   for (let i = 1; i <= 9; i++) await add(request, `Мелочь ${i}`, TODAY, { part: "evening" });

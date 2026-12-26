@@ -1,6 +1,6 @@
 // Гермес на телефоне — свой экран (макеты mockups/phone/chat.html и chat-task.html). /hermes — общий чат, /hermes/task:12 —
 // чат задачи, цели, статьи, реестра или раздела. Сам разговор — тот же useChat, что в панели на компьютере.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from "react";
 import { useParams } from "react-router-dom";
 import { api, type ChatScope, type ChatThreadInfo } from "../api";
 import { chatPeek, LiveRun, NotConfigured, placeholderOf, suggestions, Timeline, useChat } from "../components/Chat";
@@ -10,11 +10,70 @@ import { ScopeLabel } from "../components/Shell";
 import { useData } from "../components/ui";
 import { localDay, plural } from "../util";
 import { Bar, Grow, Sheet, Wait } from "./ui";
+import { IPHONE } from "./usePhone";
 
 /** Подсказки над полем: подпись короткая, Гермесу уходит полная фраза. */
 const chipsOf = (scope: string): [string, string][] => (scope.startsWith("task:")
   ? [["Разбей на шаги", "Разбей эту задачу на шаги чек-листа"], ["С чего начать?", "С чего начать эту задачу?"], ["Перенеси на завтра", "Перенеси эту задачу на завтра"]]
   : suggestions(scope).map((t) => [t, t]));
+
+/** Лента держится конца разговора, пока её не листают вверх. Под пальцем сама не едет: строка убегала бы из-под него. */
+function useFeed(sig: string) {
+  const box = useRef<HTMLElement>(null);
+  const stick = useRef(true), finger = useRef(-1e9);
+  const end = useCallback(() => {
+    const el = box.current;
+    if (el && stick.current && performance.now() - finger.current > 600) el.scrollTop = el.scrollHeight;
+  }, []);
+  useEffect(() => {
+    const el = box.current!, root = document.documentElement;
+    let last = 0, room = 0, timer = 0;
+    const on = () => {
+      // лента сдвинулась и сама: рядом выросло или сжалось поле (на iPhone — с первой буквой). Листают — когда высота та же
+      const was = room;
+      room = el.scrollHeight - el.clientHeight;
+      if (room - el.scrollTop < 2) stick.current = true;
+      else if (el.scrollTop < last && (room === was || performance.now() - finger.current < 600)) stick.current = false;
+      last = el.scrollTop;
+      root.classList.toggle("p-scrolled", last > 4);
+    };
+    const hold = () => { finger.current = performance.now(); };
+    const free = (e: TouchEvent) => { if (!e.touches.length) { finger.current = -1e9; timer = window.setTimeout(end, 150); } };
+    const size = new ResizeObserver(end); // открылась клавиатура, выросло поле — конец остаётся виден
+    const quiet = { passive: true } as const;
+    size.observe(el);
+    el.addEventListener("scroll", on, quiet);
+    el.addEventListener("touchstart", hold, quiet);
+    el.addEventListener("touchmove", hold, quiet);
+    el.addEventListener("touchend", free, quiet);
+    el.addEventListener("touchcancel", free, quiet);
+    return () => {
+      size.disconnect();
+      window.clearTimeout(timer);
+      root.classList.remove("p-scrolled");
+      el.removeEventListener("scroll", on);
+      el.removeEventListener("touchstart", hold);
+      el.removeEventListener("touchmove", hold);
+      el.removeEventListener("touchend", free);
+      el.removeEventListener("touchcancel", free);
+    };
+  }, [end]);
+  useLayoutEffect(() => {
+    end();
+    const id = requestAnimationFrame(end);
+    return () => cancelAnimationFrame(id);
+  }, [sig, end]);
+  return { box, toEnd: () => { stick.current = true; end(); } };
+}
+
+/** Касание поля: iPhone подвигает страницу, чтобы поле встало в середину экрана, и шапка уезжает. Фокус — без сдвига. */
+const still = (e: MouseEvent<HTMLTextAreaElement>) => {
+  if (!IPHONE || document.activeElement === e.currentTarget) return;
+  e.preventDefault();
+  e.currentTarget.focus({ preventScroll: true });
+};
+/** Касание кнопки не забирает фокус у поля: клавиатура остаётся открытой. */
+const keep = { onPointerDown: (e: SyntheticEvent) => e.preventDefault(), onMouseDown: (e: SyntheticEvent) => e.preventDefault() };
 
 export default function PhoneChat() {
   const scope = useParams().scope || "day";
@@ -29,21 +88,8 @@ function Talk({ scope }: { scope: string }) {
   const { st, live, text, setText, view, setView, past, setPast, fresh, sig, ro, busy, send, stop, fresher } = useChat(scope, onInfo);
   const root = scope === "day";
 
-  // лента держится у конца, пока её не листают вверх; открыли разговор — сразу конец
-  const stick = useRef(true);
-  useEffect(() => {
-    const on = () => { stick.current = document.documentElement.scrollHeight - window.innerHeight - window.scrollY < 120; };
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
-  useLayoutEffect(() => {
-    if (!stick.current) return;
-    const end = () => window.scrollTo(0, document.documentElement.scrollHeight);
-    end();
-    const id = requestAnimationFrame(end);
-    return () => cancelAnimationFrame(id);
-  }, [sig]);
-  const say = (t?: string) => { stick.current = true; send(t); };
+  const { box, toEnd } = useFeed(sig);
+  const say = (t?: string) => { toEnd(); send(t); };
 
   const items = st?.items || [];
   const empty = !items.length && !live;
@@ -54,7 +100,7 @@ function Talk({ scope }: { scope: string }) {
         <button className="p-ib" onClick={() => setPast(true)} disabled={!st || (!st.past && !st.thread)} aria-label="Прошлые разговоры" aria-haspopup="dialog"><Icon n="journal" /></button>
         <button className="p-ib" onClick={fresher} disabled={!st?.thread || ro || busy} aria-label="Новый разговор"><Icon n="pencil" /></button>
       </Bar>
-      <main className="p-talk" data-testid="chat-stream" aria-live="polite">
+      <main className="p-talk" ref={box} data-testid="chat-stream" aria-live="polite">
         {ro && st?.thread && <div className="p-note p-ro" data-testid="chat-readonly"><Icon n="lock" />{st.thread.label} · только чтение</div>}
         {!st ? <Wait /> : off ? <NotConfigured /> : empty && !ro ? (
           <div className="p-empty">
@@ -74,14 +120,13 @@ function Talk({ scope }: { scope: string }) {
         <div className={"p-comp" + (root ? "" : " low")}>
           {!busy && !text && <div className="p-sugg">{chipsOf(scope).map(([label, t]) => <button key={t} className="chip plain" onClick={() => say(t)}>{label}</button>)}</div>}
           <div className="in">
-            <Grow className="inp" rows={1} max={140} value={text} placeholder={placeholderOf(scope)} aria-label="Сообщение Гермесу" onChange={(e) => setText(e.target.value)} />
-            {busy ? <button className="p-send stop" onClick={stop} aria-label="Остановить ответ Гермеса"><i /></button>
-              /* касание кнопки не забирает фокус у поля: клавиатура остаётся открытой */
-              : <button className="p-send" onPointerDown={(e) => e.preventDefault()} onClick={() => say()} disabled={!text.trim()} aria-label="Отправить"><Icon n="up" /></button>}
+            <Grow className="inp" rows={1} max={140} value={text} placeholder={placeholderOf(scope)} aria-label="Сообщение Гермесу" onMouseDown={still} onChange={(e) => setText(e.target.value)} />
+            {busy ? <button className="p-send stop" {...keep} onClick={stop} aria-label="Остановить ответ Гермеса"><i /></button>
+              : <button className="p-send" {...keep} onClick={() => say()} disabled={!text.trim()} aria-label="Отправить"><Icon n="up" /></button>}
           </div>
         </div>
       )}
-      {past && <Past scope={scope} current={view ?? st?.thread?.id ?? null} onClose={() => setPast(false)} onPick={(t) => { stick.current = true; setPast(false); setView(t.current ? null : t.id); }} />}
+      {past && <Past scope={scope} current={view ?? st?.thread?.id ?? null} onClose={() => setPast(false)} onPick={(t) => { toEnd(); setPast(false); setView(t.current ? null : t.id); }} />}
     </>
   );
 }
