@@ -14,7 +14,7 @@ const offset = (z: string) => {
   const p = new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((x) => x.type === "timeZoneName");
   return (p?.value || "").replace("GMT", "UTC");
 };
-const SECS: [string, string][] = [["day", "День и время"], ["digests", "Дайджесты"], ["reminders", "Напоминания"], ["hermes", "Гермес"], ["login", "Вход"], ["conn", "Подключения"]];
+const SECS: [string, string][] = [["day", "День и время"], ["digests", "Дайджесты"], ["reminders", "Напоминания"], ["hermes", "Гермес"], ["login", "Вход"], ["backup", "Копии базы"], ["conn", "Подключения"]];
 const seen = (ts: string) => new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** «сегодня, 05:30» — по часам пользователя */
@@ -90,6 +90,32 @@ function LoginSection({ dev }: { dev: boolean | undefined }) {
         <Row title="Выйти на остальных устройствах" sub="все, кроме этого, выйдут и будут забыты: там снова понадобятся пароль и код">
           <button className="btn sm danger" onClick={others}>Выйти на остальных</button>
         </Row>
+      )}
+    </div>
+  );
+}
+
+/** «Копии базы»: последняя ночная и та, что забрал ПК. Отказ виден здесь и строкой в утреннем дайджесте. */
+function BackupSection() {
+  const ui = useUi();
+  const [b, reload] = useData(api.backup);
+  const [busy, setBusy] = useState(false);
+  const now = () => {
+    setBusy(true);
+    api.backupNow().then(() => ui.toast("Копия базы сделана")).catch(ui.fail).finally(() => { setBusy(false); reload(); });
+  };
+  const last = b?.last && `последняя — ${ago(b.last.at)}`;
+  return (
+    <div className="panel">
+      <Row title="Копия каждую ночь" sub={<>в 03:00, хранятся 14 дней{!b ? null
+        : b.error ? <span className="err">не сделана {ago(b.error.at)}: {b.error.text}{last ? `; ${last}` : ""}</span>
+        : b.late ? <span className="err">сегодня не сделана; {last}</span>
+        : <span className="was">{last ? `${last} · всего ${b.kept}` : "пока ни одной"}</span>}</>}>
+        <button className="btn sm" disabled={!b || busy} onClick={now}>Сделать сейчас</button>
+      </Row>
+      {b?.pc && (
+        <Row title="Вторая копия на ПК" sub={<>компьютер сам забирает последнюю раз в день, когда включён
+          <span className={b.pc.late ? "err" : "was"}>{b.pc.late ? "давно не забирал, " : ""}последняя — {ago(b.pc.at)}</span></>}>{null}</Row>
       )}
     </div>
   );
@@ -194,6 +220,9 @@ export default function Settings() {
             </section>
             <section className="sec" id="login"><h2>Вход</h2><p>Кто может открыть Task Hub и с каких устройств</p>
               <LoginSection dev={meta?.dev} />
+            </section>
+            <section className="sec" id="backup"><h2>Копии базы</h2><p>Задачи, цели, реестры и справочник со скриншотами: если что-то сломается, данные вернём из копии</p>
+              <BackupSection />
             </section>
             <section className="sec" id="conn"><h2>Подключения</h2>
               <div className="panel">

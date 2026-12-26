@@ -271,6 +271,11 @@ export interface Meta {
   mcp: { token_set: boolean; tools: number; last_call: string | null }; dev: boolean; version: string;
   public: boolean; auth: { required: boolean };
 }
+/** Копии базы: последняя ночная, что не вышло, какая копия на ПК (null — ПК её не забирал). */
+export interface Backup {
+  last: { at: string; size: number } | null; kept: number; late: boolean;
+  error: { at: string; text: string } | null; pc: { at: string; days: number; late: boolean } | null;
+}
 export interface AuthStatus { required: boolean; configured: boolean; logged_in: boolean; trusted_device: boolean }
 export interface AuthDevice { id: number; label: string; created_at: string; last_seen: string; current: boolean }
 export interface SetupInfo { secret: string; uri: string; qr: string; min_password: number; replaces: boolean }
@@ -418,6 +423,8 @@ export const api = {
   noticeTest: () => req<{ ok: true; sent_at: string }>("POST", "/api/notices/test", {}),
   counts: () => get<Counts>("/api/counts"),
   meta: () => get<Meta>("/api/meta"),
+  backup: () => get<Backup>("/api/backup"),
+  backupNow: () => req<Backup>("POST", "/api/backup", {}),
   authStatus: () => get<AuthStatus>("/api/auth/status"),
   login: (password: string, code: string) => req<{ ok: boolean }>("POST", "/api/auth/login", { password, code }, true),
   logout: () => req<{ ok: boolean }>("POST", "/api/auth/logout", {}, true),

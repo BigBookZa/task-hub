@@ -101,10 +101,15 @@ def compose(db: Session, kind: str) -> dict:
         from .goals import digest_lines as goal_lines
 
         lines.extend(goal_lines(db, d))
+        from .backup import problem as backup_problem
+
+        bad = backup_problem(db)
         if not items and not plan["carry"]:
             backlog = len(S.list_tasks(db, state="backlog", kind="task"))
             if backlog:
                 lines.append(f"В беклоге {_tasks(backlog)} — можно взять что-то на сегодня.")
+        if bad:
+            lines.append(bad)
     else:
         plan = S.day_plan(db, d)
         done = [i for i in plan["items"] if i["state"] == DONE]

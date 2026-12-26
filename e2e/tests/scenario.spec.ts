@@ -2,6 +2,7 @@
 // блокировку → чек-лист с подпунктами и «Что сделано» → перенос после полуночи → разбор переноса → откат из журнала.
 // Поле даты: набранное раньше ответа сервера не затирается днём по умолчанию, Enter принимает, Escape отменяет.
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { measure } from "./measure";
 
 async function setup(api: APIRequestContext) {
   await api.post("/api/dev/reset", { data: {} });
@@ -170,6 +171,39 @@ test("«Мой день»: «со вчера» — только о вчераш�
     await expect(page.locator(".carry")).toContainText(text);
   }
   await request.post("/api/dev/today", { data: { day: null } });
+});
+
+test("«Настройки → Копии базы»: «Сделать сейчас», отказ с причиной, копия на ПК", async ({ page }) => {
+  await page.goto("/settings");
+  await page.locator(".toc").getByRole("link", { name: "Копии базы" }).click();
+  const sec = page.locator("#backup");
+  await expect(sec).toContainText("пока ни одной");
+  await expect(sec).not.toContainText("Вторая копия на ПК");
+  await sec.getByRole("button", { name: "Сделать сейчас" }).click();
+  await expect(page.locator(".toast")).toContainText("Копия базы сделана");
+  await expect(sec).toContainText(/последняя — сегодня, \d\d:\d\d · всего 1/);
+
+  // чего на пустой базе не увидеть — ответом сервера: копия на ПК, отказ, старая копия на ПК
+  const now = new Date().toISOString(), old = new Date(Date.now() - 9 * 86400_000).toISOString();
+  const ok = { last: { at: now, size: 61000 }, kept: 14, late: false, error: null, pc: { at: now, days: 0, late: false } };
+  const see = async (body: object, shot: string, ...texts: (string | RegExp)[]) => {
+    await page.route("**/api/backup", (r) => r.fulfill({ json: body }));
+    for (const width of [1366, 1920]) {
+      await page.setViewportSize({ width, height: width === 1366 ? 768 : 1080 });
+      await page.goto("/settings#backup");
+      await page.reload(); // тот же адрес с # страницу не перезагружает
+      for (const t of texts) await expect(sec).toContainText(t);
+      expect(await measure(page), `${shot}, ${width}`).toEqual([]);
+      await sec.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/shots/backup-${shot}-${width}.png` });
+    }
+    await page.unroute("**/api/backup");
+  };
+  await see(ok, "ok", /последняя — сегодня, \d\d:\d\d · всего 14/, /когда включён\s*последняя — сегодня, \d\d:\d\d/);
+  await see({ ...ok, last: { at: old, size: 61000 }, error: { at: now, text: "мало места на диске, свободно 300 МБ" },
+    pc: { at: old, days: 9, late: true } }, "bad",
+  /не сделана сегодня, \d\d:\d\d: мало места на диске, свободно 300 МБ; последняя — /, /давно не забирал, последняя — /);
+  await see({ ...ok, late: true }, "late", "сегодня не сделана; последняя — ");
 });
 
 test("поле даты: Escape отменяет, непонятная дата не принимается, Enter принимает", async ({ page, request }) => {

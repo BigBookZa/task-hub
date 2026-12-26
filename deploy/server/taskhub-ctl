@@ -4,6 +4,8 @@
 #   taskhub-ctl auth-status  настроен ли вход, сколько устройств
 #   taskhub-ctl status       служба, версия, ответ
 #   taskhub-ctl logs         последние строки журнала службы
+#   taskhub-ctl backup-latest         последняя ночная копия: имя и sha256 (её забирает ПК, deploy/pc)
+#   taskhub-ctl backup-pulled <имя>   отметить, что эта копия уже на ПК: видно в «Настройках»
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "запускать от root"; exit 1; }
 
@@ -12,6 +14,8 @@ as_taskhub() {
     export PYTHONPATH=/opt/taskhub/app:/opt/taskhub/site PYTHONNOUSERSITE=1 PYTHONIOENCODING=utf-8
     cd /var/lib/taskhub && exec /usr/bin/python3 "$@"' sh "$@"
 }
+
+BACKUPS=/var/lib/taskhub/backups
 
 case "${1:-}" in
   login-link) as_taskhub -m taskhub.auth link ;;
@@ -23,5 +27,16 @@ case "${1:-}" in
     echo "ответ 127.0.0.1:$port/api/health: $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/health")"
     ;;
   logs) journalctl -u taskhub -n "${2:-50}" --no-pager ;;
-  *) sed -n '2,6p' "$0"; exit 2 ;;
+  backup-latest)
+    f="$(find "$BACKUPS" -maxdepth 1 -type f -name 'night-*.zip' -printf '%f\n' | sort | tail -n 1)"
+    [ -n "$f" ] || { echo "ночных копий ещё нет" >&2; exit 1; }
+    echo "$f $(sha256sum "$BACKUPS/$f" | cut -d' ' -f1)"
+    ;;
+  backup-pulled)
+    [[ "${2:-}" =~ ^night-[0-9]{8}-[0-9]{6}\.zip$ && -f "$BACKUPS/$2" ]] || { echo "нет такой копии" >&2; exit 1; }
+    # пишет владелец папки, а не root: подложенная ссылка не уведёт запись в чужой файл
+    printf '%s\n' "$2" | runuser -u taskhub -- tee "$BACKUPS/pc.txt" >/dev/null
+    echo "отмечено: $2"
+    ;;
+  *) sed -n '2,8p' "$0"; exit 2 ;;
 esac

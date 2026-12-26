@@ -1,6 +1,6 @@
 // G9: Task Hub на сервере 203.0.113.10 (версия — из VERSION) — проверка по ssh, ничего не меняет. Секреты читаются на сервере
 // в переменные и не печатаются. Задач и статей не меньше, чем до обновления (/root/th-counts-before.txt пишет шаг
-// выкладки). Печатает SERVER OK.
+// выкладки). Ночная копия базы (с 1.8.6) — свежая, целая, закрыта от чужих. Печатает SERVER OK.
 // node build/server-check.mjs
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -44,6 +44,10 @@ HU=$(val TASKHUB_HERMES_URL); HK=$(val TASKHUB_HERMES_KEY)
 export PYTHONIOENCODING=utf-8
 echo "jobs=$(curl -s -m 10 -H "Authorization: Bearer $HK" "$HU/api/jobs?include_disabled=true" | /usr/bin/python3 -c 'import json,sys; print(",".join(sorted(j["name"][11:]+":"+str(j.get("deliver")) for j in json.load(sys.stdin)["jobs"] if str(j.get("name","")).startswith("Task Hub · "))))' 2>/dev/null || echo "нет ответа")"
 echo "digest=$(/usr/bin/python3 -c 'import sqlite3,sys; c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True); r=c.execute("select key,sent_at is not null,coalesce(error,char(45)) from notice where kind like ? order by id desc limit 1",("digest%",)).fetchone(); print("|".join(map(str,r)) if r else "")' "$DB")"
+echo "backup=$(curl -s -m 10 -H "Authorization: Bearer $ADMIN" http://127.0.0.1:$PORT/api/backup | /usr/bin/python3 -c 'import json,sys; b=json.load(sys.stdin); print((b["last"] or {}).get("at",""), b["kept"], b["late"], (b["error"] or {}).get("text","-"), (b["pc"] or {}).get("at","-"), sep="|")' 2>/dev/null)"
+COPY=$(taskhub-ctl backup-latest 2>/dev/null | cut -d' ' -f1)
+echo "copy_mode=$(stat -c '%U %a' /var/lib/taskhub/backups "/var/lib/taskhub/backups/$COPY" 2>/dev/null | tr '\n' ',')"
+echo "copy_test=$(/usr/bin/python3 -I -c 'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); m=json.loads(z.read("manifest.json")); print(z.testzip() is None and hashlib.sha256(z.read("taskhub.sqlite3")).hexdigest()==m["sha256"], ",".join(str(m["counts"][t]) for t in ("task","kb_article","record")), m["version"], sep="|")' "/var/lib/taskhub/backups/$COPY" 2>/dev/null)"
 unset ADMIN MCPT HK
 `;
 
@@ -76,6 +80,11 @@ ok(v.mcp_pay === "1" && v.mcp_old === "0", "Гермес по MCP видит «�
 ok(/^(Цели:local)?$/.test(v.jobs ?? "?"), `заданий дайджестов у Гермеса нет, «Цели» — без Telegram (задания Task Hub: ${v.jobs || "нет"})`);
 const [dKey, dSent, dErr] = (v.digest || "").split("|");
 ok(dSent === "1", dKey ? `последний дайджест ${dKey}: ${dSent === "1" ? "ушёл в Telegram" : "не ушёл — " + dErr}` : "дайджестов ещё не было");
+const [bAt, bKept, bLate, bErr, bPc] = (v.backup || "").split("|");
+ok(!!bAt && bLate === "False" && bErr === "-", `ночная копия: последняя ${bAt || "—"} (UTC), всего ${bKept}, ошибка ${bErr}; на ПК — от ${bPc}`);
+const [cOk, cCounts, cVer] = (v.copy_test || "").split("|");
+ok(cOk === "True" && cCounts.split(",").every((n, i) => Number(n) >= was[i]), `копия целая: задач, статей, записей в ней ${cCounts}, версия ${cVer}`);
+ok(v.copy_mode === "taskhub 700,taskhub 600,", `папку и копию читает только служба: ${v.copy_mode}`);
 if (failed) {
   console.log(`не прошло: ${failed}`);
   process.exit(1);

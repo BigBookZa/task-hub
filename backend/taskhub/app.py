@@ -85,6 +85,13 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 log.exception("notices: %s", due.__module__)
         send_due(SM, app.state.hermes)
 
+    def backup_tick() -> None:
+        try:
+            with SM() as db:
+                backup_due(db)
+        except Exception:  # причина уже в журнале и в «Настройках»; через час — повтор
+            pass
+
     def balance_tick() -> None:
         from .balances import tick as balances_tick
 
@@ -118,6 +125,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                                        coalesce=True, next_run_time=datetime.now())
             scheduler_box["s"].add_job(balance_tick, "interval", hours=1, id="balances", max_instances=1,
                                        coalesce=True, next_run_time=datetime.now() + timedelta(minutes=1))
+            scheduler_box["s"].add_job(backup_tick, "interval", minutes=10, id="backup", max_instances=1,
+                                       coalesce=True, next_run_time=datetime.now())
             scheduler_box["s"].start()
             if app.state.hermes.configured:
                 app.state.digests.run_async()
@@ -250,6 +259,10 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     from .balance_routes import register as register_balances
 
     register_balances(app, SM)
+
+    from .backup import register as register_backup, tick as backup_due
+
+    register_backup(app, SM)
     app.state.digests = DigestSync(SM, app.state.hermes, cfg.hermes_tz)
 
     @app.get("/api/hermes/info")

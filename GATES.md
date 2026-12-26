@@ -1,60 +1,59 @@
-# Task Hub 1.8.5 — дайджесты и напоминания ко времени приходят в Telegram — гейты
+# Task Hub 1.8.6 — ночные копии базы на сервере и на ПК — гейты
 
-Решение пользователя 26.12.2026 («8 и 10 вместе.» — в ответ на «Делаю сводки и напоминания в Telegram, а после проверки
-снимаю копию базы на сервере и ставлю туда обновление с коротким перезапуском Task Hub?»):
+Решение пользователя 26.12.2026 («Да, давай» — в ответ на «Делаю идею 9, ночные копии базы на сервере и на этом ПК, и
+после проверки ставлю обновление на сервер с коротким перезапуском Task Hub?»; срок хранения — из PRODUCT.md, 14 дней):
 
-- **8. Дайджесты.** Утренний и вечерний отправляет сам Task Hub тем же путём, что «можно начинать», в часы из «Настроек»
-  (у пользователя 05:30 и 21:00), в тихие часы тоже. Раньше их слали задания Гермеса, а у его профиля на сервере нет
-  Telegram-бота: ни один дайджест не дошёл, и «Настройки» об этом молчали.
-- **10. Напоминание ко времени.** За 10 минут до начала: «15:30 — Созвон с провайдером, 20 мин». В тихие часы тоже.
-- По той же причине не работало третье задание Гермеса — «Цели». Оно остаётся у него (нужна модель), но Telegram ему
-  больше не нужен: предложение готовится до утреннего дайджеста и входит в него строкой.
-- Не входят: свой Telegram-бот, ночные копии базы, ускорение (черновики — в `git stash`, не трогаются).
+- **На сервере.** Копию каждую ночь в 03:00 по часам пользователя делает сам Task Hub: база, скриншоты справочника и опись,
+  формат — как у файла переноса. Сервис в этот час не работал — копия сразу после запуска. Хранятся 14 дней.
+- **На ПК.** Задание Windows раз в день забирает последнюю копию по SSH, сверяет sha256 и отмечает это на сервере.
+- **Отказ виден:** «Настройки → Копии базы» и строка в утреннем дайджесте. Всё в порядке — дайджест о копиях молчит.
+- Не входят: команда восстановления (порядок — в docs/architecture.md, проверяется пробой G8), копия ключей сервера,
+  обновление копии Task Hub на этом ПК (E:\TaskHub, 1.8.3). Отложенное в `git stash` не трогается.
 
-Прежний реестр — docs/gates-1.8.4.md; его G9 (пользователь принял 1.8.4) ещё открыт, слова ждём вместе с G9 этого выпуска.
-Копия Task Hub на этом ПК (E:\TaskHub, 1.8.3) не обновляется: про неё договорённости не было.
+Прежние реестры — docs/gates-1.8.5.md и docs/gates-1.8.4.md; их G9 (пользователь принял 1.8.4 и 1.8.5) ещё открыт:
+«Приемку 1.84 18.5 позже» (26.12.2026).
 
-OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, VERSION, GATES.md, .gitignore
+OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, deploy/**, installer/Установка.md, VERSION, GATES.md
 
 - [x] G1: тесты бэкенда проходят целиком
   CHECK: node build/run.mjs backend-tests
   EXPECT: BACKEND TESTS OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=afe94a8544e45d536f08c4fee56d379aa52d01f48e6b4ee9bd5188c9f82aae46; exit=0; EXPECT=matched; output-sha256=2538af05006a1671739af072d8b38528007e9d5be82aa488b65394deec5ce826; output-bytes=202; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=afe94a8544e45d536f08c4fee56d379aa52d01f48e6b4ee9bd5188c9f82aae46; exit=0; EXPECT=matched; output-sha256=f97697d81319e8ebd409f68c4efb7a527bcb7ccb8f1667f4e09eaffd33449738; output-bytes=201; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G2: сообщения по часам (не меньше 24 тестов): дайджест в свой час один раз в день, после простоя догоняет (утренний — до 6 часов, вечерний — до 2), выключенный не приходит, отказ Гермеса — повтор и причина в «Настройках»; прежние задания дайджестов у Гермеса убираются, чужие целы; напоминание за N минут один раз на день и время, после переноса — новое, у готовой, снятой с плана и начавшейся — нет, через полночь и в тихие часы — да; планировщик шлёт их сам, перезапуск не повторяет; старая база обновляется
-  CHECK: node build/run.mjs telegram-tests
-  EXPECT: TELEGRAM TESTS OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=0197c52db19490130dada3fa14883b94b2705b835ebc25c42e939dc5f2021b85; exit=0; EXPECT=matched; output-sha256=f2aeb5328da35491903940f0ff44d5bba5a680968f757eaa69406f505ee2f5b5; output-bytes=102; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+- [x] G2: ночная копия (не меньше 14 тестов): одна за ночь, после простоя догоняет, перезапуск не повторяет, снятая вручную ночную не отменяет; в копии — база без незаконченных записей, скриншоты и опись, данные из неё возвращаются import_data.py; хранятся 14 дней, чужие файлы целы; отказ — словами, прежние копии целы, повтор через час, строка в утреннем дайджесте; планировщик делает её сам
+  CHECK: node build/run.mjs backup-tests
+  EXPECT: BACKUP TESTS OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=eb0e52ca6d527bd3ceec63eb5e731a624399036581610146ffe7a3d07a0c6058; exit=0; EXPECT=matched; output-sha256=b7d13409b769228ca144fb6e58382ebf6138ad3b1c5b0e65174c0aa26a0630f6; output-bytes=59; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
 - [x] G3: фронтенд собирается без ошибок TypeScript, детектор дизайна без замечаний
   CHECK: node build/run.mjs frontend-build && node build/run.mjs design
   EXPECT: DESIGN OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=b2034ffc85cf331ed70e5d6e6bc8b4992371456d926b675f6cde25c973131db2; exit=0; EXPECT=matched; output-sha256=29c4c4862b0aa9059509c2c3da253168bd7074809e2d5656e6e7508495a5deca; output-bytes=709; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=b2034ffc85cf331ed70e5d6e6bc8b4992371456d926b675f6cde25c973131db2; exit=0; EXPECT=matched; output-sha256=6269e01da3abd2f57303db49b06bbceb0f3845eb4f89e109975f2988e1b43717; output-bytes=709; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G4: в браузере с поддельным Гермесом: дайджест и напоминание доходят, напоминание видно в чате задачи; «Настройки» показывают, когда дошёл последний дайджест, а при отказе — причину; «Задача со временем» меняется и выключается; «Гермес в Telegram» показывает напоминание; без прокрутки на 1366 и 1920
-  CHECK: node build/run.mjs frontend-build && node build/run.mjs chat
-  EXPECT: CHAT OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=542fe999d7449b0c7ac927c5ea5b74fca1ee129d7b12d66391b86593eedd7d23; exit=0; EXPECT=matched; output-sha256=853d73917783d867b2578104e9bdd03a178bb22d6ffffdb5e4235117800c2aba; output-bytes=2254; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
-
-- [x] G5: прежние сценарии в браузере не сломаны (все проекты)
+- [x] G4: все сценарии в браузере, новый среди них: «Настройки → Копии базы» — «Сделать сейчас», последняя копия, отказ с причиной, копия на ПК; без прокрутки на 1366 и 1920
   CHECK: node build/run.mjs e2e-all
   EXPECT: E2E ALL OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=d33aea7aecc096bd47297d3fb6421246bed6014e5c21cf91dbd171cf9f3380a5; exit=0; EXPECT=matched; output-sha256=5bcc5570e61cd59797bee98dc644279717364415bdae627417bb89cebe949523; output-bytes=1095; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=d33aea7aecc096bd47297d3fb6421246bed6014e5c21cf91dbd171cf9f3380a5; exit=0; EXPECT=matched; output-sha256=7f622ff34e720b48f8328c23a1485ac1c899671000b8eb4190a304728b4241c2; output-bytes=1096; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G6: безопасность не просела: живая проверка входа и защиты, ограничения Гермеса через MCP, статические проверки
+- [x] G5: безопасность не просела: живая проверка входа и защиты, ограничения Гермеса через MCP, статические проверки
   CHECK: node build/security-check.mjs && node build/run.mjs guards && node build/static-checks.mjs
   EXPECT: STATIC OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7225ee67644f3f74bb22eef169c40d55f5bdfd4b0cc7ad66f5369b50e0543653; exit=0; EXPECT=matched; output-sha256=4370ae6ad68344e450d050bc76057fe4f447328c5a596dc9f405e73cbe856c60; output-bytes=4599; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7225ee67644f3f74bb22eef169c40d55f5bdfd4b0cc7ad66f5369b50e0543653; exit=0; EXPECT=matched; output-sha256=53fdb95f891440a6d4003abfcbc6b348e2f2f83ef74783cb9b3f52faefdbdf27; output-bytes=4599; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G7: комплект для сервера 1.8.5: пакеты под Linux, сценарии с LF, нет .env и базы; код и сайт в нём — те же байты, что в исходниках
+- [x] G6: комплект для сервера 1.8.6: пакеты под Linux, сценарии с LF, нет .env и базы; код и сайт в нём — те же байты, что в исходниках
   CHECK: node build/make-server-kit.mjs --verify
   EXPECT: KIT OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=021325aa1fd3db1d5012e75ac4c203632bad1da03929190259f15ff22d213ec7; output-bytes=146; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=51ad9f516774523077a9c055f1dc46f9ebcb227e5d392d78b84a4611516ee0c3; output-bytes=146; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G8: на сервере работает 1.8.5: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, Гермес по MCP видит «Оплаты»; заданий дайджестов у Гермеса нет, задание «Цели» — без Telegram; последний дайджест ушёл в Telegram без ошибки
+- [x] G7: на сервере работает 1.8.6: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, Гермес по MCP видит «Оплаты»; ночная копия свежая, целая и закрыта от чужих, ошибки нет
   CHECK: node build/server-check.mjs
   EXPECT: SERVER OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=1442b7b5a9afb90af67977698c92989a010a3fe94582bf48c21b544909a2fe7c; output-bytes=1648; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=38df93a713459a0d4429e5175c662dd6ddb48d5424be63bbcafe8fb101c82e72; output-bytes=1995; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G9: пользователь получил дайджест и напоминание в Telegram и принял 1.8.4 и 1.8.5 (слова пользователя и дата)
+- [x] G8: копия на этом ПК: задание Windows включено и прошло, файл совпал с серверным по sha256, папка закрыта от других пользователей; Task Hub поднимается на данных из неё; битый файл и обрыв связи не выдаются за копию
+  CHECK: node build/pc-backup-check.mjs
+  EXPECT: PC BACKUP OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=c180716de59e80eec51b2c41457b6847fdcfa48e341f52ea96c5248cf7d66b9c; exit=0; EXPECT=matched; output-sha256=6f68a1ebb1e3d4580282a516c104564798cf870f7b85111df198cb9ce3e012c4; output-bytes=1511; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+
+- [ ] G9: пользователь принял 1.8.6 (слова пользователя и дата)
   EVIDENCE: pending
