@@ -8,8 +8,8 @@ import { DaySeg, Grow, PickSheet, Sheet } from "./ui";
 
 const PARTS: Part[] = ["morning", "day", "evening"];
 
-export function PhoneNewTask({ today, day, onClose }: { today: string; day: string | null; onClose: () => void }) {
-  const n = useNewTask(today, day, onClose);
+export function PhoneNewTask({ today, day, type: of, onClose }: { today: string; day: string | null; type?: number; onClose: () => void }) {
+  const n = useNewTask(today, day, onClose, of);
   const { lines, line, p, parts, shownDay, shownPart, types, typeId } = n;
   const area = useRef<HTMLTextAreaElement>(null);
   const [pick, setPick] = useState<"part" | "type" | null>(null);

@@ -10,18 +10,45 @@ import { dur, localDay, shortDay } from "../util";
 import { HintView } from "./Task";
 import { NameDialog, TplTabs } from "./Templates";
 
-export default function Types() {
+/** «30 мин · в 2 шаблонах · 3 разовых» */
+export const typeSub = (t: TaskType) => {
+  const n = t.used_in.length;
+  return [t.estimate_min ? dur(t.estimate_min) : "без оценки", n ? `в ${n} ${n === 1 ? "шаблоне" : "шаблонах"}` : "", t.single_tasks ? `${t.single_tasks} разовых` : ""].filter(Boolean).join(" · ");
+};
+
+/** Новый тип задачи: сразу открывается. */
+export function useNewType() {
   const ui = useUi();
   const nav = useNavigate();
+  return async (name: string) => {
+    try { const t = await api.createType({ name }); ui.toast(`Тип «${t.name}» создан`, { undoLast: true }); nav(`/types/${t.id}`); return true; }
+    catch (e) { ui.fail(e); return false; }
+  };
+}
+
+/** Правка и удаление типа. */
+export function useTypeActs(t: TaskType) {
+  const ui = useUi();
+  const run = async (f: () => Promise<unknown>, said?: string) => {
+    try { await f(); if (said) ui.toast(said, { undoLast: true }); return true; } catch (e) { ui.fail(e); return false; }
+  };
+  const save = (b: Partial<TaskType>, said?: string) => run(() => api.patchType(t.id, b), said);
+  return {
+    save,
+    hint: (hint: string) => save({ hint }, "Подсказка обновлена — во всех открытых задачах этого типа"),
+    article: (article_id: number | null) => save({ article_id }, article_id ? "Статья привязана к типу" : "Статья убрана у типа"),
+    checklist: (checklist: TypeChecklistItem[], said = "Чек-лист сохранён") => save({ checklist }, said),
+    remove: () => run(() => api.deleteType(t.id), `Тип «${t.name}» удалён`),
+  };
+}
+
+export default function Types() {
+  const create = useNewType();
   const params = useParams();
   const [list] = useData(api.types);
   const [counts] = useData(api.counts);
   const [making, setMaking] = useState(false);
   const sel = list?.find((t) => t.id === Number(params.id)) || list?.[0];
-  const sub = (t: TaskType) => {
-    const n = t.used_in.length;
-    return [t.estimate_min ? dur(t.estimate_min) : "без оценки", n ? `в ${n} ${n === 1 ? "шаблоне" : "шаблонах"}` : "", t.single_tasks ? `${t.single_tasks} разовых` : ""].filter(Boolean).join(" · ");
-  };
   return (
     <Shell fold hermes={{ scope: "pipeline" }}>
       <div className="scr-types fill">
@@ -39,7 +66,7 @@ export default function Types() {
           <div className="split">
             <div className="tlist">
               {(list || []).map((t) => (
-                <Link key={t.id} className={"tc" + (t.id === sel?.id ? " on" : "")} to={`/types/${t.id}`}><b>{t.name}</b><small>{sub(t)}</small></Link>
+                <Link key={t.id} className={"tc" + (t.id === sel?.id ? " on" : "")} to={`/types/${t.id}`}><b>{t.name}</b><small>{typeSub(t)}</small></Link>
               ))}
             </div>
             {sel ? <Editor key={sel.id} t={sel} /> : <div />}
@@ -48,16 +75,14 @@ export default function Types() {
         )}
       </div>
       {making && <NameDialog title="Новый тип задачи" label="Название типа" placeholder="Регистрация аккаунтов" onClose={() => setMaking(false)}
-        onSave={async (name) => {
-          try { const t = await api.createType({ name }); ui.toast(`Тип «${t.name}» создан`, { undoLast: true }); setMaking(false); nav(`/types/${t.id}`); }
-          catch (e) { ui.fail(e); }
-        }} />}
+        onSave={async (name) => { if (await create(name)) setMaking(false); }} />}
     </Shell>
   );
 }
 
 function Editor({ t }: { t: TaskType }) {
-  const ui = useUi();
+  const acts = useTypeActs(t);
+  const { save } = acts;
   const nav = useNavigate();
   const [f, setF] = useState({ name: t.name, default_title: t.default_title, estimate_min: t.estimate_min, part: t.part });
   const [cl, setCl] = useState<TypeChecklistItem[]>(t.checklist);
@@ -65,9 +90,6 @@ function Editor({ t }: { t: TaskType }) {
   const [vers, setVers] = useState(false);
   const [pickArt, setPickArt] = useState(false);
   useEffect(() => { setF({ name: t.name, default_title: t.default_title, estimate_min: t.estimate_min, part: t.part }); setCl(t.checklist); }, [t]);
-  const save = async (b: Partial<TaskType>, msg?: string) => {
-    try { await api.patchType(t.id, b); if (msg) ui.toast(msg, { undoLast: true }); } catch (e) { ui.fail(e); }
-  };
   const clDirty = JSON.stringify(cl) !== JSON.stringify(t.checklist);
   const blur = (k: keyof typeof f) => () => { if (f[k] !== t[k]) save({ [k]: f[k] } as Partial<TaskType>); };
   const upd = (i: number, p: Partial<TypeChecklistItem>) => setCl((xs) => xs.map((x, k) => (k === i ? { ...x, ...p } : x)));
@@ -90,7 +112,7 @@ function Editor({ t }: { t: TaskType }) {
             <textarea className="inp" rows={7} autoFocus value={hint} onChange={(e) => setHint(e.target.value)} aria-label="Подсказка"
               placeholder={"Каждый шаг с новой строки.\nНе делать: … или Стоп: … — отдельной строкой, будет выделено красным"} />
             <div style={{ display: "flex", gap: 8 }}>
-              <button className="btn sm pri" onClick={async () => { await save({ hint }, "Подсказка обновлена — во всех открытых задачах этого типа"); setHint(null); }}>Сохранить</button>
+              <button className="btn sm pri" onClick={async () => { await acts.hint(hint); setHint(null); }}>Сохранить</button>
               <button className="btn sm" onClick={() => setHint(null)}>Отмена</button>
             </div>
           </div>
@@ -100,17 +122,17 @@ function Editor({ t }: { t: TaskType }) {
           <span className="muted" style={{ fontSize: 12.5 }}>Подробнее в Справочнике:</span>
           {t.article ? (
             <span className="achip x"><Link to={`/kb/${t.article.id}`}><Icon n="kb" size={13} />{t.article.title}</Link>
-              <button aria-label="Убрать статью у типа" onClick={() => save({ article_id: null }, "Статья убрана у типа")}><Icon n="x" size={12} /></button></span>
+              <button aria-label="Убрать статью у типа" onClick={() => acts.article(null)}><Icon n="x" size={12} /></button></span>
           ) : null}
           <button className="link-btn" onClick={() => setPickArt(true)}>{t.article ? "сменить" : "выбрать статью"}</button>
           {pickArt && <ArticlePicker title="Статья для типа" onClose={() => setPickArt(false)}
-            onPick={(id) => { setPickArt(false); void save({ article_id: id }, "Статья привязана к типу"); }} />}
+            onPick={(id) => { setPickArt(false); void acts.article(id); }} />}
         </div>
       </div>
 
       <div className="sec">
         <div className="sec-h"><b>Чек-лист по умолчанию</b><span className="r">
-          {clDirty && <><button className="btn sm" onClick={() => setCl(t.checklist)}>Отменить</button><button className="btn sm pri" onClick={() => save({ checklist: cl }, "Чек-лист сохранён")}>Сохранить</button></>}
+          {clDirty && <><button className="btn sm" onClick={() => setCl(t.checklist)}>Отменить</button><button className="btn sm pri" onClick={() => acts.checklist(cl)}>Сохранить</button></>}
           <button className="btn sm" onClick={() => setCl((xs) => [...xs, { text: "", estimate_min: null, hermes_can: false }])}>+ Пункт</button></span></div>
         {cl.length === 0 ? <div className="muted-note" style={{ paddingTop: 0 }}>Пунктов нет.</div> : (
           <ul className="tcl">
@@ -127,9 +149,7 @@ function Editor({ t }: { t: TaskType }) {
         <p className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>«Может Гермес»: пункт можно отдать ему кнопкой «Гермесу» в задаче. Начнёт после вашего «Подтвердить».</p>
       </div>
       <div style={{ marginTop: 24 }}>
-        <button className="btn sm ghost danger" onClick={async () => {
-          try { await api.deleteType(t.id); ui.toast(`Тип «${t.name}» удалён`, { undoLast: true }); nav("/types"); } catch (e) { ui.fail(e); }
-        }}>Удалить тип</button>
+        <button className="btn sm ghost danger" onClick={async () => { if (await acts.remove()) nav("/types"); }}>Удалить тип</button>
       </div>
       {vers && <Versions id={t.id} onClose={() => setVers(false)} />}
     </div>

@@ -28,7 +28,7 @@ export function Marks({ p, onDrop }: { p: Parsed; onDrop: (k: MarkKind) => void 
 
 /** Новая задача без вида: что понято из названия, когда, часть дня, тип, список строк, сохранение. Вид — у окна на
  * компьютере и у шторки на телефоне свой. */
-export function useNewTask(today: string, day: string | null | undefined, onClose: () => void) {
+export function useNewTask(today: string, day: string | null | undefined, onClose: () => void, type?: number) {
   const ui = useUi();
   const nav = useNavigate();
   const [types] = useData(api.types);
@@ -38,7 +38,7 @@ export function useNewTask(today: string, day: string | null | undefined, onClos
   const [lines, setLines] = useState<Line[] | null>(null);
   const [d, setD] = useState<string | null>(day === undefined ? today : day);
   const [part, setPart] = useState<Part | null>(null);
-  const [typeId, setTypeId] = useState<number | "">("");
+  const [typeId, setTypeId] = useState<number | "">(type ?? "");
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
 

@@ -116,7 +116,7 @@ test("«Оплаты»: по срокам, «Оплачено» и «Отмен�
   await expect(li(page, "Домен")).toBeVisible();
   await page.goto(`/r/${reg.id}?rec=999999`);
   await expect(page.getByRole("heading", { name: "Записи нет" })).toBeVisible();
-  await page.getByRole("link", { name: "К оплатам" }).tap();
+  await page.getByRole("link", { name: "К списку" }).tap();
   await expect(li(page, "Домен")).toBeVisible();
 });
 

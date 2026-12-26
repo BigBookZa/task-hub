@@ -1,6 +1,6 @@
 // Экраны телефона на ширине 360, 390 и 430, с демо-данными и пустые, в обеих темах (замер — fit.ts): нет прокрутки вбок,
-// касание от 44px, текст от 12px, ничего не обрезано, контраст. Разделы без своего телефонного вида — только прокрутка
-// вбок и мелкий текст. Положительный контроль: нарочно испорченный экран замер обязан поймать.
+// касание от 44px, текст от 12px, ничего не обрезано, контраст. Положительный контроль: нарочно испорченный экран замер
+// обязан поймать.
 // Отдельный гейт: node build/run.mjs phone-fit (части идут одновременно).
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { fit } from "./fit";
@@ -11,13 +11,13 @@ const SHOTS = "test-results/shots-phone";
 test.setTimeout(150_000);
 test.use({ actionTimeout: 10_000 });
 
-async function run(page: Page, list: Screen[], own: boolean, state: string) {
+async function run(page: Page, list: Screen[], state: string) {
   const bad: string[] = [];
   page.on("pageerror", (e) => bad.push("ошибка скрипта: " + e.message));
   for (const [name, open] of list) {
     await open();
     await page.waitForTimeout(150);
-    bad.push(...(await fit(page, name, { own })));
+    bad.push(...(await fit(page, name)));
     await page.screenshot({ path: `${SHOTS}/${state}-${name.replace(/[^а-яёa-z0-9]+/gi, "-")}.png` });
   }
   expect(bad, bad.join("\n")).toEqual([]);
@@ -27,8 +27,7 @@ const at = (iso: string, n: number) => new Date(Date.parse(iso + "T00:00:00Z") +
 function kit(page: Page) {
   const go = async (path: string) => {
     await page.goto(path);
-    // у реестров без своего экрана открытая запись занимает весь экран, список под ней спрятан
-    await page.locator(/[?&](rec|new)=/.test(path) ? ".p-app .rcard,.p-app main.p-serv,.p-app .p-empty,.p-sheet" : ".p-app main").first().waitFor();
+    await page.locator(".p-app main").waitFor();
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   };
   const tap = (name: string | RegExp) => page.getByRole("button", { name }).first().tap();
@@ -62,7 +61,7 @@ test("свои экраны: день, новая задача, меню — с 
     ["новая задача: тип", steps("/", "Новая задача", "Тип задачи")],
     ["новые задачи списком", async () => { await go("/"); await tap("Новая задача"); await paste(page); }],
     ["ещё", steps("/more")],
-  ], true, "demo");
+  ], "demo");
 });
 
 test("свои экраны: календарь, переносы, беклог — с данными", async ({ page, request }) => {
@@ -81,7 +80,7 @@ test("свои экраны: календарь, переносы, беклог 
     ["беклог: запланировать", steps("/backlog", /^Запланировать:/)],
     ["идеи", async () => { await go("/backlog?tab=ideas"); await page.getByLabel("Новая идея").fill("Сделать лендинг для конвейера"); }],
     ["архив", steps("/backlog?tab=archive")],
-  ], true, "demo");
+  ], "demo");
 });
 
 test("свои экраны: карточка задачи и Гермес — с данными", async ({ page, request }) => {
@@ -111,7 +110,7 @@ test("свои экраны: карточка задачи и Гермес — �
         { type: "start", job: "cr1", source: "schedule", title: "Утренний дайджест", cron_id: "j1" }, { type: "state", job: "cr1", state: "wait", what: "Предложил план на завтра" });
       await page.getByTestId("hermes-strip").tap();
     }],
-  ], true, "demo");
+  ], "demo");
 });
 
 test("положительный контроль: замер ловит нарочные ошибки", async ({ page, request }) => {
@@ -158,7 +157,7 @@ test("свои экраны: оплаты и балансы — с данным�
       ["баланс вручную", steps(`${p}?rec=${kie}`)],
       ["баланс вручную: вписать", steps(`${p}?rec=${kie}`, "Вписать баланс")],
       ["нет записи", steps(p + "?rec=999999")],
-    ], true, "demo");
+    ], "demo");
   } finally { await w.close(); }
 });
 
@@ -182,7 +181,7 @@ test("свои экраны: цели — с данными", async ({ page, req
     ["цель: ещё", steps(g("rate"), "Ещё действия")],
     ["цель: удалить", steps(g("accum"), "Ещё действия", "Удалить цель")],
     ["нет цели", steps("/goals/999999")],
-  ], true, "demo");
+  ], "demo");
 });
 
 test("свои экраны: веха и форма цели — с данными", async ({ page, request }) => {
@@ -199,7 +198,7 @@ test("свои экраны: веха и форма цели — с данным
     ["новая цель: доля в реестре", async () => { await kind(/Держать уровень/, /^Откуда значение/, /^Как считать/)(); await page.locator(".p-sheet .p-li").nth(2).tap(); }],
     ["новая цель: вехи", kind(/Результат по вехам/)],
     ["правка цели", steps(g("level") + "/edit", /^Откуда значение/)],
-  ], true, "demo");
+  ], "demo");
 });
 
 test("свои экраны: справочник — с данными", async ({ page, request }) => {
@@ -224,7 +223,7 @@ test("свои экраны: справочник — с данными", async 
     ["версии", steps(a + "/compare")],
     ["версии: было", steps(a + "/compare", /^Было/)],
     ["версии: целиком", steps(a + "/compare", "Показать статью целиком")],
-  ], true, "demo");
+  ], "demo");
 });
 
 test("свои экраны: правка статьи — с данными", async ({ page, request }) => {
@@ -250,7 +249,7 @@ test("свои экраны: правка статьи — с данными", a
     ["правка статьи: закрыть", async () => { await page.getByRole("button", { name: "Закрыть" }).tap(); }],
     ["новая статья", async () => { await page.evaluate(() => localStorage.clear()); await go("/kb/new"); }],
     ["новая экспресс-справка", async () => { await go("/kb/new?kind=quick"); await page.getByLabel("Название статьи").fill("Что делать, если код из SMS не пришёл за пять минут"); }],
-  ], true, "demo");
+  ], "demo");
 });
 
 test("свои экраны: настройки, журнал, Telegram — с данными", async ({ page, request }) => {
@@ -289,14 +288,14 @@ test("свои экраны: настройки, журнал, Telegram — с �
     ["журнал: по фильтру", steps("/journal?actor=&from=telegram&days=30&q=" + encodeURIComponent("отметил"))],
     ["журнал: мои", steps("/journal?actor=me")],
     ["журнал: не нашлось", steps("/journal?q=" + encodeURIComponent("такого слова нет"))],
-  ], true, "demo");
+  ], "demo");
   bad = true;
   await run(page, [
     ["настройки: сломалось", steps("/settings")],
     ["настройки: дайджест не пришёл", sec("digests")],
     ["настройки: копия не сделана", sec("backup")],
     ["настройки: гермес молчит", sec("conn")],
-  ], true, "bad");
+  ], "bad");
 });
 
 test("свои экраны: пусто", async ({ page, request }) => {
@@ -308,7 +307,7 @@ test("свои экраны: пусто", async ({ page, request }) => {
   const one = await (await request.post("/api/goals", { data: { name: "Закрытая цель с длинным названием, которое переносится", kind: "level", target: 80 } })).json();
   await request.post(`/api/goals/${one.id}/close`, { data: { reached: false } });
   const { go, steps } = kit(page);
-  await run(page, [["справочник: пусто", () => go("/kb")]], true, "empty");
+  await run(page, [["справочник: пусто", () => go("/kb")]], "empty");
   const art = await (await request.post("/api/kb/articles", { data: { title: "Статья без текста с длинным названием, которое переносится на две строки" } })).json();
   await run(page, [
     ["день", steps("/")],
@@ -338,24 +337,157 @@ test("свои экраны: пусто", async ({ page, request }) => {
     ["настройки: гермеса нет", steps("/settings/conn")],
     ["telegram не подключён", steps("/settings/telegram")],
     ["журнал", steps("/journal")],
-  ], true, "empty");
+  ], "empty");
 });
 
-for (const state of ["demo", "empty"] as const) {
-  test(`остальные разделы не прокручиваются вбок: ${state}`, async ({ page, request }) => {
-    await request.post("/api/dev/reset", { data: { demo: state === "demo" } });
-    const { go } = kit(page);
-    const paths = ["/chains", "/templates", "/types", "/registries/new"];
-    if (state === "empty") for (const key of ["accounts", "payments"]) await request.post("/api/registries/template", { data: { key } });
-    for (const r of (await get(request, "/api/registries")).items) {
-      paths.push(`/r/${r.id}/fields`);
-      if (r.name === "Оплаты") continue; // свой экран — в проверке «оплаты и балансы»
-      paths.push(`/r/${r.id}`, `/r/${r.id}?new=1`);
-      const rec = (await get(request, `/api/registries/${r.id}/records`)).rows[0];
-      if (rec) paths.push(`/r/${r.id}/board`, `/r/${r.id}?rec=${rec.id}`);
-    }
-    const chains = await get(request, "/api/chains"), chain = (chains.items || chains)[0];
-    if (chain) paths.push(`/chains/${chain.id}`);
-    await run(page, paths.map((p): Screen => [p, () => go(p)]), false, state);
-  });
+test("свои экраны: цепочки — с данными", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  const all = (await get(request, "/api/chains")) as { id: number; name: string }[];
+  const id = (name: string) => all.find((c) => c.name.startsWith(name))!.id;
+  await request.post(`/api/chains/${id("П-05")}/archive`, { data: { archived: true } });
+  const { tap, steps } = kit(page);
+  const c = `/chains/${id("П-06")}`;
+  await run(page, [
+    ["цепочки", steps("/chains")],
+    ["цепочки: архив", steps("/chains?tab=arch")],
+    ["цепочки: новая", async () => { await steps("/chains", "Цепочка")(); for (const n of [0, 2, 4]) await page.locator(".p-sheet .p-cb").nth(n).tap(); await page.getByLabel("Название").fill("Переезд Гермеса на новый сервер"); }],
+    ["цепочки: задача не нашлась", async () => { await page.getByLabel("Найти задачу").fill("такого слова нет"); await expect(page.getByText("Ничего не найдено.")).toBeVisible(); }],
+    ["цепочка", steps(c)],
+    ["цепочка: с начала", steps(`/chains/${id("П-07")}`)],
+    ["цепочка: своя", steps(`/chains/${id("Переезд")}`)],
+    ["цепочка: в архиве", steps(`/chains/${id("П-05")}`)],
+    ["цепочка: ещё", steps(c, "Ещё действия")],
+    ["цепочка: название", steps(c, "Ещё действия", "Переименовать")],
+    ["цепочка: задача", async () => { await steps(c, "Ещё действия")(); await tap("Добавить задачу в цепочку"); await page.locator(".p-sheet .p-li").nth(3).waitFor(); }],
+    ["нет цепочки", steps("/chains/999999")],
+  ], "demo");
+});
+
+test("свои экраны: шаблоны и типы — с данными", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  const by = async (path: string, name: string) => ((await get(request, path)) as { id: number; name: string }[]).find((x) => x.name === name)!.id;
+  const tpl = `/templates/${await by("/api/templates", "Партия")}`, type = `/types/${await by("/api/types", "Регистрация аккаунтов")}`;
+  const { tap, steps } = kit(page);
+  const step = (n: number, ...then: (string | RegExp)[]) => async () => { await steps(tpl)(); await page.locator(".p-vl button.t").nth(n).tap(); for (const x of then) await tap(x); };
+  await run(page, [
+    ["шаблоны", steps("/templates")],
+    ["типы", steps("/types")],
+    ["новый шаблон", steps("/templates", "Шаблон")],
+    ["новый тип", steps("/types", "Шаблон")],
+    ["описать Гермесу", steps("/templates", "Описать Гермесу")],
+    ["шаблон", steps(tpl)],
+    ["шаблон: ещё", steps(tpl, "Ещё действия")],
+    ["шаблон: название", steps(tpl, "Ещё действия", "Название и описание")],
+    ["шаблон: удалить", steps(tpl, "Ещё действия", "Удалить шаблон")],
+    ["шаг", step(2)],
+    ["шаг: подробно", step(3, /^Сколько дней/)],
+    ["шаг: тип", step(3, /^Тип задачи/)],
+    ["шаг: статья", step(3, /^Сколько дней/, /^Статья справочника/)],
+    ["новый шаг", steps(tpl, "Добавить")],
+    ["запуск", async () => { await steps(tpl, "Запустить на дату")(); await page.getByLabel(/^Сколько/).fill("20"); await expect(page.locator(".p-sheet .p-note")).toBeVisible(); }],
+    ["запуск: веха", steps(tpl, "Запустить на дату", /^Веха цели/)],
+    ["тип", steps(type)],
+    ["тип: название", steps(type, /^Изменить название/)],
+    ["тип: оценка непонятна", async () => { await page.getByLabel(/^Оценка/).fill("долго"); await expect(page.getByText("В виде «20 мин»")).toBeVisible(); }],
+    ["тип: подсказка", steps(type, "Изменить")],
+    ["тип: пункт", async () => { await steps(type)(); await page.locator("main .p-li").first().tap(); }],
+    ["тип: удалить", steps(type, /^Изменить название/, "Удалить тип")],
+    ["нет шаблона", steps("/templates/999999")],
+    ["нет типа", steps("/types/999999")],
+  ], "demo");
+});
+
+/** Реестры демо-данных: адрес «Аккаунтов» и «Прокси», запись аккаунта. */
+async function regPaths(r: APIRequestContext) {
+  await r.post("/api/dev/reset", { data: { demo: true } });
+  const items = (await get(r, "/api/registries")).items as { id: number; name: string }[];
+  const id = (name: string) => items.find((x) => x.name === name)!.id;
+  const rows = (await get(r, `/api/registries/${id("Аккаунты")}/records`)).rows as { id: number; title: string }[];
+  return { acc: `/r/${id("Аккаунты")}`, prx: `/r/${id("Прокси")}`, rec: `/r/${id("Аккаунты")}?rec=${rows.find((x) => x.title === "acc-0707")!.id}` };
 }
+
+test("свои экраны: реестр, выбор, доска, запись — с данными", async ({ page, request }) => {
+  const { acc, prx, rec } = await regPaths(request);
+  const { go, tap, steps } = kit(page);
+  const chip = (s: string) => page.locator(".p-sheet").getByRole("button", { name: s, exact: true }).tap();
+  const some = async () => { await go(acc + "?pick=1"); for (const n of [0, 1, 3]) await page.getByRole("checkbox").nth(n).tap(); };
+  await run(page, [
+    ["реестр", steps(acc)],
+    ["реестр: действия", steps(acc, "Действия с реестром")],
+    ["реестр: фильтр", async () => { await steps(acc, "Фильтр")(); await chip("прогрев"); await chip("бан"); await expect(page.locator(".p-sheet .p-go")).toHaveText(/^Показать \d/); }],
+    ["реестр: фильтр по связи", async () => { await tap(/^Прокси:/); await page.locator(".p-sheet .p-li").nth(5).waitFor(); }],
+    ["реестр: отобрано", async () => { await steps(acc, "Фильтр")(); await chip("прогрев"); await chip("бан"); await tap(/^Группировать/); await page.locator(".p-sheet .p-li").nth(1).tap(); await tap(/^Показать \d/); await expect(page.locator(".p-gh").first()).toBeVisible(); }],
+    ["реестр: сохранить вкладкой", async () => { await tap(/^Фильтр/); await tap("Сохранить вкладкой"); }],
+    ["реестр: не нашлось", async () => { await go(acc); await page.getByLabel("Поиск по записям").fill("такого слова нет"); await expect(page.getByRole("heading", { name: "Ничего не нашлось" })).toBeVisible(); }],
+    ["реестр: новая запись", steps(acc, "Запись")],
+    ["реестр: новая запись, прокси", async () => { await steps(acc, "Запись", /^Прокси:/)(); await page.locator(".p-sheet .p-li").nth(5).waitFor(); }],
+    ["реестр: выбор", some],
+    ["реестр: выбор, статус", async () => { await some(); await tap("Статус"); }],
+    ["реестр: выбор, партия", async () => { await some(); await tap("Партия"); await page.locator(".p-sheet .p-li").nth(2).waitFor(); }],
+    ["реестр: выбор, удалить", async () => { await some(); await tap("Удалить выбранные"); }],
+    ["доска", steps(acc + "/board")],
+    ["доска: перенести", steps(acc + "/board", /^Перенести/)],
+    ["доска: колонки", steps(acc + "/board", /^колонки/)],
+    ["прокси", steps(prx)],
+    ["запись", steps(rec)],
+    ["запись: статус", steps(rec, "Сменить статус")],
+    ["запись: изменить", steps(rec, "Изменить")],
+    ["запись: удалить", steps(rec, "Удалить запись")],
+    ["нет записи реестра", steps(acc + "?rec=999999")],
+    ["нет реестра", steps("/r/999999")],
+  ], "demo");
+});
+
+test("свои экраны: поля, импорт, новый реестр — с данными", async ({ page, request }) => {
+  const { acc } = await regPaths(request);
+  const { go, tap, steps } = kit(page);
+  const field = (name: string, ...then: (string | RegExp)[]) => async () => { await go(acc + "/fields"); await tap(new RegExp(`^${name} `)); for (const x of then) await tap(x); };
+  const kind = async (name: string, re: RegExp) => { await page.getByLabel("Название").last().fill(name); await tap(/^Тип поля/); await page.locator(".p-sheet").last().locator(".p-li").filter({ hasText: re }).tap(); };
+  const csv = async (text: string) => { await steps(acc + "/import")(); await page.locator('input[type="file"]').setInputFiles({ name: "выгрузка аккаунтов за декабрь, последняя.csv", mimeType: "text/csv", buffer: Buffer.from(text) }); await expect(page.getByRole("button", { name: /^Загрузить \d/ })).toBeVisible(); };
+  await run(page, [
+    ["поля", steps(acc + "/fields")],
+    ["поля: удалить реестр", steps(acc + "/fields", "Удалить реестр")],
+    ["поле: список", field("Статус")],
+    ["поле: цвет", field("Статус", /^прогрев, цвет/)],
+    ["поле: другой тип", async () => { await field("Телефон", /^Тип поля/)(); await page.locator(".p-sheet").last().locator(".p-li").filter({ hasText: "Ссылка (URL)" }).tap(); await expect(page.locator(".p-sheet .p-note.red")).toBeVisible(); }],
+    ["поле: удалить", field("Почта", /^Удалить$/)],
+    ["новое поле: напоминание", async () => { await go(acc + "/fields"); await page.locator(".p-foot button").tap(); await kind("Продлить до", /напоминанием/); }],
+    ["новое поле: похоже на секрет", async () => { await go(acc + "/fields"); await page.locator(".p-foot button").tap(); await page.getByLabel("Название").fill("Пароль от почты"); }],
+    ["импорт", steps(acc + "/import")],
+    ["импорт: файл", () => csv("login;email;proxy;color\nacc-9001;a@mail.example;mp-ru-120;red\nacc-9002;b@mail.example;mp-ru-121;red\n")],
+    ["импорт: куда", async () => { await tap(/^Поле для «color»/); }],
+    ["импорт: пропуски", async () => { await csv("login;status\nacc-9001;готов\nacc-9002;непонятно какой статус\n"); await page.locator(".p-foot .btn.pri").tap(); await expect(page.getByRole("heading", { name: "Пропущенные строки" })).toBeVisible(); }],
+    ["импорт: список", async () => { await steps(acc + "/import", "Вставить список")(); await page.getByLabel("Список для импорта").fill("acc-9101\nacc-9102"); await expect(page.getByText("2 строки", { exact: true })).toBeVisible(); }],
+    ["новый реестр", async () => { await steps("/registries/new")(); await page.getByLabel("Название").fill("SIM-карты"); await tap("Поле"); await kind("Оператор", /^Список/); }],
+    ["новый реестр: два поля", async () => { await page.getByLabel("Новое значение").fill("МТС"); await tap("Добавить"); await page.locator(".p-sheet .p-go").tap(); await expect(page.locator("main .p-li")).toHaveCount(2); }],
+    ["новый реестр: Гермесу", async () => { await tap("Описать Гермесу"); }],
+  ], "demo");
+});
+
+test("свои экраны: цепочки, шаблоны, реестры — пусто", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: false } });
+  const { steps } = kit(page);
+  await run(page, [
+    ["цепочки", steps("/chains")],
+    ["цепочки: новая", steps("/chains", "Цепочка")],
+    ["шаблоны", steps("/templates")],
+    ["типы", steps("/types")],
+    ["новый реестр: заготовки", steps("/registries/new")],
+  ], "empty");
+  const post = async (path: string, data: object) => (await request.post(path, { data })).json();
+  const acc = (await post("/api/registries/template", { key: "accounts" })).id, own = (await post("/api/registries", { name: "Реестр с очень длинным названием, которое не помещается в шапку", fields: [{ name: "Название", kind: "text", required: true }] })).id;
+  await post(`/api/registries/${own}/records`, { values: { Название: "Запись с длинным названием, которое переносится на вторую строку списка" } });
+  const type = (await post("/api/types", { name: "Тип без подсказки" })).id;
+  const tpl = (await post("/api/templates", { name: "Шаблон с длинным названием в две строки, потому что так вышло", steps: [{ title: "Первый шаг", day_offset: 0 }] })).id;
+  await run(page, [
+    ["реестр", steps(`/r/${acc}`)],
+    ["реестр: доска", steps(`/r/${acc}/board`)],
+    ["реестр без статуса", steps(`/r/${own}`)],
+    ["реестр без статуса: выбор", steps(`/r/${own}?pick=1`)],
+    ["доске нужно поле", steps(`/r/${own}/board`)],
+    ["поля: одно", steps(`/r/${own}/fields`)],
+    ["тип без подсказки", steps(`/types/${type}`)],
+    ["шаблон: один шаг", steps(`/templates/${tpl}`)],
+    ["запуск без числа и вех", steps(`/templates/${tpl}`, "Запустить на дату")],
+  ], "empty");
+});

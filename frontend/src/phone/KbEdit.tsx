@@ -134,7 +134,7 @@ function Form({ at, art, pid, start, was: was0, onAgain }: { at: string; art: Ar
       <div className="p-foot"><button className="btn pri grow" disabled={!f.ready} onClick={f.save}>{!art ? "Сохранить первую версию" : f.textDirty ? `Сохранить версию ${art.version + 1}` : "Сохранить"}</button></div>
 
       {open === "opt" && <Options f={f} live={!!art} onClose={shut} />}
-      {open === "art" && <ArticleSheet not={art?.id} list={f.list} onClose={shut} onPick={f.refer} />}
+      {open === "art" && <ArticleSheet not={art?.id} list={f.list} onClose={shut} onPick={(a) => { if (a) f.refer(a.title); }} />}
       {(open === "leave" || open === "again") && (
         <Sheet title={open === "leave" ? "Закрыть без сохранения?" : "Начать заново?"} onClose={shut}>
           <div className="p-pad"><p className="p-ask">{!art ? "Набранное пропадёт." : open === "leave" ? "Правка пропадёт, статья останется прежней." : `Правка пропадёт, откроется нынешний текст статьи${moved ? `, версия ${art.version}` : ""}.`}</p>
@@ -188,15 +188,18 @@ function SectionSheet({ value, list, onPick, onClose }: { value: string; list: K
   );
 }
 
-/** Ссылка на другую статью: [[Название]] в место, где стоит курсор. */
-function ArticleSheet({ not, list, onPick, onClose }: { not?: number; list: KbList | undefined; onPick: (title: string) => void; onClose: () => void }) {
+/** Выбор статьи: в тексте другой статьи, у типа задачи, у шага шаблона. none — можно оставить без статьи. */
+export function ArticleSheet({ title = "Ссылка на статью", none, not, list, onPick, onClose }: {
+  title?: string; none?: boolean; not?: number; list: KbList | undefined; onPick: (a: { id: number; title: string } | null) => void; onClose: () => void;
+}) {
   const [q, setQ] = useState("");
   const items = useFindArticle(q, list, not ? [not] : []);
   return (
-    <Sheet title="Ссылка на статью" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <label className="p-srch"><Icon n="search" /><input type="search" autoComplete="off" placeholder="Найти статью…" aria-label="Найти статью" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-      {items.map((a) => <button key={a.id} className="p-li" onClick={() => { onClose(); onPick(a.title); }}><span className="p-x"><b className="w4">{a.title}</b><small>{a.kind_ru}{a.section ? ` · ${a.section}` : ""}</small></span></button>)}
-      {list && !items.length && <p className="p-lead">{q.trim() ? "Ничего не найдено." : "Других статей пока нет."}</p>}
+      {none && !q.trim() && <button className="p-li" onClick={() => { onClose(); onPick(null); }}><span className="p-x"><b className="w4">Без статьи</b></span></button>}
+      {items.map((a) => <button key={a.id} className="p-li" onClick={() => { onClose(); onPick({ id: a.id, title: a.title }); }}><span className="p-x"><b className="w4">{a.title}</b><small>{a.kind_ru}{a.section ? ` · ${a.section}` : ""}</small></span></button>)}
+      {list && !items.length && <p className="p-lead">{q.trim() ? "Ничего не найдено." : not ? "Других статей пока нет." : "В справочнике пока нет статей."}</p>}
     </Sheet>
   );
 }

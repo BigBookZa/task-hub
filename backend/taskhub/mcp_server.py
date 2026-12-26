@@ -42,6 +42,10 @@ get_record. Одну запись можно изменить самому (crea
 сказал «оплатил VPS» — найдите запись в реестре с оплатами и вызовите mark_paid: дата сдвинется на следующий
 период. Паролей, кодов и cookie в реестрах нет и не должно быть — не записывайте их.
 
+Шаблоны цепочек и типы задач (list_templates, list_types): новые — только через propose_changes (create_type —
+подсказка и чек-лист для повторяющейся задачи, create_template — шаги по порядку). День шага считается от запуска,
+первый — 0; {N} в названиях — число, которое спросят при запуске. Подходящий тип уже есть — берите его.
+
 Цели пользователя (list_goals, get_goal): накопить к сроку, держать темп за период, держать уровень или результат
 по вехам (не число, а итог: «английский до B1»; прогресс — доля отмеченных вех). «Успеваем / отстаём» считает Task
 Hub — берите его слова, не пересчитывайте. Пользователь назвал значение («за декабрь 18 постов», «пришло 80 тысяч»)
@@ -435,7 +439,11 @@ def build_mcp(SM, cfg, activity=lambda: None):
                           "кнопку. changes — список {tool, args, label}: tool — одно из изменяющих действий Task Hub "
                           "(create_task, update_task, complete_task, plan_task, move_to_backlog, archive_task, "
                           "resolve_carry, add_checklist_item, check_item, add_done_note, add_comment, link_tasks, "
-                          "run_template, reopen_task; реестры: create_record {registry, values}, update_record "
+                          "run_template, reopen_task; шаблоны: create_type {name, default_title?, hint?, checklist?: "
+                          "[{text, estimate_min?, hermes_can?}], estimate_min?, part?}, create_template {name, "
+                          "description?, steps: [{title, type? (название или id), day (от запуска, первый 0), days?, "
+                          "part?, short?, wait? (false — можно начать раньше прошлого)}]}; "
+                          "реестры: create_record {registry, values}, update_record "
                           "{record_id, values}, delete_record {record_id}, mark_paid {record_id}, create_registry "
                           "{name, fields: [{name, kind, values?, registry?}]}, add_field {registry, name, kind, "
                           "values?, target?}; цели: create_goal {name, kind: accum|rate|level|result, target, unit, direction: ge|le, "

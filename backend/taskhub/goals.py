@@ -693,6 +693,23 @@ def active_goals(db: Session) -> list[Goal]:
     return list(db.scalars(select(Goal).where(Goal.state == "active").order_by(Goal.pos, Goal.id)))
 
 
+def chain_milestones(db: Session, chain_id: int) -> list[dict]:
+    """Вехи действующих целей, к которым ведёт цепочка."""
+    goals = {g.id: g.name for g in active_goals(db)}
+    ms = db.scalars(select(Milestone).where(Milestone.goal_id.in_(goals)).order_by(Milestone.day, Milestone.id))
+    return [{"id": m.id, "name": m.name, "goal_id": m.goal_id, "goal": goals[m.goal_id]} for m in ms
+            if any(x.get("type") == "chain" and x.get("id") == chain_id for x in m.links or [])]
+
+
+def open_milestones(db: Session) -> list[dict]:
+    """Невыполненные вехи действующих целей — выбор при запуске шаблона. templates — какие шаблоны веха ещё ждёт."""
+    today = S.today(db)
+    ctx = Ctx(db, today)
+    return [{"id": m["id"], "name": m["name"], "day": m["day"], "goal_id": g.id, "goal": g.name,
+             "templates": [x["id"] for x in m["links"] if x["type"] == "template"]}
+            for g in active_goals(db) for m in evaluate(db, g, today, ctx)["milestones"] if not m["done"]]
+
+
 def main_goal(db: Session) -> Goal | None:
     return db.scalar(select(Goal).where(Goal.state == "active", Goal.is_main.is_(True)).limit(1))
 

@@ -14,6 +14,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import ops as O
 from . import services as S
 from .history import action
 from .models import Proposal, utcnow
@@ -71,11 +72,61 @@ def validate(changes) -> list[dict]:
     return out
 
 
+PART_RU = {"morning": "утро", "day": "день", "evening": "вечер"}
+
+
+def _new_type(c: dict) -> None:
+    args = c["args"]
+    c["label"] = S._title(str(args.get("name") or ""))[:200]
+    S._part(args.get("part"))
+    O._whole(args.get("estimate_min"), "estimate_min", 1, None)
+    items = "; ".join(x["text"] for x in O.type_items(args.get("checklist")))
+    rows = [("Подсказка: ", str(args.get("hint") or "").strip()), ("Чек-лист: ", items)]
+    c["inside"] = "\n".join(["Тип задачи", *(t + v for t, v in rows if v)])
+
+
+def _new_template(db: Session, i: int, items: list[dict], own: dict[str, str]) -> None:
+    c = items[i]
+    args = c["args"]
+    c["label"] = S._title(str(args.get("name") or ""))[:200]
+    steps, rows = [], ["Шаблон цепочки"]
+    for k, (raw, s) in enumerate(zip(args.get("steps") or [None], O.template_steps(args.get("steps"))), 1):
+        key = own.get(str(s["type"] or "").strip().lower(), s["type"])
+        m = REF.match(key) if isinstance(key, str) else None
+        if m:
+            src = items[int(m.group(1))] if int(m.group(1)) < i else None
+            if src is None or src["tool"] != "create_type":
+                raise S.ServiceError(f"Шаг {k}: type={key} — не раньший пункт create_type")
+            name, part = src["args"].get("default_title") or src["args"]["name"], src["args"].get("part")
+        else:
+            t = O.find_type(db, key)
+            key, name, part = (t.id, t.default_title or t.name, t.part) if t else (None, "", None)
+        steps.append({**(raw if isinstance(raw, dict) else {"title": raw}), "type": key})
+        first, last = s["day_offset"], s["day_offset"] + s["duration_days"] - 1
+        when = f"день {first}" + (f"–{last}" if last > first else "")
+        rows.append(f"{k}. {s['title'] or name} — " + ", ".join(x for x in (when, PART_RU.get(s["part"] or part or "")) if x))
+    c["args"], c["inside"] = {**args, "steps": steps}, "\n".join(rows)
+
+
+def _look_inside(db: Session, items: list[dict]) -> None:
+    """Новый тип и новый шаблон. Ошибку в шагах Гермес видит сразу, а не пользователь после «Подтвердить». Что внутри,
+    в подпись пункта не помещается, а подтверждают именно это — отдельным текстом. Тип шага запоминается по id, а
+    тип из этого же предложения — ссылкой «$N»: его название можно поправить в «Изменить»."""
+    own: dict[str, str] = {}
+    for i, c in enumerate(items):
+        if c["tool"] == "create_type":
+            _new_type(c)
+            own[c["label"].lower()] = f"${i}"
+        elif c["tool"] == "create_template":
+            _new_template(db, i, items, own)
+
+
 def create(db: Session, title: str, changes, task_id: int | None = None, source: str = "mcp",
            goal_id: int | None = None, article_id: int | None = None) -> Proposal:
     from . import kb as K
 
     items = validate(changes)
+    _look_inside(db, items)
     if article_id is None:
         article_id = next((c["args"].get("article_id") for c in items
                            if c["tool"] == "update_article" and isinstance(c["args"].get("article_id"), int)), None)
@@ -107,7 +158,7 @@ def as_dict(p: Proposal) -> dict:
             "error": p.error, "changes": [{"label": c["label"], "tool": c["tool"],
                                            "estimate_min": c["args"].get("estimate_min"),
                                            "why": c["args"].get("why") if isinstance(c["args"].get("why"), str) else None,
-                                           "diff": c.get("diff"),
+                                           "diff": c.get("diff"), "inside": c.get("inside"),
                                            "editable": next((k for k in EDITABLE_ARGS if isinstance(c["args"].get(k), str)), None)}
                                           for c in p.changes]}
 
@@ -156,6 +207,8 @@ def accept(db: Session, pid: int, skip: list[int] | None = None, edits: dict | N
                     results.append(None)
                     continue
                 args = {k: _resolve(v, results) for k, v in c["args"].items()}
+                if c["tool"] == "create_template":
+                    args["steps"] = [{**s, "type": _resolve(s.get("type"), results)} for s in args["steps"]]
                 if i in edits:
                     key = next((k for k in EDITABLE_ARGS if isinstance(c["args"].get(k), str)), None)
                     if key and edits[i].strip():

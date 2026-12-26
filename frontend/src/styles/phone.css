@@ -39,7 +39,8 @@ html.p-lock{overflow:hidden}
 .p-bar .btn{margin:0 8px 0 4px}
 .p-bar .av.l{margin-right:6px}
 .p-bar .av.l~.p-tt h1{font-size:18px}
-.p-dayb{display:inline-flex;align-items:center;gap:3px;height:44px;margin:-14px 0 -12px;padding:0;border:0;background:none;font:500 13.5px var(--font);color:var(--muted);cursor:pointer}
+.p-dayb{display:inline-flex;align-items:center;gap:3px;max-width:100%;height:44px;margin:-14px 0 -12px;padding:0;border:0;background:none;font:500 13.5px var(--font);color:var(--muted);white-space:nowrap;cursor:pointer}
+.p-dayb>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .is-phone .p-dayb svg.i{width:16px;height:16px}
 
 /* ---- кнопки ---- */
@@ -56,6 +57,7 @@ html.p-lock{overflow:hidden}
 .is-phone .btn:is(.pri,.teal,.acc):active{filter:brightness(1.15)}
 .is-phone .btn.ghost,.is-phone .btn.ghost:hover{background:none;border-color:transparent;color:var(--acc-text);padding:0 10px}
 .is-phone .btn.ghost:active{background:var(--sunk)}
+.is-phone .btn.ghost.danger{color:var(--red-text)}
 .is-phone .btn.sm{min-height:36px;padding:0 12px;font-size:14px}
 .is-phone .btn.sm::after{content:"";position:absolute;inset:-5px -1px}
 .is-phone .btn.cur{border-color:var(--ink);box-shadow:inset 0 0 0 .6px var(--ink)}
@@ -199,6 +201,8 @@ button.p-li:active,a.p-li:active{background:var(--sunk)}
 .p-sheet>.p-li:last-child::after{display:none}
 .p-li.danger,.p-li.danger>svg.i{color:var(--red-text)}
 .p-li.on{background:var(--acc-soft)}
+.p-li .p-pb{margin:8px 0 3px}
+.p-li>button.p-x{padding:9px 0;margin:-9px 0;min-height:56px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .p-more{display:flex;align-items:center;justify-content:center;min-height:48px;width:100%;border:0;background:none;color:var(--acc-text);font:500 15px var(--font);text-decoration:none;cursor:pointer}
 .is-phone .chip{padding:2px 9px;font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums}
 .p-chips{display:flex;flex-wrap:wrap;align-items:center;gap:10px 7px}
@@ -236,10 +240,12 @@ button.p-li:active,a.p-li:active{background:var(--sunk)}
 .p-bigv{font-size:30px;font-weight:700;letter-spacing:-.015em;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .p-bigv span{font-size:17px;font-weight:400;letter-spacing:0;color:var(--muted)}
 .p-hd .p-bigv{margin:12px 0}
+.p-hd.p-say p{margin-top:8px}
 .p-vrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .p-sec{padding:18px 16px 0}
 .p-hd+.p-sec{padding-top:4px}
-.p-sec.full{padding-left:0;padding-right:0}.p-sec.full>.p-sh{padding:0 16px}
+.p-hd+.p-sec.p-vs{padding-top:0}.p-vs>.p-dl{margin-top:0}
+.p-sec.full{padding-left:0;padding-right:0}.p-sec.full>.p-sh{padding:0 16px}.p-sec.full>.p-none{padding-left:16px;padding-right:16px}
 .p-sh{display:flex;align-items:center;gap:8px;min-height:32px;margin-bottom:4px}
 .p-sh h2{font-size:16px;font-weight:600}
 .p-sh .c{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
@@ -258,7 +264,8 @@ button.p-li:active,a.p-li:active{background:var(--sunk)}
 .p-dl{margin:8px 0 10px}
 .p-dl>div{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15.5px}
 .p-dl>div:last-child{border-bottom:0}
-.p-dl dt{flex:0 0 118px;color:var(--muted);font-size:14.5px}
+.p-dl dt{flex:0 0 118px;color:var(--muted);font-size:14.5px;overflow-wrap:anywhere}
+.p-dl.wd dt{flex-basis:178px}
 .p-dl dd{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
 .p-dl dd a{display:inline-flex;align-items:center;min-height:44px;margin:-8px 0}
 .is-phone .p-fold svg.i{width:20px;height:20px;color:var(--muted);transition:transform .16s ease-out}
@@ -266,6 +273,8 @@ button.p-li:active,a.p-li:active{background:var(--sunk)}
 .p-fold[aria-expanded="true"]::after{display:none}
 .p-in{padding-top:2px;padding-bottom:14px;border-bottom:1px solid var(--line);font-size:15px;color:var(--ink-2);overflow-wrap:anywhere}
 .p-in p+p{margin-top:6px}
+.p-pad>.p-fold{width:calc(100% + 32px);margin:10px -16px 0}
+.p-pad>.p-in{margin:0 -16px;padding-bottom:16px}.p-in>.field:first-child{margin-top:4px}
 .p-in ol{padding-left:22px;display:flex;flex-direction:column;gap:4px}
 .p-hint ol{padding-left:20px;display:flex;flex-direction:column;gap:4px}
 .p-hint li::marker{color:var(--acc-text);font-weight:600;font-variant-numeric:tabular-nums}
@@ -335,6 +344,11 @@ button.p-li:active,a.p-li:active{background:var(--sunk)}
 .p-vl small{display:block;font-size:13.5px;line-height:1.45;color:var(--muted)}
 .p-vl p{margin-top:4px;font-size:15px;color:var(--ink-2);overflow-wrap:anywhere}
 .p-vl .p-chips{margin-top:8px}
+.p-vl .c>.k{border-color:var(--teal);background:conic-gradient(var(--teal) 0 var(--p),var(--surface) 0)}
+.p-vl .nm>.k{color:var(--ink-2);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.p-vl button.t{position:static;width:100%;padding:0;border:0;background:none;font-family:var(--font);font-size:inherit;text-align:left;cursor:pointer}
+/* шаги цепочки и шаблона: в строке одно действие, касание — вся строка */
+.p-vl.p-steps .t::after{content:"";position:absolute;left:0;right:0;top:-11px;bottom:11px;height:auto}
 .p-opt{display:flex;gap:12px;width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise);font:16px/1.35 var(--font);color:var(--ink);text-align:left;cursor:pointer}
 .p-opt+.p-opt{margin-top:8px}
 .p-opt i{width:22px;height:22px;flex:0 0 auto;border:1.8px solid var(--line-2);border-radius:50%}
@@ -352,6 +366,60 @@ button.p-li:active,a.p-li:active{background:var(--sunk)}
 .is-phone .blab{font-size:12px}
 .is-phone .spark{height:52px;margin:12px 0}
 .is-phone .spark i{border-radius:3px 3px 0 0;background:var(--teal-seg);opacity:1}.is-phone .spark .l{background:var(--red)}
+
+/* ---- шаблоны и типы ---- */
+.p-note .p-btns{margin-top:10px}
+.p-vers section{padding:10px 0;border-bottom:1px solid var(--line)}
+.p-vers section:last-child{border-bottom:0}
+.p-vers small{font-size:13px;color:var(--muted)}
+.p-vers p{margin-top:2px;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
+
+/* ---- реестры: поиск с фильтром, выбор нескольких, доска, поля, импорт ---- */
+.p-srow{display:flex;align-items:flex-start;padding-right:8px}
+.p-srow .p-srch{flex:1;min-width:0;margin-right:4px}
+.p-srow>.p-ib{margin-top:1px}
+.p-srow>.p-ib.on{background:var(--acc-soft);color:var(--acc-text)}
+.p-flt>.av{flex:0 0 auto}
+.p-flt.her{margin:4px 16px 10px;padding-block:9px}
+.p-typing .p-flt.her{display:none}
+.p-bar+main>.p-flt.her+.p-srow{padding-top:2px}
+.p-li>.chip{flex:0 1 auto;max-width:46%;text-align:right}
+.p-refv{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 8px}
+.p-dl button.chip svg.i{width:15px;height:15px;margin:0 -4px 0 3px}
+.p-li.p-sel .bx{width:22px;height:22px;flex:0 0 auto;display:grid;place-items:center;border:1.8px solid var(--line-2);border-radius:6px;color:#fff}
+.is-phone .p-li.p-sel .bx svg.i{width:15px;height:15px;stroke-width:3;opacity:0}
+.p-li.p-sel::after{left:50px}
+.p-li.p-sel.on{background:var(--sunk)}
+.p-li.p-sel.on .bx{border-color:var(--teal);background:var(--teal)}.is-phone .p-li.p-sel.on .bx svg.i{opacity:1}
+[data-theme="dark"] .p-li.p-sel.on .bx{color:#0E1013}
+.p-brd{display:flex;gap:10px;padding:12px 16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:16px;scrollbar-width:none}
+.p-brd::-webkit-scrollbar{display:none}
+.p-brd section{flex:0 0 84%;align-self:flex-start;padding:10px;border-radius:var(--r-l);background:var(--sunk);scroll-snap-align:start}
+.p-brd h2{display:flex;justify-content:space-between;gap:8px;padding:2px 4px 10px;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.p-brd h2 span{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.p-brd .p-none{padding:0 4px 4px;color:var(--muted)}
+.p-card{display:flex;align-items:center;min-height:60px;margin-bottom:8px;padding:8px 4px 8px 13px;border:1px solid var(--line);border-radius:var(--r);background:var(--raise)}
+.p-card a{flex:1;min-width:0;margin:-8px 0;padding:8px 0;min-height:58px;display:flex;flex-direction:column;justify-content:center;color:var(--ink);text-decoration:none}
+.p-card b{font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.p-card small{font-size:13.5px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.p-fld{gap:0;padding-left:9px}
+.p-li.p-fld>.p-x{margin-left:-3px}
+.p-li.p-fld::after{left:50px}
+.p-fld.drag{z-index:2;background:var(--raise);box-shadow:var(--shadow-up)}
+.p-li>.p-ib.p-grip{margin:-4px 0;color:var(--muted);cursor:grab;touch-action:none}
+.is-phone .p-grip svg.i{stroke-width:2.2}
+.p-vals{list-style:none;margin:0;padding:0}
+.p-vals li{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-bottom:1px solid var(--line)}
+.p-vals .p-ib{margin-right:-12px}
+.is-phone .p-vals .chip svg.i{width:15px;height:15px;margin:0 -4px 0 3px}
+.p-dot{width:14px;height:14px;margin:0 4px;flex:0 0 auto;border-radius:50%}
+.p-filec{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px 10px 14px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise)}
+.p-filec b{display:block;font-weight:500;overflow-wrap:anywhere}
+.p-filec small{font-size:13px;color:var(--muted)}
+.is-phone .inp.p-paste{width:100%;margin-top:12px}
+.p-map{display:grid;grid-template-columns:minmax(0,1fr) 156px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.p-map b{display:block;font-weight:500;overflow-wrap:anywhere}
+.p-map small{display:block;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---- «Справочник»: статья крупным текстом, правка Гермеса, правка с телефона, версии ---- */
 .p-art{padding:0 16px;font-size:16.5px;line-height:1.6;overflow-wrap:anywhere}
@@ -431,6 +499,7 @@ main>.p-sug{margin:0 16px 12px}
 .p-it .p-x .chip{display:table;margin-top:4px}
 .p-it.d .p-x{color:var(--muted);text-decoration:line-through}
 .p-it.d .p-x>*{text-decoration:none}
+.p-no{flex:0 0 auto;align-self:center;min-width:24px;height:24px;margin-right:12px;border-radius:999px;background:var(--teal-soft);color:var(--teal-text);font-size:13px;font-weight:600;line-height:24px;text-align:center;font-variant-numeric:tabular-nums}
 .p-cl.sub{margin:0;padding-left:40px}
 .p-cl.sub .p-it{min-height:44px}.p-cl.sub .p-x{font-size:15px;min-height:48px;cursor:pointer}
 .p-note.did{margin:2px 16px 10px 48px;white-space:pre-wrap}
@@ -465,6 +534,12 @@ main>.p-sug{margin:0 16px 12px}
 .p-srch input::placeholder{color:var(--muted);opacity:1}
 .p-srch input::-webkit-search-cancel-button{display:none}
 .is-phone .p-srch svg.i{width:19px;height:19px}
+.p-srch .p-ib{margin-right:-12px}
+/* список под поиском в шторке: пока ищут, шторка своей высоты не меняет */
+.p-find{min-height:min(420px,50vh)}
+.p-find .p-it{padding-right:16px}.p-find .p-no{margin-right:0}
+.p-stick{position:sticky;bottom:0;z-index:1;background:var(--surface);box-shadow:0 0 0 12px var(--surface)}
+.p-stick .p-go{margin-top:12px}
 
 /* ---- «Новая задача» ---- */
 .p-cl+.p-pad{padding-top:14px}
@@ -636,76 +711,5 @@ html:has(.p-app.chat){overflow:hidden;overscroll-behavior:none;background:var(--
 .is-phone :is(.auth-err,.auth-step){font-size:15px}
 .is-phone :is(.auth-hint,.auth-note,.auth-qr small){font-size:14px}
 .is-phone .auth-qr code{font-size:14px;word-break:normal}
-
-/* ---- разделы, у которых своего экрана для телефона пока нет: экран компьютера в одну колонку (phone/Shell.tsx).
-   root — виден только список раздела, deep — только выбранная запись, card — карточка записи реестра ---- */
-.p-old,.p-old>*{min-width:0}
-.p-old .main{display:block;border:0;overflow:visible;background:none}
-.p-old :is(.scroll,.blist,.det,.tlist,.ed,.side,.lw,.sw,.tw,.fw,.list-w,.rside,.aside){overflow:visible}
-.p-old .aside{background:none}
-.p-old.card>.main,
-.p-old.deep :is(.top,.tabs,.blist,.tlist),
-.p-old.root :is(.det,.ed,.side),
-.p-old :is(.keys,.hcol,.sp,.search kbd,.crumbs){display:none}
-.p-old .field{margin-top:0}
-
-.p-old .top{flex-wrap:wrap;gap:8px;min-height:0;padding:0 16px 12px}
-.p-old .top h1{font-size:22px;white-space:normal}
-.p-old .top .sub{flex:1 0 100%;margin-top:-6px;white-space:normal;font-size:14px}
-.p-old .top .seg{order:1;flex:1 0 100%}
-.p-old .top .seg button{padding:0 4px;font-size:14px}
-.p-old .lead{padding:0 16px 12px;font-size:15px}
-.p-old .tabs{gap:20px;padding:0 16px;margin-bottom:12px;overflow-x:auto;scrollbar-width:none}
-.p-old .tabs::-webkit-scrollbar{display:none}
-.p-old :is(.tabs>a,.tabs>button,.vt>button,.vtabs .addf){flex:0 0 auto;min-height:44px;margin:0;padding:0;display:inline-flex;align-items:center;font-size:15px}
-.p-old .vkb{padding:0}
-.p-old .toolbar{padding:0 16px 12px}
-.p-old .filter{flex:1 1 auto;min-height:44px;font-size:14px}
-.p-old .filter select{flex:1;min-width:0;min-height:42px;font-size:16px}
-.p-old .search{flex:1 0 100%;width:auto;min-height:46px}
-.p-old .search input{min-height:44px;font-size:16px}
-.p-old .pop{position:fixed;z-index:19;inset:auto 0 0;width:auto;max-width:none;max-height:80vh;overflow:auto;padding:16px 16px calc(16px + var(--safe));border-radius:var(--r-l) var(--r-l) 0 0}
-
-/* цепочки, шаблоны, типы */
-.p-old .split{display:block;border-top:0}
-.p-old :is(.blist,.tlist){border:0;padding:0 8px}
-.p-old :is(.bc,.tc){margin:0;padding:12px 8px;border-radius:0;border-bottom:1px solid var(--line)}
-.p-old :is(.bc,.tc).on{background:none}
-.p-old :is(.bc .h b,.tc b){font-size:16px}
-.p-old :is(.bc p,.tc small){font-size:13px}
-.p-old :is(.det,.ed){padding:4px 16px 20px;border-top:0}
-.p-old .side{margin-top:8px;padding:16px;border:0;border-top:1px solid var(--line);background:none}
-.p-old .pipe{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)!important}
-.p-old .stp b{font-size:15px}
-.p-old .tiles{grid-template-columns:1fr 1fr}
-.p-old .sp2{grid-template-columns:28px minmax(0,1fr)}
-.p-old .sp2 .chips{grid-column:2;justify-content:flex-start}
-.p-old .sp2 .ctl{position:static;opacity:1;box-shadow:none}
-.p-old .sp2 .form{grid-column:1/-1;grid-template-columns:1fr 1fr}
-.p-old .sp2 .form .wide{grid-column:1/-1}
-.p-old .row3{grid-template-columns:1fr 1fr}
-.p-old .tcl li{grid-template-columns:auto minmax(0,1fr) auto}
-.p-old .tcl li>:first-child{grid-column:1/-1}
-
-.p-old .fw{border-top:0}
-.p-old .fcols{grid-template-columns:minmax(0,1fr);gap:16px;padding:4px 16px 20px}
-.p-old .field .seg{flex-wrap:wrap}
-
-/* чипы статей на странице реестра */
-.p-old .achip small{font-size:12px}
-/* реестры: таблица и доска прокручиваются вбок внутри себя */
-.p-old .herm{flex-wrap:wrap;margin:0 16px 12px}
-.p-old .herm>span:nth-child(2){flex:1;white-space:normal}
-.p-old .rtiles{grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 12px}
-.p-old :is(.tblw,.bw){overflow-x:auto}
-.p-old .bw{padding:0 16px 16px}
-.p-old .note-safe{padding:10px 16px}
-.p-old .panel:has(>.fl){overflow-x:auto}
-.p-old .fl{min-width:620px}
-.p-old .cell-inp{min-height:40px}
-.p-old .rnew{padding:0 16px 16px}
-.p-old :is(.tpls,.rnew2){grid-template-columns:minmax(0,1fr)}
-.p-old .rcard .ah{padding:0 16px 12px}
-.p-old .rside{padding:0 16px 16px}
 
 @media(prefers-reduced-motion:reduce){.is-phone *,.is-phone *::before,.is-phone *::after{animation-duration:.01ms!important;transition:none!important}}

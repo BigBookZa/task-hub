@@ -278,6 +278,7 @@ i.ok:after{content:"";width:6px;height:3px;border-left:1.8px solid var(--teal);b
 .conf .pwhy b{display:block;font-weight:600;color:var(--ink);margin-bottom:2px}
 .conf .pwhy p{margin:2px 0 0}
 .conf .pwhy span{color:var(--ink);font-weight:500}
+.conf .pin p{white-space:pre-line}
 .conf li .inp{flex:1;min-width:0;padding:3px 8px;font-size:13.5px}
 .conf li.off .lb,.conf li.off .inp{color:var(--muted);text-decoration:line-through}
 .conf li em{margin-left:auto;font-style:normal;color:var(--muted);font-size:12px;white-space:nowrap}

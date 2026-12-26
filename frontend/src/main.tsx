@@ -67,21 +67,6 @@ async function boot() {
   renderApp();
 }
 
-// Разделы, у которых на телефоне пока тот же экран, что на компьютере, — в одну колонку.
-const sections = (
-  <>
-    <Route path="/chains" element={<Chains />} />
-    <Route path="/chains/:id" element={<Chains />} />
-    <Route path="/templates" element={<Templates />} />
-    <Route path="/templates/:id" element={<Templates />} />
-    <Route path="/types" element={<Types />} />
-    <Route path="/types/:id" element={<Types />} />
-    <Route path="/registries/new" element={<RegistryNew />} />
-    <Route path="/r/:id/board" element={<RegistryPage mode="board" />} />
-    <Route path="/r/:id/fields" element={<RegistryPage mode="fields" />} />
-  </>
-);
-
 /** Адрес чата телефона, открытый на компьютере: здесь чат сбоку от своей страницы. */
 function FromChat() {
   const [kind, id] = (useParams().scope || "day").split(":");
@@ -91,9 +76,11 @@ function FromChat() {
 
 /** Раздел настроек телефона, открытый на компьютере: здесь все разделы на одной странице. */
 const FromSec = () => <Navigate to={`/settings#${useParams().sec}`} replace />;
+/** Импорт на телефоне — страница, здесь — окно поверх реестра. */
+const FromImport = () => <Navigate to={`/r/${useParams().id}`} replace />;
 
 function App() {
-  if (usePhone()) return <PhoneApp sections={sections} />;
+  if (usePhone()) return <PhoneApp />;
   return (
     <>
       <HermesBar />
@@ -108,7 +95,17 @@ function App() {
         <Route path="/goals/:id" element={<Goals />} />
         <Route path="/goals/:id/edit" element={<GoalForm />} />
         <Route path="/goals/:id/m/:mid" element={<Goals />} />
+        <Route path="/chains" element={<Chains />} />
+        <Route path="/chains/:id" element={<Chains />} />
+        <Route path="/templates" element={<Templates />} />
+        <Route path="/templates/:id" element={<Templates />} />
+        <Route path="/types" element={<Types />} />
+        <Route path="/types/:id" element={<Types />} />
+        <Route path="/registries/new" element={<RegistryNew />} />
         <Route path="/r/:id" element={<RegistryPage mode="table" />} />
+        <Route path="/r/:id/board" element={<RegistryPage mode="board" />} />
+        <Route path="/r/:id/fields" element={<RegistryPage mode="fields" />} />
+        <Route path="/r/:id/import" element={<FromImport />} />
         <Route path="/kb" element={<Kb />} />
         <Route path="/kb/new" element={<KbEdit />} />
         <Route path="/kb/:id" element={<Kb />} />
@@ -118,7 +115,6 @@ function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/settings/telegram" element={<Telegram />} />
         <Route path="/settings/:sec" element={<FromSec />} />
-        {sections}
         <Route path="/more" element={<Navigate to="/" replace />} />
         <Route path="/hermes" element={<Navigate to="/" replace />} />
         <Route path="/hermes/:scope" element={<FromChat />} />

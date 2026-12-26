@@ -1,5 +1,5 @@
-// Task Hub на телефоне: нижнее меню под большим пальцем, шторки, полосы «Нет связи» и «Гермес за работой». Разделы, у
-// которых своего экрана для телефона пока нет, открываются как есть, в одну колонку (PhoneShell).
+// Task Hub на телефоне: нижнее меню под большим пальцем, шторки, полосы «Нет связи» и «Гермес за работой». Экраны свои у
+// всех разделов: поля, проверки и запросы они берут со страниц компьютера, вид — отсюда.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, notify } from "../api";
@@ -8,6 +8,7 @@ import { useData } from "../components/ui";
 import { setTitleMark } from "../util";
 import PhoneBacklog from "./Backlog";
 import PhoneCarry from "./Carry";
+import PhoneChains, { PhoneChain } from "./Chains";
 import PhoneChat from "./Chat";
 import PhoneDay from "./Day";
 import PhoneGoalForm from "./GoalForm";
@@ -17,21 +18,23 @@ import PhoneKb, { PhoneArticle, PhoneCompare } from "./Kb";
 import PhoneKbEdit from "./KbEdit";
 import PhoneMore, { paintTop } from "./More";
 import { PhoneNewTask } from "./NewTask";
-import PhoneRegistry from "./Payments";
 import PhonePlanned from "./Planned";
+import PhoneRegistry from "./Registry";
+import { PhoneFields, PhoneImport, PhoneRegistryNew } from "./RegistrySetup";
 import PhoneSettings, { PhoneSettingsSec } from "./Settings";
 import { HermesStrip, NetStrip } from "./Status";
 import PhoneTask from "./Task";
 import PhoneTelegram from "./Telegram";
+import PhoneTemplates, { PhoneTemplate, PhoneType } from "./Templates";
 import { PhoneCtx, sheetOpen, useScrollMemory } from "./ui";
 import { trackKeyboard } from "./usePhone";
 
-export function PhoneApp({ sections }: { sections: ReactNode }) {
+export function PhoneApp() {
   const loc = useLocation();
   const nav = useNavigate();
   const [counts] = useData(api.counts);
   const today = counts?.today;
-  const [adding, setAdding] = useState<{ day: string | null } | { at: string | null } | null>(null);
+  const [adding, setAdding] = useState<({ day: string | null } | { at: string | null }) & { type?: number } | null>(null);
   const here = useRef(loc);
   here.current = loc;
 
@@ -67,15 +70,15 @@ export function PhoneApp({ sections }: { sections: ReactNode }) {
   }, []);
 
   /** Без аргумента — на день, открытый на экране: другой день в «Моём дне» и «Календаре», «без даты» в беклоге. */
-  const add = useCallback((day?: string | null) => {
+  const add = useCallback((day?: string | null, type?: number) => {
     const { pathname, search } = here.current;
     const at = pathname === "/" || pathname === "/planned" ? new URLSearchParams(search).get("d") : null;
-    setAdding(day !== undefined ? { day } : pathname === "/backlog" ? { day: null } : { at });
+    setAdding(day !== undefined ? { day, type } : pathname === "/backlog" ? { day: null, type } : { at, type });
   }, []);
   // «сегодня» — при показе: на мобильной связи «+» нажимают раньше, чем оно придёт, и задача уходила без даты
   const newDay = !adding || !today ? null : "day" in adding ? adding.day : adding.at && adding.at > today ? adding.at : today;
 
-  const own = /^\/(task|hermes|goals|kb|settings)\//.test(loc.pathname); // карточка, форма, чат объекта, раздел настроек — без меню внизу
+  const own = /^\/((task|hermes|goals|kb|settings|chains|templates|types|registries)\/|r\/\d+\/(fields|import))/.test(loc.pathname); // карточка, форма, чат объекта, раздел настроек — без меню внизу
   const chat = /^\/hermes(\/|$)/.test(loc.pathname); // прокручивается только лента, экран стоит
   return (
     <PhoneCtx.Provider value={{ add }}>
@@ -96,7 +99,17 @@ export function PhoneApp({ sections }: { sections: ReactNode }) {
           <Route path="/goals/:id" element={<PhoneGoal />} />
           <Route path="/goals/:id/edit" element={<PhoneGoalForm />} />
           <Route path="/goals/:id/m/:mid" element={<PhoneMilestone />} />
+          <Route path="/chains" element={<PhoneChains />} />
+          <Route path="/chains/:id" element={<PhoneChain />} />
+          <Route path="/templates" element={<PhoneTemplates on="tpl" />} />
+          <Route path="/templates/:id" element={<PhoneTemplate />} />
+          <Route path="/types" element={<PhoneTemplates on="type" />} />
+          <Route path="/types/:id" element={<PhoneType />} />
+          <Route path="/registries/new" element={<PhoneRegistryNew />} />
           <Route path="/r/:id" element={<PhoneRegistry />} />
+          <Route path="/r/:id/board" element={<PhoneRegistry board />} />
+          <Route path="/r/:id/fields" element={<PhoneFields />} />
+          <Route path="/r/:id/import" element={<PhoneImport />} />
           <Route path="/kb" element={<PhoneKb />} />
           <Route path="/kb/new" element={<PhoneKbEdit />} />
           <Route path="/kb/:id" element={<PhoneArticle />} />
@@ -106,12 +119,11 @@ export function PhoneApp({ sections }: { sections: ReactNode }) {
           <Route path="/settings" element={<PhoneSettings />} />
           <Route path="/settings/telegram" element={<PhoneTelegram />} />
           <Route path="/settings/:sec" element={<PhoneSettingsSec />} />
-          {sections}
           <Route path="*" element={<PhoneDay />} />
         </Routes>
       </div>
       {!own && <TabBar path={loc.pathname} search={loc.search} waiting={counts?.proposals || 0} onAdd={() => add()} />}
-      {adding && today && <PhoneNewTask today={today} day={newDay} onClose={() => setAdding(null)} />}
+      {adding && today && <PhoneNewTask today={today} day={newDay} type={adding.type} onClose={() => setAdding(null)} />}
     </PhoneCtx.Provider>
   );
 }

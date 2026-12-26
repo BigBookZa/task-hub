@@ -559,7 +559,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.post("/api/templates/{template_id}/run")
     def template_run(template_id: int, body: dict = Body(...), db: Session = Db):
-        ch = S.run_template(db, ME, template_id, body.get("start"), body.get("name", ""), body.get("n"))
+        ch = S.run_template(db, ME, template_id, body.get("start"), body.get("name", ""), body.get("n"),
+                            body.get("milestone_id"))
         db.commit()
         db.refresh(ch)
         return S.chain_dict(db, ch)
@@ -580,7 +581,17 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.get("/api/chains/{chain_id}")
     def chain_get(chain_id: int, db: Session = Db):
-        return S.chain_dict(db, S._get(db, Chain, chain_id, "Цепочка"))
+        from . import goals as G
+        from . import registries as R
+
+        return {**S.chain_dict(db, S._get(db, Chain, chain_id, "Цепочка")),
+                "milestones": G.chain_milestones(db, chain_id), "records": R.chain_records(db, chain_id)}
+
+    @app.patch("/api/chains/{chain_id}")
+    def chain_rename(chain_id: int, body: dict = Body(...), db: Session = Db):
+        ch = S.rename_chain(db, ME, chain_id, body.get("name", ""))
+        db.commit()
+        return S.chain_dict(db, ch)
 
     @app.post("/api/chains/{chain_id}/add")
     def chain_add(chain_id: int, body: dict = Body(...), db: Session = Db):

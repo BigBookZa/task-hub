@@ -8,8 +8,10 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Callable
 
+from sqlalchemy import select
+
 from . import services as S
-from .models import CARRY
+from .models import CARRY, TaskType
 
 
 def brief(db, t):
@@ -105,6 +107,88 @@ def run_template(db, w, template_id: int, start, name: str, n=None) -> dict:
     db.flush()
     db.refresh(ch)
     return S.chain_dict(db, ch)
+
+
+# ---------- новый тип задачи и новый шаблон цепочки: только предложением ----------
+
+STEP_KEYS = ("title", "type", "day", "days", "part", "short", "wait")
+
+
+def _whole(v, what: str, least: int, empty):
+    if v in (None, ""):
+        return empty
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        raise S.ServiceError(f"{what}: нужно целое число") from None
+    if n < least:
+        raise S.ServiceError(f"{what}: не меньше {least}")
+    return n
+
+
+def template_steps(steps) -> list[dict]:
+    """Шаги шаблона из предложения → шаги Task Hub. day — день от запуска, первый 0 (без него — последний день
+    прошлого шага); wait=false — шаг можно начать раньше, чем готов прошлый. type остаётся как прислали."""
+    if not isinstance(steps, list) or not steps:
+        raise S.ServiceError(f"steps — список шагов {{{', '.join(STEP_KEYS)}}}")
+    out: list[dict] = []
+    for k, s in enumerate(steps, 1):
+        s = {"title": s} if isinstance(s, str) else s
+        if not isinstance(s, dict):
+            raise S.ServiceError(f"Шаг {k}: ждали объект {{{', '.join(STEP_KEYS)}}}")
+        extra = [str(x) for x in s if x not in STEP_KEYS]
+        if extra:
+            raise S.ServiceError(f"Шаг {k}: нет поля {', '.join(extra)}. Можно: {', '.join(STEP_KEYS)}")
+        title, prev = str(s.get("title") or "").strip(), out[-1] if out else None
+        if not title and s.get("type") in (None, ""):
+            raise S.ServiceError(f"Шаг {k}: нужно название или тип")
+        if prev and s.get("wait") is False:
+            prev["link_hard"] = False
+        out.append({"title": title, "type": s.get("type"), "short": str(s.get("short") or ""), "link_hard": True,
+                    "day_offset": _whole(s.get("day"), f"Шаг {k}, day", 0,
+                                         prev["day_offset"] + prev["duration_days"] - 1 if prev else 0),
+                    "duration_days": _whole(s.get("days"), f"Шаг {k}, days", 1, 1), "part": S._part(s.get("part"))})
+    return out
+
+
+def type_items(checklist) -> list[dict]:
+    """Чек-лист типа из предложения: тексты или {text, estimate_min?, hermes_can?}."""
+    out = [{"text": x} if isinstance(x, str) else x for x in checklist or []]
+    if not all(isinstance(x, dict) and str(x.get("text") or "").strip() for x in out):
+        raise S.ServiceError("checklist — список пунктов: текст или {text, estimate_min?, hermes_can?}")
+    return [{**x, "text": str(x["text"]).strip(),
+             "estimate_min": _whole(x.get("estimate_min"), "Пункт, estimate_min", 1, None)} for x in out]
+
+
+def find_type(db, key) -> TaskType | None:
+    """Тип по id или по названию, без учёта регистра."""
+    if key in (None, ""):
+        return None
+    if str(key).isdigit():
+        return S._get(db, TaskType, int(key), "Тип задачи")
+    want = str(key).strip().lower()
+    t = next((x for x in db.scalars(select(TaskType)) if x.name.strip().lower() == want), None)
+    if t is None:
+        raise S.ServiceError(f"Нет типа задачи «{key}»")
+    return t
+
+
+def create_type(db, w, name: str, default_title: str = "", hint: str = "", checklist=None, estimate_min=None,
+                part=None) -> dict:
+    t = S.create_type(db, w, name, default_title, hint, type_items(checklist),
+                      _whole(estimate_min, "estimate_min", 1, None), part)
+    db.flush()
+    return {"id": t.id, "name": t.name}
+
+
+def create_template(db, w, name: str, steps: list | None = None, description: str = "") -> dict:
+    rows = []
+    for s in template_steps(steps):
+        t = find_type(db, s["type"])
+        rows.append({**s, "type_id": t.id if t else None})
+    tpl = S.create_template(db, w, name, description, rows)
+    db.flush()
+    return {"id": tpl.id, "name": tpl.name, "steps": len(rows)}
 
 
 # ---------- свои реестры ----------
@@ -291,7 +375,7 @@ def comment_article(db, w, article_id: int, text: str, task_id=None) -> dict:
 
 OPS: dict[str, Callable[..., dict]] = {f.__name__: f for f in (
     create_task, update_task, complete_task, reopen_task, plan_task, move_to_backlog, archive_task, resolve_carry,
-    add_checklist_item, check_item, add_done_note, add_comment, link_tasks, run_template,
+    add_checklist_item, check_item, add_done_note, add_comment, link_tasks, run_template, create_type, create_template,
     create_record, update_record, delete_record, mark_paid, create_registry, add_field,
     create_goal, update_goal, set_goal_value, create_milestone, update_milestone, delete_milestone,
     create_article, update_article, link_article, comment_article,

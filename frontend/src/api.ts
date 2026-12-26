@@ -26,6 +26,7 @@ export interface Rel { id: number; title: string; state: State; hard: boolean; l
 export interface Step {
   id: number; pos: number; title: string; label: string; state: State; status: string; day: string | null;
   until_day: string | null; part: Part | null; checklist: ChecklistSummary | null; waiting: Waiting[];
+  time?: string | null; done_at?: string | null;
 }
 export interface TaskFull extends TaskBrief {
   hint: Hint | null; own_hint: string | null; items: Item[];
@@ -211,6 +212,8 @@ export interface ImportResult { created: number; updated: number; skipped: numbe
 export interface DiffPiece { before: string; del: string; ins: string; after: string; missing?: boolean }
 export interface ProposalChange {
   label: string; tool: string; estimate_min: number | null; editable: string | null; why?: string | null; diff?: DiffPiece[] | null;
+  /** Что внутри нового шаблона или типа: шаги, подсказка, чек-лист. */
+  inside?: string | null;
 }
 export interface Proposal {
   id: number; title: string; task_id: number | null; goal_id?: number | null; article_id?: number | null; outcome?: string | null;
@@ -250,7 +253,12 @@ export interface ChainInfo {
   id: number; name: string; template: { id: number; name: string } | null; params: Record<string, unknown>;
   archived: boolean; created_at: string; done: number; total: number; current: string | null; carry_total: number;
   steps?: Step[];
+  /** Вехи действующих целей, к которым ведёт цепочка, и записи реестров, привязанные к ней. */
+  milestones?: { id: number; name: string; goal_id: number; goal: string }[];
+  records?: { registry_id: number; registry: string; field_id: number; count: number }[];
 }
+/** Невыполненная веха — выбор при запуске шаблона; templates — какие шаблоны она ждёт. */
+export interface OpenMilestone { id: number; name: string; day: string; goal_id: number; goal: string; templates: number[] }
 export interface TypeChecklistItem { text: string; estimate_min: number | null; hermes_can: boolean }
 export interface TaskType {
   id: number; name: string; default_title: string; hint: string; hint_version: number; checklist: TypeChecklistItem[];
@@ -502,21 +510,25 @@ export const api = {
   link: (blocker_id: number, blocked_id: number, hard = true) => req<{ id: number }>("POST", "/api/links", { blocker_id, blocked_id, hard }),
   unlink: (id: number) => req<{ ok: true }>("DELETE", `/api/links/${id}`),
   types: () => get<TaskType[]>("/api/types"),
+  type: (id: number) => get<TaskType>(`/api/types/${id}`),
   createType: (b: Partial<TaskType>) => req<TaskType>("POST", "/api/types", b),
   patchType: (id: number, b: Partial<TaskType>) => req<TaskType>("PATCH", `/api/types/${id}`, b),
   deleteType: (id: number) => req<{ ok: true }>("DELETE", `/api/types/${id}`),
   hintVersions: (id: number) => get<{ version: number; text: string; at: string; current: boolean }[]>(`/api/types/${id}/hints`),
   templates: () => get<Template[]>("/api/templates"),
+  template: (id: number) => get<Template>(`/api/templates/${id}`),
   createTemplate: (b: { name: string; description?: string; steps: TplStep[] }) => req<Template>("POST", "/api/templates", b),
   putTemplate: (id: number, b: { name?: string; description?: string; steps?: TplStep[] }) => req<Template>("PUT", `/api/templates/${id}`, b),
   deleteTemplate: (id: number) => req<{ ok: true }>("DELETE", `/api/templates/${id}`),
   preview: (id: number, start: string, n?: string) =>
     get<{ pos: number; title: string; short: string; day: string; until_day: string | null; part: Part | null }[]>(
       `/api/templates/${id}/preview` + qs({ start, n })),
-  runTemplate: (id: number, b: { start: string; name: string; n?: string | number | null }) => req<ChainInfo>("POST", `/api/templates/${id}/run`, b),
+  runTemplate: (id: number, b: { start: string; name: string; n?: string | number | null; milestone_id?: number | null }) => req<ChainInfo>("POST", `/api/templates/${id}/run`, b),
   chains: (archived = false) => get<ChainInfo[]>("/api/chains" + qs({ archived })),
   chain: (id: number) => get<ChainInfo>(`/api/chains/${id}`),
   createChain: (name: string, task_ids: number[]) => req<ChainInfo>("POST", "/api/chains", { name, task_ids }),
+  renameChain: (id: number, name: string) => req<ChainInfo>("PATCH", `/api/chains/${id}`, { name }),
+  addToChain: (id: number, task_id: number) => req<ChainInfo>("POST", `/api/chains/${id}/add`, { task_id }),
   archiveChain: (id: number, archived: boolean) => req<ChainInfo>("POST", `/api/chains/${id}/archive`, { archived }),
   journal: (p: { actor?: string; source?: string; task_id?: number; days?: number }) => get<Group[]>("/api/journal" + qs(p)),
   undo: (group: string, force = false) => req<{ group_id: string }>("POST", `/api/journal/${group}/undo`, { force }),
@@ -560,6 +572,7 @@ export const api = {
   goalValue: (id: number, b: { value: number | string; day?: string; milestone_id?: number; add?: boolean }) =>
     req<Goal>("POST", `/api/goals/${id}/value`, b),
   goalReplan: (id: number) => req<{ ok: true; state: string }>("POST", `/api/goals/${id}/replan`, {}),
+  openMilestones: () => get<OpenMilestone[]>("/api/milestones"),
   createMilestone: (gid: number, b: Record<string, unknown>) => req<Goal>("POST", `/api/goals/${gid}/milestones`, b),
   patchMilestone: (id: number, b: Record<string, unknown>) => req<Goal>("PATCH", `/api/milestones/${id}`, b),
   deleteMilestone: (id: number) => req<Goal>("DELETE", `/api/milestones/${id}`),

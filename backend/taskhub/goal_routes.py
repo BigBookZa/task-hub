@@ -98,6 +98,10 @@ def register(app: FastAPI, SM, cfg) -> None:
                            body.get("why", ""), body.get("measure"), body.get("links"))
         return one(db, gid)
 
+    @app.get("/api/milestones")
+    def milestones_open(db: Session = Db):
+        return G.open_milestones(db)
+
     @app.patch("/api/milestones/{mid}")
     def milestone_patch(mid: int, body: dict = Body(...), db: Session = Db):
         m = G.update_milestone(db, ME, mid, **body)

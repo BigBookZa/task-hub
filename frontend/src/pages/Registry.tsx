@@ -2,7 +2,7 @@
 // Вкладки — сохранённые фильтры со счётчиками, «+ Фильтр», быстрые фильтры по спискам, поиск, групповые действия.
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, type FilterCond, type RecordList, type RegField, type Registry as Reg, type Reminder } from "../api";
+import { api, type FilterCond, type RecordList, type RegField, type Registry as Reg, type RegView, type Reminder } from "../api";
 import { BalanceRows, BalCell, bmoney, CheckBtn } from "../components/Balances";
 import { Board } from "../components/reg/Board";
 import { Fields } from "../components/reg/Fields";
@@ -13,8 +13,6 @@ import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { ArticleChips } from "../components/kb";
 import { Dialog, Empty, useData, useOutside, useUi } from "../components/ui";
-import { useBack } from "../phone/ui";
-import { isPhone, usePhone } from "../phone/usePhone";
 import { DOT, initials, isRem, leftWords, money, REPEAT_RU, dayRu } from "../reg";
 import { plural, shortDay } from "../util";
 
@@ -39,6 +37,25 @@ function condText(reg: Reg, c: FilterCond) {
   if (NO_VALUE.has(c.op)) return `${f.name}: ${op}`;
   if (c.op === "within") return `${f.name}: ≤ ${c.value} дн.`;
   return `${f.name} ${c.op === "eq" ? "=" : c.op === "ne" ? "≠" : op} ${c.value}`;
+}
+
+/** Действия с реестром и отмеченными записями: значение всем сразу, удаление, вкладки, удаление реестра. */
+export function useRegActs() {
+  const ui = useUi();
+  const recs = (n: number) => `${n} ${plural(n, "запись", "записи", "записей")}`;
+  const run = async <T,>(f: () => Promise<T>, said?: (x: T) => string): Promise<T | null> => {
+    try { const x = await f(); if (said) ui.toast(said(x), { undoLast: true }); return x; } catch (e) { ui.fail(e); return null; }
+  };
+  return (reg: Reg) => ({
+    bulk: async (f: RegField, ids: number[], value: string) =>
+      !!(await run(() => api.bulkRecords(reg.id, ids, { [f.id]: value }), (r) => `Изменено ${recs(r.updated)}: ${f.name.toLowerCase()} — ${value || "пусто"}`)),
+    remove: async (ids: number[]) => !!(await run(() => api.deleteRecords(ids), () => `Удалено ${recs(ids.length)}`)),
+    addView: (name: string, filters: FilterCond[]) => run(() => api.createView(reg.id, name, filters)),
+    dropView: async (v: RegView) => !!(await run(() => api.deleteView(v.id), () => `Вкладка «${v.name}» убрана`)),
+    dropReg: async () => !!(await run(() => api.deleteRegistry(reg.id), () => `Реестр «${reg.name}» удалён`)),
+    /** Что уйдёт вместе с реестром. */
+    goes: `Удалятся ${recs(reg.count)}, поля и вкладки${reg.incoming.length ? ` и поле-ссылка в «${reg.incoming.map((b) => b.registry).join("», «")}»` : ""}. «Отменить» или журнал вернут всё.`,
+  });
 }
 
 /** «+ Фильтр»: поле, условие, значение — применить сейчас или сохранить вкладкой. */
@@ -195,8 +212,7 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
   const ui = useUi();
   const [search, setSearch] = useSearchParams();
   const recParam = search.get("rec"), newParam = search.get("new");
-  const phone = usePhone();
-  const back = useBack(`/r/${id}`);
+  const actsOf = useRegActs();
   const [reg, , regErr] = useData(() => api.registry(id), [id]);
   const [counts] = useData(api.counts);
   const today = counts?.today || new Date().toISOString().slice(0, 10);
@@ -219,15 +235,13 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
   useEffect(() => { setView(0); setQuick({}); setExtra([]); setChecked(new Set()); setSort(null); setQ(""); setCardOpen(null); setPayView("all"); }, [id]);
   useEffect(() => {
     if (newParam) { setSelState("new"); setCardOpen(true); return; }
-    if (recParam) { setSelState(Number(recParam)); setCardOpen(true); } else setSelState((s) => (s === "new" && !isPhone() ? s : null));
+    if (recParam) { setSelState(Number(recParam)); setCardOpen(true); } else setSelState((s) => (s === "new" ? s : null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recParam, newParam, id]);
   const filters = useMemo(() => [...extra, ...Object.entries(quick).filter(([, v]) => v).map(([k, v]) => ({ field_id: +k, op: "eq", value: v }))], [extra, quick]);
   const [list] = useData(() => (mode === "fields" ? Promise.resolve(null) : api.records(id, { view: view || undefined, q: qq, sort: sort ?? undefined, desc, filters })),
     [id, mode, view, qq, sort, desc, JSON.stringify(filters)]);
   const setSel = (r: number | "new" | null) => {
-    // на телефоне карточка занимает весь экран: открытая запись — шаг в истории, «назад» возвращает к таблице
-    if (phone) { if (r === null) back(); else setSearch(r === "new" ? { new: "1" } : { rec: String(r) }, { replace: sel !== null }); return; }
     setSelState(r);
     if (typeof r === "number") { setCardOpen(true); setSearch({ rec: String(r) }, { replace: true }); } else setSearch({}, { replace: true });
   };
@@ -237,8 +251,9 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
 
   const statusFields = reg.fields.filter((f) => f.kind === "status" && f.in_table).slice(0, 3);
   const narrow = columns(reg).length <= 7 || !!reg.pay;
-  const showCard = mode === "table" && (phone ? sel !== null : cardOpen ?? narrow);
-  const addNew = () => { if (phone) { setSel("new"); return; } setCardOpen(true); setSelState("new"); };
+  const showCard = mode === "table" && (cardOpen ?? narrow);
+  const addNew = () => { setCardOpen(true); setSelState("new"); };
+  const acts = actsOf(reg);
   const emptyReg = reg.count === 0;
   const one = reg.fields[0];
   const head = (
@@ -293,9 +308,7 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
             <button role="tab" aria-selected={view === v.id} className={view === v.id ? "on" : ""} onClick={() => setView(v.id)}>
               {v.name}<span>{reg.view_counts[String(v.id)] ?? 0}</span></button>
             {view === v.id && <button className="vx" title={`Убрать вкладку «${v.name}» (записи останутся)`} aria-label={`Убрать вкладку «${v.name}»`}
-              onClick={async () => {
-                try { await api.deleteView(v.id); setView(0); ui.toast(`Вкладка «${v.name}» убрана`, { undoLast: true }); } catch (er) { ui.fail(er); }
-              }}><Icon n="x" size={12} /></button>}
+              onClick={async () => { if (await acts.dropView(v)) setView(0); }}><Icon n="x" size={12} /></button>}
           </span>
         ))}
         <span className="fpw">
@@ -303,7 +316,8 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
           {pop && <FilterPop reg={reg} onClose={() => setPop(false)} onApply={async (c, save) => {
             setPop(false);
             if (save) {
-              try { const v = await api.createView(reg.id, save, [...extra, c]); setExtra([]); setView(v.id); } catch (e) { ui.fail(e); }
+              const v = await acts.addView(save, [...extra, c]);
+              if (v) { setExtra([]); setView(v.id); }
             } else setExtra([...extra, c]);
           }} />}
         </span>
@@ -334,10 +348,7 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
           {reg.fields.filter((f) => f.kind === "status" || f.kind === "tasklink").slice(0, 2).map((f) => (
             <button key={f.id} className="btn sm" onClick={() => setBulk(f)}>{f.kind === "status" ? `Сменить «${f.name.toLowerCase()}»` : `В ${f.name.toLowerCase()}`}</button>
           ))}
-          <button className="btn sm danger" onClick={async () => {
-            const n = checked.size;
-            try { await api.deleteRecords([...checked]); setChecked(new Set()); ui.toast(`Удалено ${n} ${plural(n, "запись", "записи", "записей")}`, { undoLast: true }); } catch (e) { ui.fail(e); }
-          }}>Удалить</button>
+          <button className="btn sm danger" onClick={async () => { if (await acts.remove([...checked])) setChecked(new Set()); }}>Удалить</button>
           <button className="btn sm ghost" onClick={() => setChecked(new Set())}>Снять выбор</button>
         </>)}
       </div>
@@ -385,7 +396,7 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
     <RecordCardPanel reg={reg} recId={sel} today={today} onClose={() => { setCardOpen(false); setSel(null); }} onSel={(r) => setSel(r)} />
   ) : undefined;
   return (
-    <Shell side={side} name={reg.name} fold hermes={{ scope: `registry:${reg.id}` }}>
+    <Shell side={side} fold hermes={{ scope: `registry:${reg.id}` }}>
       {head}
       {body}
       {imp && <ImportDialog reg={reg} onClose={() => setImp(false)} startPaste={!!reg.opts.empty?.paste} />}
@@ -393,10 +404,8 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
       {delReg && (
         <Dialog title={`Удалить реестр «${reg.name}»?`} onClose={() => setDelReg(false)}
           foot={<><button className="btn" onClick={() => setDelReg(false)}>Не удалять</button>
-            <button className="btn pri" onClick={async () => {
-              try { await api.deleteRegistry(reg.id); ui.toast(`Реестр «${reg.name}» удалён`, { undoLast: true }); nav("/registries/new"); } catch (e) { ui.fail(e); }
-            }}>Удалить</button></>}>
-          <p>Удалятся {reg.count} {plural(reg.count, "запись", "записи", "записей")}, поля и вкладки{reg.incoming.length ? ` и поле-ссылка в «${reg.incoming.map((b) => b.registry).join("», «")}»` : ""}. «Отменить» или журнал вернут всё.</p>
+            <button className="btn pri" onClick={async () => { if (await acts.dropReg()) nav("/registries/new"); }}>Удалить</button></>}>
+          <p>{acts.goes}</p>
         </Dialog>
       )}
     </Shell>
@@ -404,16 +413,10 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
 }
 
 function BulkDialog({ reg, f, ids, onClose }: { reg: Reg; f: RegField; ids: number[]; onClose: (ok: boolean) => void }) {
-  const ui = useUi();
+  const acts = useRegActs()(reg);
   const [v, setV] = useState(f.kind === "status" ? f.opts.values?.[0]?.v || "" : "");
   const [chains] = useData(() => (f.kind === "tasklink" ? api.chains() : Promise.resolve([])), [f.id]);
-  const go = async () => {
-    try {
-      const r = await api.bulkRecords(reg.id, ids, { [f.id]: v });
-      ui.toast(`Изменено ${r.updated} ${plural(r.updated, "запись", "записи", "записей")}: ${f.name.toLowerCase()} — ${v || "пусто"}`, { undoLast: true });
-      onClose(true);
-    } catch (e) { ui.fail(e); }
-  };
+  const go = async () => { if (await acts.bulk(f, ids, v)) onClose(true); };
   return (
     <Dialog title={`${f.name} у ${ids.length} ${plural(ids.length, "записи", "записей", "записей")}`} onClose={() => onClose(false)}
       foot={<><button className="btn" onClick={() => onClose(false)}>Отмена</button><button className="btn pri" onClick={go}>Изменить</button></>}>

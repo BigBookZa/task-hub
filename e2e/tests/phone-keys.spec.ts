@@ -1,7 +1,7 @@
 // Клавиатура iPhone и палец (1.9.1): модель Safari — iphone.ts, поддельный Hermes — playwright.chat.config.ts. Поле ввода
 // стоит на клавиатуре, шапка на месте, лента под пальцем не дёргается — и в чате, и в «Новой задаче». С 1.9.2 — шторки и
-// форма «Оплат» и «Целей», с 1.9.3 — правка статьи, с 1.9.4 — поиск в журнале и смена пароля: поле, где печатают, на виду,
-// кнопка нажимается с открытой клавиатурой.
+// форма «Оплат» и «Целей», с 1.9.3 — правка статьи, с 1.9.4 — поиск в журнале и смена пароля, с 1.9.5 — цепочки, шаблоны и
+// реестры: поле, где печатают, на виду, кнопка нажимается с открытой клавиатурой.
 import { devices, expect, test, type Page } from "@playwright/test";
 import { iphone, KB, overKeys } from "./iphone";
 
@@ -214,8 +214,10 @@ test("длинный текст в шторке: строка, где печат
   await expect(page.locator(".p-app")).toContainText("шаг 14");
 });
 
+/** Поле по началу подписи: у растущего поля в подпись попадает и набранный текст. */
+const named = (page: Page, label: string) => page.getByLabel(new RegExp("^" + label.replace(/[{}().+?*]/g, (x) => "[" + x + "]"))).last();
 /** Поле, где печатают: целиком в видимой части и не под кнопкой шторки. */
-const inSight = (page: Page, label: string) => expect.poll(() => page.getByLabel(label, { exact: true }).evaluate((e) => {
+const inSight = (page: Page, label: string) => expect.poll(() => named(page, label).evaluate((e) => {
   const v = window.visualViewport!, r = e.getBoundingClientRect(), go = e.closest(".p-sheet")?.querySelector(".p-go")?.getBoundingClientRect().top ?? 1e9;
   return [r.top >= v.offsetTop, Math.round(r.bottom) <= Math.round(Math.min(v.offsetTop + v.height, go))];
 }), { message: `«${label}» на виду` }).toEqual([true, true]);
@@ -372,6 +374,186 @@ test("поиск в журнале и смена пароля: поля и кн�
   await page.getByRole("button", { name: "Сменить пароль" }).tap();
   await expect(page.locator(".toast").filter({ hasText: "Неверный текущий пароль или код" })).toBeVisible();
   await expect(page.getByLabel("Новый, от 10 знаков")).toHaveValue("новый пароль 2");
+});
+
+/** Поле в шторке: коснулись — клавиатура открыта, поле на виду, кнопка шторки над клавиатурой. */
+async function types(page: Page, label: string, text: string) {
+  const el = named(page, label);
+  await el.tap();
+  await expect(el).toBeFocused();
+  await keys(page);
+  await expect.poll(() => overKeys(page, ".p-sheet .p-go"), { message: `«${label}»: кнопка над клавиатурой` }).toBeLessThanOrEqual(0);
+  await inSight(page, label);
+  await el.fill(text);
+  await inSight(page, label);
+}
+
+test("цепочки и шаблоны: поля шторок над клавиатурой, список под поиском виден, кнопка срабатывает сразу", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  const box = page.locator(".p-sheet");
+  const gone = async () => { await expect(box).toHaveCount(0); await hide(page); await keys(page, false); };
+  // под полем поиска, над клавиатурой и над кнопкой видна хотя бы одна строка
+  const seen = (sel: string) => expect.poll(() => page.evaluate((s) => {
+    const v = window.visualViewport!, r = document.querySelector(s)!.getBoundingClientRect(), go = document.querySelector(".p-sheet .p-go")?.getBoundingClientRect().top ?? 1e9;
+    return r.height > 0 && r.top >= v.offsetTop && r.bottom <= Math.min(v.offsetTop + v.height, go) + 1;
+  }, sel), { message: `${sel} на виду` }).toBe(true);
+
+  await page.goto("/chains");
+  await page.getByRole("button", { name: "Цепочка" }).tap();
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.iphone.kb()), "сама клавиатура не выезжает").toBe(0);
+  await types(page, "Название", "Прокси: порядок");
+  await types(page, "Найти задачу", "прокси");
+  await expect(box.locator(".p-it")).not.toHaveCount(0);
+  await seen(".p-sheet .p-it");
+  await look(page, "chain-new");
+  await box.getByRole("checkbox").first().tap();
+  await expect(box.getByRole("checkbox").first()).toHaveAttribute("aria-checked", "true");
+  await box.getByRole("button", { name: "Собрать из 1 задачи" }).tap();
+  await expect(page).toHaveURL(/\/chains\/\d+$/);
+  await gone();
+  await page.getByRole("button", { name: "Ещё действия" }).tap();
+  await box.getByRole("button", { name: "Добавить задачу в цепочку" }).tap();
+  await page.getByLabel("Найти задачу").tap();
+  await keys(page);
+  await page.getByLabel("Найти задачу").fill("копию");
+  await expect(box.locator(".p-li")).toHaveCount(1);
+  await inSight(page, "Найти задачу");
+  await seen(".p-sheet .p-li");
+  await box.locator(".p-li").tap(); // первое же касание — добавлена
+  await expect(page.locator("[data-step]")).toHaveCount(2);
+  await gone();
+
+  await page.goto("/templates/1");
+  await page.locator(".p-steps .t").nth(3).tap();
+  await types(page, "Название", "Отправить на прогрев, все {N} аккаунтов, по расписанию из справочника");
+  await types(page, "День от запуска", "2");
+  await hide(page);
+  await keys(page, false); // шторка выросла и встала на место
+  await box.getByRole("button", { name: /^Сколько дней, подпись, статья/ }).tap();
+  await types(page, "Сколько дней", "4");
+  await types(page, "Подпись в полосе цепочки", "Прогрев 4 дня");
+  await look(page, "tpl-step");
+  await box.getByRole("button", { name: "Сохранить" }).tap();
+  await expect(page.locator(".p-steps li").nth(3)).toContainText("день 2–5");
+  await gone();
+  await page.getByRole("button", { name: "Запустить на дату" }).tap();
+  await types(page, "Название", "П-08");
+  await types(page, "Сколько, {N}", "20");
+  await look(page, "tpl-run");
+  await box.getByRole("button", { name: "Запустить" }).tap();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Партия П-08");
+  await gone();
+
+  await page.goto("/types/4");
+  await page.getByRole("button", { name: "Добавить" }).tap();
+  await types(page, "Текст", "Сверить лимиты");
+  await types(page, "Оценка", "10 мин");
+  await box.getByRole("button", { name: "Добавить" }).tap();
+  await expect(page.locator("main .p-li").filter({ hasText: "Сверить лимиты" })).toBeVisible();
+  await gone();
+});
+
+test("реестр: поиск, запись, поле, импорт и новый реестр — поля над клавиатурой, набранное и место на месте", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  const box = page.locator(".p-sheet"), foot = page.locator(".p-foot");
+  const gone = async () => { await expect(box).toHaveCount(0); await hide(page); await keys(page, false); };
+  const id = (await (await request.get("/api/registries")).json()).items.find((r: { name: string }) => r.name === "Аккаунты").id;
+
+  // поиск: шапка и поле на месте, меню ушло; запись открывается первым касанием
+  await page.goto(`/r/${id}`);
+  const find = page.getByLabel("Поиск по записям");
+  await find.tap();
+  await keys(page);
+  await inSight(page, "Поиск по записям");
+  const y = await at(page, ".p-srch");
+  await find.pressSequentially("acc-0707");
+  await expect(page.locator("main .p-li[data-id]")).toHaveCount(1);
+  expect(await at(page, ".p-srch"), "поле не прыгает, пока список меняется").toBe(y);
+  expect(await at(page, ".p-bar"), "шапка у верхнего края").toBe(0);
+  await expect(menu(page)).toBeHidden();
+  await expect.poll(() => overKeys(page, "main .p-li[data-id]"), { message: "найденное над клавиатурой" }).toBeLessThanOrEqual(0);
+  await look(page, "reg-find");
+  await page.getByRole("button", { name: "Очистить поиск" }).tap();
+  await expect(find).toHaveValue("");
+  await expect(find).toBeFocused(); // клавиатура не закрылась — можно искать другое
+  await find.fill("acc-0702");
+  await expect(page.locator("main .p-li[data-id] b")).toHaveText(["acc-0702"]);
+  await page.locator("main .p-li[data-id]").tap();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("acc-0702");
+
+  // правка: текст, связь со своим поиском
+  await page.getByRole("button", { name: "Изменить" }).tap();
+  await types(page, "Почта", "a.0702@mail.example");
+  await types(page, "Телефон", "+7 900 000-07-02");
+  await hide(page);
+  await box.getByRole("button", { name: /^Прокси: / }).tap();
+  await page.getByLabel("Найти", { exact: true }).tap();
+  await keys(page);
+  await page.getByLabel("Найти", { exact: true }).fill("rs-de-04");
+  await inSight(page, "Найти");
+  await expect(box.last().locator(".p-li").first()).toContainText("rs-de-04");
+  await look(page, "rec-link");
+  await box.last().locator(".p-li").first().tap();
+  await expect(box).toHaveCount(1);
+  await keys(page, false);
+  await box.getByRole("button", { name: "Сохранить" }).tap();
+  await expect(page.locator(".p-dl")).toContainText("rs-de-04");
+  await gone();
+
+  // новое поле-список: «Добавить» рядом с полем клавиатуру не закрывает
+  await page.goto(`/r/${id}/fields`);
+  await foot.getByRole("button", { name: "Поле" }).tap();
+  await types(page, "Название", "Антидетект");
+  await hide(page);
+  await box.getByRole("button", { name: /^Тип поля: / }).tap();
+  await box.last().locator(".p-li").filter({ hasText: "Список-статус" }).tap();
+  for (const v of ["Dolphin", "AdsPower"]) {
+    await types(page, "Новое значение", v);
+    await box.getByRole("button", { name: "Добавить", exact: true }).tap();
+    await expect(page.getByLabel("Новое значение")).toHaveValue("");
+    await expect(page.getByLabel("Новое значение")).toBeFocused();
+    expect(await page.evaluate(() => window.iphone.kb()), "клавиатура открыта").toBe(KB);
+    await inSight(page, "Новое значение"); // список вырос на строку, поле не ушло под кнопку
+  }
+  await look(page, "fld-values");
+  await box.getByRole("button", { name: "Добавить поле" }).tap();
+  await expect(page.locator(".p-fld").last()).toContainText("Антидетект");
+  await gone();
+
+  // вставить список: кнопки внизу уступают место, поле растёт без своей прокрутки до предела
+  await page.goto(`/r/${id}/import`);
+  await page.getByRole("button", { name: "Вставить список" }).tap();
+  const list = page.getByLabel("Список для импорта");
+  await list.tap();
+  await keys(page);
+  await expect(foot).toBeHidden();
+  await inSight(page, "Список для импорта");
+  await list.fill("acc-9101\nacc-9102");
+  await look(page, "imp-paste");
+  await hide(page);
+  await keys(page, false);
+  await expect(foot.getByRole("button", { name: "Загрузить 2 строки" })).toBeVisible();
+
+  // новый реестр: форма на всю страницу и «Описать Гермесу»
+  await page.goto("/registries/new");
+  await page.getByLabel("Название").tap();
+  await keys(page);
+  await expect(foot).toBeHidden();
+  await inSight(page, "Название");
+  await page.getByLabel("Название").fill("SIM-карты");
+  await hide(page);
+  await expect(foot.getByRole("button", { name: "Создать реестр" })).toBeEnabled();
+  await page.getByRole("button", { name: "Описать Гермесу" }).tap();
+  await expect(named(page, "Описать Гермесу")).toBeFocused();
+  await keys(page);
+  await inSight(page, "Описать Гермесу");
+  await named(page, "Описать Гермесу").fill("SIM-карты: номер, оператор, баланс, продлить до");
+  await expect.poll(() => overKeys(page, ".p-sheet .p-go"), { message: "«Отправить» над клавиатурой" }).toBeLessThanOrEqual(0);
+  await look(page, "reg-ask");
+  await box.getByRole("button", { name: "Отправить" }).tap();
+  await expect(page).toHaveURL(/\/hermes\/registries$/);
+  await expect(talk(page).locator(".u").last()).toContainText("SIM-карты: номер, оператор");
 });
 
 test("свернулась или развернулась панель Safari — это не клавиатура: меню на месте", async ({ page }) => {

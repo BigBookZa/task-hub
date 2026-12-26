@@ -139,6 +139,7 @@ function PlainProposal({ p }: { p: Proposal }) {
           </li>
         ))}
       </ol>
+      {p.changes.map((c, i) => c.inside ? <div key={i} className="pwhy pin" data-testid="proposal-inside"><b>{texts[i] ?? c.label}</b><p>{c.inside}</p></div> : null)}
       {p.changes.some((c) => c.why) && (
         <div className="pwhy" data-testid="proposal-why"><b>Откуда даты</b>
           {p.changes.map((c, i) => c.why ? <p key={i}><span>{c.label}</span> — {c.why}</p> : null)}</div>

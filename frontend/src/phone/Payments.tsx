@@ -1,17 +1,16 @@
 // «Оплаты» на телефоне (макеты mockups/phone: payments, payment, payment-sub): платежи по срокам, «Балансы», «История
 // оплат», карточка сервиса. «Оплачено», «Следить за балансом» и значения — те же, что на компьютере (pages/Registry,
-// components/Balances). У остальных реестров своего экрана для телефона пока нет.
+// components/Balances). Карточка — у любого реестра с датой платежа, список — только у «Оплат»; остальное — в Registry.
 import { useState, type ReactNode } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { api, ApiError, type BalanceService, type PayLogRow, type RecordCard, type RecordRow, type RegField, type Registry, type Reminder, type Repeat, type Value } from "../api";
+import { Link, useSearchParams } from "react-router-dom";
+import { api, ApiError, type BalanceService, type PayLogRow, type RecordCard, type RecordRow, type Registry, type Reminder, type Repeat, type Value } from "../api";
 import { balSub, bmoney, canCheck, checkedRu, CHIPC, days, OPT_RU, Spark, useFollow } from "../components/Balances";
 import { Icon } from "../components/Icon";
-import { draftOf, FieldInput, valueOf, type Draft } from "../components/reg/FieldInput";
 import { by, when } from "../components/reg/RecordCard";
 import { useData, useUi } from "../components/ui";
-import RegistryPage from "../pages/Registry";
-import { CHIP, colorOf, dayRu, isRem, leftWords, money, numStr, REMIND, remindRu, show } from "../reg";
+import { dayRu, isRem, leftWords, money, numStr, REMIND, remindRu, show } from "../reg";
 import { ACTOR_RU, addDays, localDay, plural, shortDay, wdFull } from "../util";
+import { RecBack, RecSheet, RecTasks, Val } from "./records";
 import { Bar, Blank, Choice, DateField, Fold, Grow, PickSheet, Sheet, Tabs, Toggle, useBack, Wait } from "./ui";
 
 const PER: Record<Repeat, string> = { none: "разово", week: "в неделю", month: "в месяц", quarter: "в квартал", year: "в год" };
@@ -38,22 +37,11 @@ function usePaid(reg: Registry, today: string) {
   };
 }
 
-export default function PhoneRegistry() {
-  const id = Number(useParams().id);
-  const [sp] = useSearchParams();
-  const [reg, , err] = useData(() => api.registry(id), [id]);
-  const [counts] = useData(api.counts);
-  if (!err && (reg?.id !== id || !counts)) return <><Bar back="/more" /><main><Wait /></main></>;
-  if (!reg?.pay || !reg.opts.avatars) return <RegistryPage mode="table" />;
-  const rec = Number(sp.get("rec"));
-  return rec ? <Service key={rec} reg={reg} id={rec} today={counts!.today} /> : <Payments key={id} reg={reg} today={counts!.today} />;
-}
-
 // ---------- список ----------
 
 type Tab = "all" | "bal" | "log";
 
-function Payments({ reg, today }: { reg: Registry; today: string }) {
+export default function Payments({ reg, today }: { reg: Registry; today: string }) {
   const [sp, setSp] = useSearchParams();
   const [add, setAdd] = useState(sp.get("new") === "1");
   const [follow, setFollow] = useState<RecordCard | null>(null);
@@ -192,7 +180,7 @@ function Log({ rid, today }: { rid: number; today: string }) {
 
 type Which = "more" | "pay" | "follow" | "edit" | null;
 
-function Service({ reg, id, today }: { reg: Registry; id: number; today: string }) {
+export function Service({ reg, id, today }: { reg: Registry; id: number; today: string }) {
   const ui = useUi();
   const up = `/r/${reg.id}`;
   const back = useBack(up);
@@ -200,7 +188,7 @@ function Service({ reg, id, today }: { reg: Registry; id: number; today: string 
   const [c, , err] = useData(() => api.record(id), [id]);
   const [open, setOpen] = useState<Which>(null);
   const [busy, setBusy] = useState(false);
-  if (err instanceof ApiError && err.status === 404) return <><Bar back={up} /><main><Blank icon="card" title="Записи нет" text="Её удалили. Удалённое возвращает журнал."><Link className="btn" to={up}>К оплатам</Link><Link className="btn ghost" to="/journal?actor=me">Журнал</Link></Blank></main></>;
+  if (err instanceof ApiError && err.status === 404) return <><Bar back={up} /><main><Blank icon="card" title="Записи нет" text="Её удалили. Удалённое возвращает журнал."><Link className="btn" to={up}>К списку</Link><Link className="btn ghost" to="/journal?actor=me">Журнал</Link></Blank></main></>;
   if (c?.id !== id) return <><Bar back={up} sub={<small>{reg.name}</small>} /><main><Wait /></main><div className="p-foot" /></>;
 
   const { title, sub, mf, rf } = payFields(reg);
@@ -258,21 +246,14 @@ function Service({ reg, id, today }: { reg: Registry; id: number; today: string 
           </section>
         )}
         {extra.length > 0 && <section className="p-sec"><dl className="p-dl">{extra.map((f) => <div key={f.id}><dt>{f.name}</dt><dd className={["number", "money", "date"].includes(f.kind) ? "num" : ""}><Val f={f} c={c} today={today} /></dd></div>)}</dl></section>}
-        {c.tasks.length + c.chains.length > 0 && (
-          <section className="p-sec full"><div className="p-sh"><h2>Задачи</h2><span className="c">{c.tasks.length + c.chains.length}</span></div>
-            {c.tasks.map((t) => <Link key={t.id} className="p-li" to={`/task/${t.id}`}><span className="p-x"><b className={t.state === "done" ? "muted" : ""}>{t.title}</b><small>{t.state === "done" ? "сделана" : t.day ? (t.day === today ? "сегодня" : dayRu(t.day, today)) : "без даты"}</small></span><Icon n="right" /></Link>)}
-            {c.chains.map((h) => <Link key={"c" + h.id} className="p-li" to={`/chains/${h.id}`}><span className="p-x"><b>{h.name}</b><small>цепочка, {h.done} из {h.total}</small></span><Icon n="right" /></Link>)}
-          </section>
-        )}
+        <RecTasks c={c} today={today} />
         <section className="p-sec"><div className="p-sh"><h2>{only ? "История пополнений" : "История оплат"}</h2></div>
           {c.payments.map((p, i) => (
             <div key={p.group_id || `${p.at}-${i}`} className="p-hist"><time>{p.for ? shortDay(p.for) : when(p.at, today)}</time><span className="p-x">{p.kind === "topup" ? "Пополнено" : "Оплачено"}<small>{p.kind === "topup" ? p.text!.replace(/^пополнено: /, "") : by(p.actor, p.source)}</small></span>{p.amount && <span className="num">{p.amount}</span>}</div>
           ))}
           {!c.payments.length && <p className="p-none">{only ? "Пополнений пока не было." : "Оплат ещё не отмечали."}</p>}
         </section>
-        {reg.incoming.map((b) => ({ b, xs: c.back[String(b.field_id)] || [] })).filter((y) => y.xs.length).map(({ b, xs }) => (
-          <section key={b.field_id} className="p-sec"><div className="p-sh"><h2>{b.registry}</h2><span className="c">{xs.length}</span></div><div className="p-chips">{xs.map((y) => <Link key={y.id} className="chip" to={`/r/${b.registry_id}?rec=${y.id}`}>{y.title}</Link>)}</div></section>
-        ))}
+        <RecBack reg={reg} c={c} />
         {c.history.length > 0 && (
           <section className="p-sec full"><Fold title="История изменений">
             {c.history.map((h, i) => <div key={h.group_id + i} className={"p-hist" + (h.undone ? " gone" : "")}><time>{when(h.at, today)}</time><span className="p-x"><span>{h.actor === "me" ? "" : `${h.actor === "system" && h.source === "api" ? "Скрипт" : ACTOR_RU[h.actor]}: `}{h.summary}</span></span></div>)}
@@ -290,20 +271,10 @@ function Service({ reg, id, today }: { reg: Registry; id: number; today: string 
         </Sheet>
       )}
       {open === "pay" && <PaySheet reg={reg} card={c} onClose={shut} />}
-      {open === "edit" && <EditSheet reg={reg} card={c} onClose={shut} />}
+      {open === "edit" && <RecSheet reg={reg} card={c} title="Название и описание" sub={c.title} fields={reg.fields.filter((f) => f !== mf && f !== rf && !f.opts.sys && !f.opts.auto)} onClose={shut} />}
       {open === "follow" && <FollowSheet card={c} onClose={shut} />}
     </>
   );
-}
-
-/** Значение своего поля: список — цветом, ссылки — ссылками. */
-function Val({ f, c, today }: { f: RegField; c: RecordCard; today: string }) {
-  const v = c.data[String(f.id)], text = show(f, v, c.titles, today);
-  if (f.kind === "status") return <span className={CHIP[colorOf(f, v)!]}>{text}</span>;
-  if (f.kind === "ref") return <Link to={`/r/${f.opts.registry_id}?rec=${v}`}>{text}</Link>;
-  if (f.kind === "url" && /^https?:\/\//i.test(String(v))) return <a href={String(v)} target="_blank" rel="noreferrer noopener">{text}</a>;
-  if (f.kind === "tasklink") { const o = v as { task?: number; chain?: number }; return <Link to={o.task ? `/task/${o.task}` : `/chains/${o.chain}`}>{text}</Link>; }
-  return <>{text}</>;
 }
 
 // ---------- шторки ----------
@@ -355,30 +326,6 @@ function PaySheet({ reg, card, onClose, onDone }: { reg: Registry; card?: Record
         <button className="btn pri wide p-go" disabled={busy || (!card && !name.trim())} onClick={() => void save()}>{card ? "Сохранить" : "Добавить"}</button>
       </div>
       {other && <PickSheet title="Задача и напоминание" items={REMIND.map((v) => ({ v, label: remindRu(v) }))} value={remind} onPick={setRemind} onClose={() => setOther(false)} />}
-    </Sheet>
-  );
-}
-
-/** «Название и описание» и свои поля реестра: всё, кроме суммы, даты и баланса. */
-function EditSheet({ reg, card, onClose }: { reg: Registry; card: RecordCard; onClose: () => void }) {
-  const ui = useUi();
-  const { mf, rf } = payFields(reg);
-  const fields = reg.fields.filter((f) => f !== mf && f !== rf && !f.opts.sys && !f.opts.auto);
-  const was = (f: RegField) => draftOf(f, card.data[String(f.id)], card.titles);
-  const [d, setD] = useState<Record<number, Draft>>(() => Object.fromEntries(fields.map((f) => [f.id, was(f)])));
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    const values = Object.fromEntries(fields.filter((f) => d[f.id] !== was(f)).map((f) => [f.id, valueOf(f, d[f.id])]));
-    if (!Object.keys(values).length) { onClose(); return; }
-    setBusy(true);
-    try { await api.patchRecord(card.id, values); ui.toast("Сохранено", { undoLast: true }); onClose(); } catch (e) { ui.fail(e); setBusy(false); }
-  };
-  return (
-    <Sheet title="Название и описание" sub={card.title} onClose={onClose}>
-      <div className="p-pad">
-        {fields.map((f) => <div key={f.id} className="field"><label htmlFor={`pe-${f.id}`}>{f.name}</label><FieldInput id={`pe-${f.id}`} f={f} value={d[f.id]} onChange={(v) => setD({ ...d, [f.id]: v })} onEnter={() => void save()} onEscape={onClose} /></div>)}
-        <button className="btn pri wide p-go" disabled={busy || !String(d[reg.fields[0].id]).trim()} onClick={() => void save()}>Сохранить</button>
-      </div>
     </Sheet>
   );
 }

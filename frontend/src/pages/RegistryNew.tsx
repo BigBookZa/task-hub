@@ -2,7 +2,7 @@
 // или «Описать Гермесу» — он предложит поля карточкой «Подтвердить».
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, type FieldKind } from "../api";
+import { api, type FieldKind, type RegField, type Registry } from "../api";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { useData, useUi } from "../components/ui";
@@ -10,43 +10,54 @@ import { SECRET_RE } from "../reg";
 
 const KINDS: [FieldKind, string][] = [["text", "Текст"], ["number", "Число"], ["money", "Деньги"], ["date", "Дата"],
   ["reminder", "Дата с напоминанием"], ["status", "Список-статус"], ["flag", "Флажок"], ["url", "Ссылка (URL)"]];
-const ABOUT: Record<string, string> = {
+export const ABOUT: Record<string, string> = {
   accounts: "Логин, почта, статус по шагам конвейера, партия и прокси. Паролей не хранит.",
   proxies: "Адрес, провайдер, гео, отклик и статус проверки. Скрипты пишут результат через API.",
   payments: "VPS, прокси, антидетект, модели. «Оплачено» сдвигает дату, Гермес напоминает.",
 };
 
+/** Новый реестр без вида: свой, из заготовки или словами для Гермеса. */
+export function useNewRegistry() {
+  const ui = useUi();
+  const made = async (f: () => Promise<Registry>, said: (r: Registry) => string) => {
+    try { const r = await f(); ui.toast(said(r), { undoLast: true }); return r; } catch (e) { ui.fail(e); return null; }
+  };
+  return {
+    create: (name: string, fields: Partial<RegField>[]) => made(() => api.createRegistry(name, fields), (r) => `Реестр «${r.name}» создан`),
+    fromTemplate: (key: string) => made(() => api.fromTemplate(key), (r) => `Реестр «${r.name}» заведён — поля готовы, записей нет`),
+    /** Просьба Гермесу: ответ и поля на «Подтвердить» придут в чат реестров. */
+    ask: async (text: string) => {
+      try {
+        await api.chatSend("registries", `Заведи реестр: ${text}. Предложи название и поля через propose_changes (create_registry), сам не создавай.`);
+        window.dispatchEvent(new CustomEvent("th-chat", { detail: { scope: "registries" } }));
+        return true;
+      } catch (e) { ui.fail(e); return false; }
+    },
+  };
+}
+
 export default function RegistryNew() {
   const ui = useUi();
   const nav = useNavigate();
+  const acts = useNewRegistry();
   const [meta] = useData(api.regMeta);
   const [name, setName] = useState("");
   const [first, setFirst] = useState("Название");
   const [kind, setKind] = useState<FieldKind>("text");
   const [ask, setAsk] = useState("");
   const create = async () => {
-    try {
-      const r = await api.createRegistry(name, [{ name: first || "Название", kind, required: true }]);
-      ui.toast(`Реестр «${r.name}» создан`, { undoLast: true });
-      nav(`/r/${r.id}/fields`);
-    } catch (e) { ui.fail(e); }
+    const r = await acts.create(name, [{ name: first || "Название", kind, required: true }]);
+    if (r) nav(`/r/${r.id}/fields`);
   };
   const tpl = async (key: string) => {
-    try {
-      const r = await api.fromTemplate(key);
-      ui.toast(`Реестр «${r.name}» заведён — поля готовы, записей нет`, { undoLast: true });
-      nav(`/r/${r.id}`);
-    } catch (e) { ui.fail(e); }
+    const r = await acts.fromTemplate(key);
+    if (r) nav(`/r/${r.id}`);
   };
   const hermes = async () => {
     const text = ask.trim();
-    if (!text) return;
-    try {
-      await api.chatSend("registries", `Заведи реестр: ${text}. Предложи название и поля через propose_changes (create_registry), сам не создавай.`);
-      window.dispatchEvent(new CustomEvent("th-chat", { detail: { scope: "registries" } }));
-      setAsk("");
-      ui.toast("Гермес готовит поля — карточка «Подтвердить» появится справа");
-    } catch (e) { ui.fail(e); }
+    if (!text || !(await acts.ask(text))) return;
+    setAsk("");
+    ui.toast("Гермес готовит поля — карточка «Подтвердить» появится справа");
   };
   const has = (meta?.items.length || 0) > 0;
   return (

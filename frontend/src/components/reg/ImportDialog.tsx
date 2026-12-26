@@ -12,7 +12,9 @@ async function readText(file: File): Promise<string> {
   return utf.includes("\ufffd") ? new TextDecoder("windows-1251").decode(buf) : utf;
 }
 
-export function ImportDialog({ reg, onClose, startPaste }: { reg: Registry; onClose: () => void; startPaste?: boolean }) {
+/** Импорт без вида: файл или вставленный список, предпросмотр, какая колонка в какое поле, загрузка. onDone — всё загружено
+ * без пропусков; пропуски остаются на экране в res. */
+export function useImport(reg: Registry, onDone: () => void, startPaste?: boolean) {
   const ui = useUi();
   const [mode, setMode] = useState<"file" | "paste">(startPaste ? "paste" : "file");
   const [text, setText] = useState("");
@@ -51,10 +53,21 @@ export function ImportDialog({ reg, onClose, startPaste }: { reg: Registry; onCl
       if (r.created || r.updated) {
         ui.toast(`Импорт: ${r.created} новых${r.updated ? `, ${r.updated} обновлено` : ""}${r.skipped ? `, ${r.skipped} пропущено` : ""}`, { undoLast: true });
       }
-      if (!r.skipped) onClose();
+      if (!r.skipped) onDone();
     } catch (e) { ui.fail(e); } finally { setBusy(false); }
   };
   const used = Object.values(map).filter(Boolean).length;
+  const pickFile = async (f: File | undefined) => {
+    if (!f) return;
+    setSource(f.name); setHeader(undefined); setText(await readText(f));
+  };
+  const paste = (v: string) => { setHeader(undefined); setText(v); };
+  const to = (index: number, field: number | null) => setMap({ ...map, [String(index)]: field });
+  return { mode, setMode, text, source, pv, header, setHeader, map, to, busy, res, key, used, pickFile, paste, run };
+}
+
+export function ImportDialog({ reg, onClose, startPaste }: { reg: Registry; onClose: () => void; startPaste?: boolean }) {
+  const { mode, setMode, text, source, pv, header, setHeader, map, to, busy, res, key, used, pickFile, paste, run } = useImport(reg, onClose, startPaste);
   return (
     <Dialog title={`Импорт в «${reg.name}»`} onClose={onClose} width={760}
       foot={<>
@@ -75,16 +88,12 @@ export function ImportDialog({ reg, onClose, startPaste }: { reg: Registry; onCl
         </div>
         {mode === "file" ? (
           <label className="drop-file">
-            <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              setSource(f.name); setHeader(undefined); setText(await readText(f));
-            }} />
+            <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onChange={(e) => void pickFile(e.target.files?.[0])} />
             <b>{source || "Выберите файл"}</b><span className="muted sm">CSV или TSV, разделитель найдётся сам: «;», «,», табуляция. Первая строка — заголовки, если совпадают с полями.</span>
           </label>
         ) : (
           <textarea className="inp paste" rows={5} value={text} placeholder={"Одна строка — одна запись, например:\nmp-ru-120\nmp-ru-121\n…или строки из таблицы, скопированные из Excel"}
-            aria-label="Список для импорта" onChange={(e) => { setHeader(undefined); setText(e.target.value); }} />
+            aria-label="Список для импорта" onChange={(e) => paste(e.target.value)} />
         )}
         {pv && (<>
           <div className="imp-h">
@@ -97,7 +106,7 @@ export function ImportDialog({ reg, onClose, startPaste }: { reg: Registry; onCl
               <thead><tr>{pv.columns.map((c) => (
                 <th key={c.index}>
                   <select className="inp" aria-label={`Колонка «${c.name}»`} value={map[String(c.index)] ?? ""}
-                    onChange={(e) => setMap({ ...map, [String(c.index)]: e.target.value ? +e.target.value : null })}>
+                    onChange={(e) => to(c.index, e.target.value ? +e.target.value : null)}>
                     <option value="">не загружать</option>
                     {reg.fields.filter((f) => !f.opts.auto).map((f) => <option key={f.id} value={f.id}>→ {f.name}</option>)}
                   </select>

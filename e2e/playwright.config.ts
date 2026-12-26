@@ -28,6 +28,7 @@ export default defineConfig({
     { name: "when", testMatch: /when\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "phone", testMatch: /phone\.spec\.ts/, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
     { name: "phone-more", testMatch: /phone-more\.spec\.ts/, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+    { name: "phone-regs", testMatch: /phone-regs\.spec\.ts/, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
     { name: "phone-fit", testMatch: /phone-fit\.spec\.ts/, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
   ],
   outputDir: `test-results/${PORT}`,

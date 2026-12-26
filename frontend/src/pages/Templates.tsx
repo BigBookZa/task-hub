@@ -5,7 +5,7 @@ import { api, type Part, type Template, type TplStep } from "../api";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { DayInput, Dialog, Empty, useData, useUi } from "../components/ui";
-import { addDays, dur, longDay, PART_RU, range } from "../util";
+import { addDays, dur, longDay, PART_RU, plural, range } from "../util";
 
 export function TplTabs({ on, c }: { on: "tpl" | "types"; c?: { templates: number; types: number } }) {
   return (
@@ -16,9 +16,64 @@ export function TplTabs({ on, c }: { on: "tpl" | "types"; c?: { templates: numbe
   );
 }
 
-export default function Templates() {
+/** «день 0», «день 1–5» — когда идёт шаг, считая от запуска. */
+export const stepDay = (s: TplStep) => (s.duration_days > 1 ? `день ${s.day_offset}–${s.day_offset + s.duration_days - 1}` : `день ${s.day_offset}`);
+/** Новый шаг встаёт на последний день предыдущего. */
+export const newStep = (xs: TplStep[]): TplStep => {
+  const last = xs[xs.length - 1];
+  return { type_id: null, title: "", short: "", day_offset: last ? last.day_offset + last.duration_days - 1 : 0, duration_days: 1, part: null, link_hard: true };
+};
+
+/** Новый шаблон: с одним шагом, пустых не бывает; сразу открывается. */
+export function useNewTemplate() {
   const ui = useUi();
   const nav = useNavigate();
+  return async (name: string) => {
+    try {
+      const t = await api.createTemplate({ name, steps: [{ ...newStep([]), title: "Первый шаг" }] });
+      ui.toast(`Шаблон «${t.name}» создан`, { undoLast: true });
+      nav(`/templates/${t.id}`);
+      return true;
+    } catch (e) { ui.fail(e); return false; }
+  };
+}
+
+/** Правка и удаление шаблона. */
+export function useTemplateActs(tpl: Template) {
+  const ui = useUi();
+  const run = async (f: () => Promise<unknown>, said?: string) => {
+    try { await f(); if (said) ui.toast(said, { undoLast: true }); return true; } catch (e) { ui.fail(e); return false; }
+  };
+  return {
+    put: (b: { name?: string; description?: string; steps?: TplStep[] }, said?: string) => run(() => api.putTemplate(tpl.id, b), said),
+    remove: () => run(() => api.deleteTemplate(tpl.id), `Шаблон «${tpl.name}» удалён`),
+  };
+}
+
+/** Запуск шаблона на дату без вида: название, число, первый день, что получится, запуск. */
+export function useRun(tpl: Template, today?: string) {
+  const ui = useUi();
+  const nav = useNavigate();
+  const [name, setName] = useState("");
+  const [n, setN] = useState("");
+  const [start, setStart] = useState("");
+  const defName = `${tpl.name} ${tpl.runs + 1}`;
+  const usesN = tpl.steps.some((s) => (s.title || "").includes("{N}"));
+  const first = start || (today ? addDays(today, 1) : "");
+  const [pv] = useData(() => (first ? api.preview(tpl.id, first, n || undefined) : Promise.resolve([])), [tpl, first, n]);
+  const run = async (milestone_id?: number | null) => {
+    try {
+      const c = await api.runTemplate(tpl.id, { start: first, name: name.trim() || defName, n: n || null, milestone_id });
+      ui.toast(`Запущено: ${c.name}, ${c.total} ${plural(c.total, "задача", "задачи", "задач")}`, { undoLast: true });
+      nav(`/chains/${c.id}`);
+      return true;
+    } catch (e) { ui.fail(e); return false; }
+  };
+  return { name, setName, defName, n, setN, usesN, first, setStart, pv: pv || [], run };
+}
+
+export default function Templates() {
+  const create = useNewTemplate();
   const params = useParams();
   const [list] = useData(api.templates);
   const [counts] = useData(api.counts);
@@ -54,14 +109,7 @@ export default function Templates() {
         )}
       </div>
       {making && <NameDialog title="Новый шаблон цепочки" label="Название" placeholder="Партия" onClose={() => setMaking(false)}
-        onSave={async (name) => {
-          try {
-            const t = await api.createTemplate({ name, steps: [{ type_id: null, title: "Первый шаг", short: "", day_offset: 0, duration_days: 1, part: null, link_hard: true }] });
-            ui.toast(`Шаблон «${t.name}» создан`, { undoLast: true });
-            setMaking(false);
-            nav(`/templates/${t.id}`);
-          } catch (e) { ui.fail(e); }
-        }} />}
+        onSave={async (name) => { if (await create(name)) setMaking(false); }} />}
     </Shell>
   );
 }
@@ -78,13 +126,10 @@ export function NameDialog({ title, label, placeholder, onSave, onClose }: {
   );
 }
 
-const when = (s: TplStep) => {
-  const d = s.duration_days > 1 ? `день ${s.day_offset}–${s.day_offset + s.duration_days - 1}` : `день ${s.day_offset}`;
-  return s.part ? `${d} · ${PART_RU[s.part]}` : d;
-};
+const when = (s: TplStep) => (s.part ? `${stepDay(s)} · ${PART_RU[s.part]}` : stepDay(s));
 
 function Editor({ tpl }: { tpl: Template }) {
-  const ui = useUi();
+  const acts = useTemplateActs(tpl);
   const nav = useNavigate();
   const [types] = useData(api.types);
   const [kbl] = useData(api.kb);
@@ -95,12 +140,8 @@ function Editor({ tpl }: { tpl: Template }) {
   useEffect(() => { setSteps(tpl.steps); setName(tpl.name); setDesc(tpl.description); }, [tpl]);
   const dirty = JSON.stringify(steps) !== JSON.stringify(tpl.steps);
 
-  const saveMeta = async (b: { name?: string; description?: string }) => {
-    try { await api.putTemplate(tpl.id, b); } catch (e) { ui.fail(e); }
-  };
-  const saveSteps = async () => {
-    try { await api.putTemplate(tpl.id, { steps }); setOpen(null); ui.toast("Шаги сохранены", { undoLast: true }); } catch (e) { ui.fail(e); }
-  };
+  const saveMeta = (b: { name?: string; description?: string }) => void acts.put(b);
+  const saveSteps = async () => { if (await acts.put({ steps }, "Шаги сохранены")) setOpen(null); };
   const upd = (i: number, p: Partial<TplStep>) => setSteps((xs) => xs.map((s, k) => (k === i ? { ...s, ...p } : s)));
   const moveStep = (i: number, d: number) => setSteps((xs) => { const a = [...xs]; [a[i], a[i + d]] = [a[i + d], a[i]]; return a; });
 
@@ -112,7 +153,7 @@ function Editor({ tpl }: { tpl: Template }) {
       <div className="toolbar" style={{ padding: "0 0 12px" }}>
         <b style={{ fontWeight: 600 }}>Шаги</b><span className="muted">{steps.length}</span><span className="sp" />
         {dirty && <><button className="btn sm" onClick={() => { setSteps(tpl.steps); setOpen(null); }}>Отменить</button><button className="btn sm pri" onClick={saveSteps}>Сохранить шаги</button></>}
-        <button className="btn sm" onClick={() => { setSteps((xs) => [...xs, { type_id: null, title: "", short: "", day_offset: xs.length ? xs[xs.length - 1].day_offset + xs[xs.length - 1].duration_days - 1 : 0, duration_days: 1, part: null, link_hard: true }]); setOpen(steps.length); }}>+ Шаг</button>
+        <button className="btn sm" onClick={() => { setSteps((xs) => [...xs, newStep(xs)]); setOpen(steps.length); }}>+ Шаг</button>
       </div>
       <div className="steps">
         {steps.map((s, i) => {
@@ -164,39 +205,22 @@ function Editor({ tpl }: { tpl: Template }) {
         })}
       </div>
       <div style={{ marginTop: 24 }}>
-        <button className="btn sm ghost danger" onClick={async () => {
-          try { await api.deleteTemplate(tpl.id); ui.toast(`Шаблон «${tpl.name}» удалён`, { undoLast: true }); nav("/templates"); } catch (e) { ui.fail(e); }
-        }}>Удалить шаблон</button>
+        <button className="btn sm ghost danger" onClick={async () => { if (await acts.remove()) nav("/templates"); }}>Удалить шаблон</button>
       </div>
     </div>
   );
 }
 
 function Run({ tpl, today }: { tpl: Template; today?: string }) {
-  const ui = useUi();
-  const nav = useNavigate();
-  const [name, setName] = useState("");
-  const [n, setN] = useState("");
-  const [start, setStart] = useState("");
-  const defName = `${tpl.name} ${tpl.runs + 1}`;
-  const usesN = tpl.steps.some((s) => (s.title || "").includes("{N}"));
-  const first = start || (today ? addDays(today, 1) : "");
-  const [pv] = useData(() => (first ? api.preview(tpl.id, first, n || undefined) : Promise.resolve([])), [tpl, first, n]);
-  const run = async () => {
-    try {
-      const c = await api.runTemplate(tpl.id, { start: first, name: name.trim() || defName, n: n || null });
-      ui.toast(`Запущено: ${c.name}, ${c.total} задач`, { undoLast: true });
-      nav(`/chains/${c.id}`);
-    } catch (e) { ui.fail(e); }
-  };
+  const { name, setName, defName, n, setN, usesN, first, setStart, pv, run } = useRun(tpl, today);
   return (
     <aside className="side">
       <h2>Запустить на дату</h2>
       <div className="field"><label htmlFor="r-name">Название цепочки</label><input id="r-name" className="inp" value={name} placeholder={defName} onChange={(e) => setName(e.target.value)} /></div>
       {usesN && <div className="field"><label htmlFor="r-n">Сколько ({"{N}"})</label><input id="r-n" className="inp num" inputMode="numeric" value={n} placeholder="20" onChange={(e) => setN(e.target.value)} /></div>}
       <div className="field"><label htmlFor="r-day">Первый день{first ? ` · ${longDay(first)}` : ""}</label><DayInput id="r-day" today={today || ""} value={first} onPick={setStart} /></div>
-      <div className="pv">{(pv || []).map((p) => <div key={p.pos}><span>{p.title}</span><span>{range(p.day, p.until_day)}{p.part ? " " + PART_RU[p.part] : ""}</span></div>)}</div>
-      <button className="btn pri wide" style={{ marginTop: 14 }} disabled={!first} onClick={run}>Запустить на дату</button>
+      <div className="pv">{pv.map((p) => <div key={p.pos}><span>{p.title}</span><span>{range(p.day, p.until_day)}{p.part ? " " + PART_RU[p.part] : ""}</span></div>)}</div>
+      <button className="btn pri wide" style={{ marginTop: 14 }} disabled={!first} onClick={() => void run()}>Запустить на дату</button>
       <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>Каждый шаг станет задачей своего типа с подсказкой и чек-листом, шаги свяжутся «блокирует». Запуск можно откатить из журнала.</p>
     </aside>
   );

@@ -14,7 +14,7 @@ from . import clock
 from .history import action, jsonable
 from .models import (
     ARCHIVED, BACKLOG, CARRY, DONE, PARTS, PLANNED, Chain, ChainTemplate, Change, ChecklistItem, Comment, HintVersion,
-    Link, Setting, Task, TaskType, TemplateStep, utcnow,
+    Link, Milestone, Setting, Task, TaskType, TemplateStep, utcnow,
 )
 
 
@@ -935,6 +935,15 @@ def create_template(db: Session, who: Who, name: str, description: str = "", ste
     return tpl
 
 
+def _drop_steps(db: Session, tpl: ChainTemplate) -> None:
+    """Удалить шаги по одному разу: останься они в tpl.steps, их удалило бы ещё раз вместе с шаблоном, и в журнал они
+    попали бы дважды."""
+    for s in list(tpl.steps):
+        db.delete(s)
+    db.flush()
+    db.expire(tpl, ["steps"])
+
+
 def update_template(db: Session, who: Who, template_id: int, name: str | None = None, description: str | None = None,
                     steps: list[dict] | None = None) -> ChainTemplate:
     tpl = _get(db, ChainTemplate, template_id, "Шаблон")
@@ -944,10 +953,7 @@ def update_template(db: Session, who: Who, template_id: int, name: str | None = 
         if description is not None:
             tpl.description = description
         if steps is not None:
-            for s in list(tpl.steps):
-                db.delete(s)
-            db.flush()
-            tpl.steps.clear()
+            _drop_steps(db, tpl)
             _make_steps(db, tpl, steps)
     return tpl
 
@@ -957,9 +963,7 @@ def delete_template(db: Session, who: Who, template_id: int) -> None:
     with _act(db, who, "templates.delete", f"Удалил шаблон «{tpl.name}»"):
         for c in db.scalars(select(Chain).where(Chain.template_id == tpl.id)):
             c.template_id = None
-        for s in list(tpl.steps):
-            db.delete(s)
-        db.flush()
+        _drop_steps(db, tpl)
         db.delete(tpl)
 
 
@@ -979,16 +983,30 @@ def preview_template(db: Session, template_id: int, start, n=None) -> list[dict]
     return out
 
 
-def run_template(db: Session, who: Who, template_id: int, start, name: str, n=None) -> Chain:
-    """Запуск шаблона на дату: цепочка, задача на каждый шаг (тип, подсказка, чек-лист), связи «блокирует»."""
+def _lead_to(ms: Milestone, tpl: ChainTemplate, chain: Chain) -> None:
+    """Запущенная цепочка ведёт к вехе: встаёт на место «ещё не запущенного» шаблона (сначала — с тем же названием),
+    а если его в вехе нет — добавляется к привязкам."""
+    links = [dict(x) for x in ms.links or []]
+    same = [i for i, x in enumerate(links) if x.get("type") == "template" and x.get("id") == tpl.id]
+    at = next((i for i in same if links[i].get("label") == chain.name), same[0] if same else len(links))
+    links[at:at + 1] = [{"type": "chain", "id": chain.id}]
+    ms.links = links
+
+
+def run_template(db: Session, who: Who, template_id: int, start, name: str, n=None, milestone_id=None) -> Chain:
+    """Запуск шаблона на дату: цепочка, задача на каждый шаг (тип, подсказка, чек-лист), связи «блокирует».
+    milestone_id — веха цели, к которой ведёт цепочка: привязка в том же действии, «Откатить» снимает и её."""
     tpl = _get(db, ChainTemplate, template_id, "Шаблон")
+    ms = _get(db, Milestone, milestone_id, "Веха") if milestone_id else None
     name = _title(name)[:200]
     plan = preview_template(db, template_id, start, n)
     with _act(db, who, "templates.run", f"Запустил шаблон «{tpl.name}» как {name}",
-              f"{len(plan)} задач со связями «блокирует», с {_day(start):%d.%m}"):
+              f"{len(plan)} задач со связями «блокирует», с {_day(start):%d.%m}" + (f", к вехе «{ms.name}»" if ms else "")):
         ch = Chain(name=name, template_id=tpl.id, params={"N": n} if n not in (None, "") else {})
         db.add(ch)
         db.flush()
+        if ms is not None:
+            _lead_to(ms, tpl, ch)
         prev: tuple[Task, TemplateStep] | None = None
         for s, p in zip(tpl.steps, plan):
             t = Task(title=p["title"][:300], state=PLANNED, day=date.fromisoformat(p["day"]),
@@ -1024,7 +1042,8 @@ def chain_steps(db: Session, ch: Chain) -> list[dict]:
         else:
             status = t.state
         out.append({"id": t.id, "pos": k + 1, "title": t.title, "label": t.step_label or t.title, "state": t.state,
-                    "status": status, "day": jsonable(t.day), "until_day": jsonable(t.until_day), "part": t.part,
+                    "status": status, "day": jsonable(t.day), "until_day": jsonable(t.until_day), "part": t.part, "time": t.time,
+                    "done_at": _dt(t.done_at) if t.state == DONE else None,
                     "checklist": checklist_summary(t.checklist), "waiting": waits})
     return out
 
@@ -1071,6 +1090,15 @@ def add_to_chain(db: Session, who: Who, chain_id: int, task_id: int, hard: bool 
         t.chain_id, t.chain_pos = ch.id, (last.chain_pos or 0) + 1 if last else 1
         if last is not None and last.id != t.id:
             link_tasks(db, who, last.id, t.id, hard)
+    return ch
+
+
+def rename_chain(db: Session, who: Who, chain_id: int, name: str) -> Chain:
+    ch = _get(db, Chain, chain_id, "Цепочка")
+    name = _title(name)[:200]
+    if name != ch.name:
+        with _act(db, who, "chains.rename", f"Переименовал цепочку «{ch.name}» в «{name}»"):
+            ch.name = name
     return ch
 
 

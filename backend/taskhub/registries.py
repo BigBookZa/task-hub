@@ -983,6 +983,17 @@ def backlinks(db: Session, rid: int) -> dict[int, dict[str, list[dict]]]:
     return out
 
 
+def chain_records(db: Session, chain_id: int) -> list[dict]:
+    """Реестры, где есть записи этой цепочки: поле «ссылка на задачу или цепочку» и сколько записей."""
+    out = []
+    for f in db.scalars(select(RegField).where(RegField.kind == "tasklink").order_by(RegField.registry_id, RegField.pos)):
+        n = sum(((r.data or {}).get(str(f.id)) or {}).get("chain") == chain_id for r in _rows(db, f.registry_id))
+        if n:
+            out.append({"registry_id": f.registry_id, "registry": get_registry(db, f.registry_id).name, "field_id": f.id,
+                        "count": n})
+    return out
+
+
 def ref_titles(db: Session, fields: list[RegField], recs: list[Record]) -> dict[str, str]:
     """Названия записей, на которые ссылаются поля, и задач/цепочек — чтобы таблица не ходила за каждой."""
     want: dict[int, set[int]] = {}
@@ -1157,8 +1168,15 @@ def _parse(text: str) -> tuple[list[list[str]], str]:
     return [[c.strip() for c in r] for r in rows], delim
 
 
+# чужие выгрузки подписывают колонки по-английски: login — это «Логин», proxy — «Прокси»
+_HEADERS = {"login": "логин", "user": "логин", "username": "логин", "email": "почта", "e-mail": "почта", "mail": "почта", "phone": "телефон",
+            "proxy": "прокси", "status": "статус", "comment": "комментарий", "comments": "комментарий", "note": "заметка", "notes": "заметка",
+            "date": "дата", "price": "сумма", "amount": "сумма", "country": "страна", "city": "город", "provider": "провайдер", "service": "сервис"}
+
+
 def _guess(fields: list[RegField], name: str) -> int | None:
     n = name.strip().lower()
+    n = _HEADERS.get(n, n)
     for f in fields:
         if f.name.lower() == n:
             return f.id

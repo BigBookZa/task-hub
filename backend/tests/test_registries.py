@@ -329,6 +329,11 @@ def test_paste_list_one_line_one_record(client):
     out = client.post(f"/api/registries/{reg['id']}/import", json={"text": text, "header": False,
                                                                    "mapping": {"0": fid(reg, "Имя")}}).json()
     assert out["created"] == 3
+    # заголовки по-английски, как в чужих выгрузках: своё поле находится, незнакомая колонка остаётся без поля
+    en = mk(client, "Кабинеты", [{"name": "Логин", "unique": True}, {"name": "Почта"}, {"name": "Прокси"}])
+    pv = client.post(f"/api/registries/{en['id']}/import/preview", json={"text": "login,Email,proxy,color\na1,a@m,px,red\n"}).json()
+    assert pv["header"] is True and pv["total"] == 1
+    assert [c["field_id"] for c in pv["columns"]] == [fid(en, "Логин"), fid(en, "Почта"), fid(en, "Прокси"), None]
     # обязательный список-статус: новая запись без него получает первое значение, явная очистка — ошибка
     acc = mk(client, "Аккаунты", [{"name": "Логин", "unique": True},
                                   {"name": "Статус", "kind": "status", "required": True, "opts": {"values": ["подготовка", "готов"]}}])

@@ -180,7 +180,7 @@ def undo_group(db: Session, group_id: str, actor: str = "me", source: str = "web
         raise UndoError("Это действие уже откачено")
 
     conflicts: list[dict] = []
-    deletes, sets, inserts = [], [], []
+    deletes, sets, inserts = [], [], {}
     for ch in changes:
         model = TRACKED[ch.entity]
         obj = db.get(model, _pk_value(model, ch.entity_id))
@@ -224,14 +224,15 @@ def undo_group(db: Session, group_id: str, actor: str = "me", source: str = "web
         elif ch.op == "delete":
             if obj is not None:
                 continue
-            inserts.append((model, ch.before or {}))
+            # по одному разу: до 1.9.5 удаление шаблона записывало его шаги дважды
+            inserts[ch.entity, ch.entity_id] = (model, ch.before or {})
 
     if conflicts and not force:
         raise UndoConflict(conflicts)
 
     first = changes[-1]
     with action(db, actor, source, f"Откат: {first.summary}", tool=tool, undo_of=group_id) as act:
-        for model, data in sorted(inserts, key=lambda x: (RANK.get(x[0].__tablename__, 9), x[1].get("parent_id") is not None)):
+        for model, data in sorted(inserts.values(), key=lambda x: (RANK.get(x[0].__tablename__, 9), x[1].get("parent_id") is not None)):
             db.add(model(**{k: _from_json(model, k, v) for k, v in data.items()}))
             db.flush()
         for obj, model, before, after in sets:

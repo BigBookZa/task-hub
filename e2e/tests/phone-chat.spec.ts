@@ -1,6 +1,7 @@
 // Гермес на телефоне (1.9.0) против поддельного Hermes (playwright.chat.config.ts), 390×844, касания: чат задачи с карточкой
 // «ждёт вас», «Подтвердить» и «Откатить»; общий чат — ответ, «Стоп», разрешение, сбой, «Собрать день»; новый и прошлый
-// разговор; пункт чек-листа Гермесу; чаты статьи и реестра; «Подключения» и «Гермес в Telegram» (1.9.4). Экраны с перепиской — тот же замер, что у остальных (fit.ts).
+// разговор; пункт чек-листа Гермесу; чаты статьи и реестра; «Подключения» и «Гермес в Telegram» (1.9.4); шаблон цепочки
+// со слов (1.9.5). Экраны с перепиской — тот же замер, что у остальных (fit.ts).
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { fit } from "./fit";
 
@@ -160,6 +161,44 @@ test("новая статья: «Попросить черновик у Герм
   await page.goto("/kb/new");
   await expect(page.getByLabel("Название статьи")).toHaveValue("");
   await expect(page.locator(".p-note.amb")).toHaveCount(0);
+});
+
+test("шаблон цепочки со слов: «Описать Гермесу», в карточке видно шаги, «Подтвердить» создаёт шаблон и тип, «Откатить» убирает", async ({ page }) => {
+  await page.goto("/templates");
+  await expect(page.getByRole("heading", { name: "Шаблонов цепочек нет" })).toBeVisible();
+  await tap(page, "Описать Гермесу");
+  await expect(sheet(page)).toContainText("на «Подтвердить»");
+  await sheet(page).locator("textarea").fill("прокси, подготовка, прогрев пять дней");
+  await sheet(page).getByRole("button", { name: "Отправить" }).tap();
+  await expect(page).toHaveURL(/\/hermes\/pipeline$/);
+  await expect(talk(page).locator(".u").last()).toContainText("Собери шаблон цепочки: прокси, подготовка, прогрев пять дней");
+  const card = talk(page).locator(".conf").filter({ hasText: "Шаблон «Партия»" });
+  await expect(card).toContainText("ждёт вас", { timeout: 20_000 });
+  const inside = card.getByTestId("proposal-inside");
+  await expect(inside).toHaveCount(2);
+  await expect(inside.first()).toContainText("Чек-лист: Лента 15 минут; 10 лайков");
+  for (const row of ["1. Проверить прокси — день 0, утро", "2. Подготовить {N} аккаунтов — день 0", "3. Прогрев — день 0–4, день"]) await expect(inside.last()).toContainText(row);
+  await idle(page);
+  expect(await fit(page, "карточка шаблона")).toEqual([]);
+
+  // ещё не подтверждено — шаблона нет
+  await tap(page, "Назад");
+  await expect(page).toHaveURL(/\/templates$/);
+  await expect(page.getByRole("heading", { name: "Шаблонов цепочек нет" })).toBeVisible();
+  await page.goto("/hermes/pipeline");
+  await card.getByRole("button", { name: /^Подтвердить/ }).tap();
+  await expect(card).toContainText("подтверждено");
+  await page.goto("/templates");
+  await page.getByRole("link", { name: /^Партия/ }).tap();
+  await expect(page.locator(".p-steps li")).toHaveCount(3);
+  await expect(page.locator(".p-steps li").last()).toContainText("день 0–4");
+  await page.goto("/types");
+  await expect(page.getByRole("link", { name: /^Прогрев/ })).toBeVisible();
+
+  await page.goto("/hermes/pipeline");
+  await talk(page).locator(".acts2 > div").filter({ hasText: "подтверждено вами" }).getByRole("button", { name: "Откатить" }).tap();
+  await page.goto("/templates");
+  await expect(page.getByRole("heading", { name: "Шаблонов цепочек нет" })).toBeVisible();
 });
 
 test("«Подключения»: проверить, проба, сверить; «Гермес в Telegram» — настоящие тексты дайджестов", async ({ page, request }) => {

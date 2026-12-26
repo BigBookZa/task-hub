@@ -1,6 +1,5 @@
 // Снимки Task Hub на телефоне рядом с принятыми макетами (mockups/phone → build/tmp/phone, их делает shot-phone.mjs shots).
-// node build/shot-app.mjs [light|dark] [new|old] [часть имени]   — листы в build/tmp/app/
-// new — экраны телефона (пара «макет | приложение»), old — остальные разделы целиком, как они встали в одну колонку.
+// node build/shot-app.mjs [light|dark] [часть имени,ещё одна]   — листы «макет | приложение» в build/tmp/app/
 // Поднимает свой Task Hub (8798) с демо-данными и поддельный Hermes (8799); оба гасит по номеру процесса. Запустить
 // несколько сразу — у каждого свой SHOT_PORT.
 import fs from 'node:fs';
@@ -14,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(path.join(root, 'e2e', 'package.json'))('playwright');
 const py = path.join(root, 'backend', '.venv', 'Scripts', 'python.exe');
-const [theme = 'light', part = 'new', only = ''] = process.argv.slice(2);
+const [theme = 'light', only = ''] = process.argv.slice(2);
 const PORT = Number(process.env.SHOT_PORT || 8798);
 const HUB = `http://127.0.0.1:${PORT}`, FAKE = `http://127.0.0.1:${PORT + 1}`;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskhub-shot-'));
@@ -51,6 +50,13 @@ try {
   const reg = (n) => regs.find((r) => r.name === n)?.id;
   const art = kb.guide.find((x) => /SIM/.test(x.title)) || kb.guide[0];
   const chains = await j('/api/chains').then((x) => x.items || x);
+  const chain = chains.find((c) => c.done > 1 && c.template) || chains[0];
+  const tpls = await j('/api/templates').then((x) => x.items || x);
+  const tpl = tpls.find((t) => /акк|парт/i.test(t.name)) || tpls[0];
+  const types = await j('/api/types').then((x) => x.items || x);
+  const type = types.find((t) => /Регистрац/.test(t.name)) || types[0];
+  const acc = '/r/' + reg('Аккаунты');
+  const row = (await j(`/api/registries/${reg('Аккаунты')}/records`)).rows.find((r) => /127/.test(r.title)) || (await j(`/api/registries/${reg('Аккаунты')}/records`)).rows[0];
   const goal = (kind) => goals.find((g) => g.kind === kind)?.id;
   const pay = '/r/' + reg('Оплаты');
   // балансы: с ключом (ниже порога) и вписанный вручную
@@ -171,21 +177,60 @@ try {
     ['set-tg', 'telegram', () => go('/settings/telegram')],
     ['jour', 'journal', () => go('/journal')],
     ['jour-find', '', async () => { await btn('Фильтр'); }],
+    ['chains', 'chains', () => go('/chains')],
+    ['chains-mk', 'chains-sheet-mk', async () => { await go('/chains'); await btn('Цепочка'); await pg.getByRole('dialog').getByRole('checkbox').nth(0).click(); await pg.getByRole('dialog').getByRole('checkbox').nth(2).click(); }],
+    ['chains-arch', '', () => go('/chains?tab=arch')],
+    ['chain', 'chain', () => go('/chains/' + chain.id)],
+    ['chain-low', '', async () => { await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['chain-more', '', async () => { await go('/chains/' + chain.id); await btn('Ещё действия'); }],
+    ['chain-add', '', async () => { await btn('Добавить задачу в цепочку'); }],
+    ['tpls', 'templates', () => go('/templates')],
+    ['tpls-type', '', () => go('/types')],
+    ['tpls-new', '', async () => { await go('/templates'); await btn('Шаблон'); }],
+    ['tpls-ask', '', async () => { await go('/templates'); await btn('Описать Гермесу'); }],
+    ['tpl-page', 'template', () => go('/templates/' + tpl.id)],
+    ['tpl-page-low', '', async () => { await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['tpl-step', 'template-sheet-step', async () => { await go('/templates/' + tpl.id); await pg.locator('.p-vl li').nth(3).locator('button.t').click(); }],
+    ['tpl-step-low', '', async () => { await go('/templates/' + tpl.id); await pg.locator('.p-vl li').nth(3).locator('button.t').click(); await btn(/^Сколько дней/); }],
+    ['tpl-run', 'template-sheet-run', async () => { await go('/templates/' + tpl.id); await btn('Запустить на дату'); }],
+    ['tpl-more', '', async () => { await go('/templates/' + tpl.id); await btn('Ещё действия'); }],
+    ['type', 'type', () => go('/types/' + type.id)],
+    ['type-low', '', async () => { await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['type-prop', '', async () => { await go('/types/' + type.id); await btn('Изменить название, оценку и часть дня'); }],
+    ['type-item', '', async () => { await go('/types/' + type.id); await pg.locator('main .p-li, main .p-it').first().click(); }],
+    ['reg', 'registry', () => go(acc)],
+    ['reg-low', '', async () => { await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['reg-dots', 'registry-sheet-more', async () => { await go(acc); await btn('Действия с реестром'); }],
+    ['reg-flt', 'registry-sheet-fl', async () => { await go(acc); await btn('Фильтр'); await pg.getByRole('dialog').getByRole('button', { name: 'прогрев', exact: true }).click(); await quiet(); }],
+    ['reg-flt-on', '', async () => { await pg.getByRole('dialog').getByRole('button', { name: /^Показать/ }).click(); }],
+    ['reg-add', 'registry-sheet-add', async () => { await go(acc); await btn('Запись'); }],
+    ['reg-sel', 'registry-select', async () => { await go(acc + '?pick=1'); for (const i of [0, 1, 3]) await pg.locator('.p-li.p-sel').nth(i).click(); }],
+    ['reg-sel-st', '', async () => { await pg.locator('.p-foot .btn').first().click(); }],
+    ['reg-brd', 'board', () => go(acc + '/board')],
+    ['reg-brd-mv', '', async () => { await btn(/^Перенести/); }],
+    ['reg-prx', '', () => go('/r/' + reg('Прокси'))],
+    ['rec', 'record', () => go(`${acc}?rec=${row.id}`)],
+    ['rec-low', '', async () => { await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['rec-st', 'record-sheet-st', async () => { await go(`${acc}?rec=${row.id}`); await btn(/^Сменить/); }],
+    ['rec-ed', '', async () => { await go(`${acc}?rec=${row.id}`); await btn('Изменить'); }],
+    ['fld', 'fields', () => go(acc + '/fields')],
+    ['fld-new', 'fields-sheet-new', async () => { await go(acc + '/fields'); await pg.getByRole('button', { name: 'Поле', exact: true }).click(); await pg.getByLabel('Название').fill('Продлить до'); await btn(/^Тип поля/); await btn(/^Дата с напоминанием/); }],
+    ['fld-st', '', async () => { await go(acc + '/fields'); await pg.locator('.p-fld .p-x', { hasText: 'список-статус' }).first().click(); }],
+    ['imp', 'import', async () => { await go(acc + '/import'); await btn('Файл'); await pg.locator('input[type=file]').setInputFiles({ name: 'accounts-december.csv', mimeType: 'text/csv', buffer: Buffer.from('login;proxy;status;color' + String.fromCharCode(10) + Array.from({ length: 20 }, (_, i) => `mp-ru-${141 + i};px-ru-1${i % 5};прогрев;`).join(String.fromCharCode(10))) }); await pg.getByText('Куда загрузить', { exact: true }).waitFor(); }],
+    ['imp-paste', '', async () => { await go(acc + '/import'); await btn('Вставить список'); }],
+    ['crt', 'registry-new', () => go('/registries/new')],
+    ['crt-low', '', async () => { await pg.evaluate(() => window.scrollTo(0, 9999)); }],
     ['offline', 'day-state-offline', async () => { await go('/'); await ctx.setOffline(true); await pg.getByRole('button', { name: /Отметить готовой/ }).first().click(); await pg.getByText('Нет связи', { exact: true }).waitFor(); }, () => ctx.setOffline(false)],
     ['strip', 'status', async () => { await go('/'); await j('/api/hermes/events', { events: [{ type: 'start', job: 'tg1', source: 'telegram', title: 'собери мне день' }] }, HUB, { authorization: 'Bearer e2e' }).catch((e) => console.log(String(e))); await quiet(); }],
   ];
-  const OLD = [
-    ['chains', '/chains'], ['chain', '/chains/' + chains[0]?.id], ['templates', '/templates'], ['types', '/types'],
-    ['reg-new', '/registries/new'], ['reg-acc', '/r/' + reg('Аккаунты')], ['reg-acc-board', `/r/${reg('Аккаунты')}/board`], ['reg-acc-fields', `/r/${reg('Аккаунты')}/fields`], ['reg-proxy', '/r/' + reg('Прокси')],
-  ].map(([n, p]) => [n, '', () => go(p)]);
 
-  const list = (part === 'old' ? OLD : NEW).filter(([n]) => n.includes(only));
+  const list = NEW.filter(([n]) => only.split(',').some((x) => n.startsWith(x)));
   const done = [];
   for (const [name, mock, steps, after] of list) {
     try {
       await steps();
       await quiet();
-      await pg.screenshot({ path: path.join(out, `${name}-${theme}.png`), fullPage: part === 'old' });
+      await pg.screenshot({ path: path.join(out, `${name}-${theme}.png`) });
       const wide = await pg.evaluate(() => {
         const inner = (e) => { for (let x = e.parentElement; x && !x.matches('.p-app,body'); x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return true; return false; };
         return Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('.p-app *,.p-sheet *')].filter((e) => e.getClientRects().length && !inner(e)).map((e) => Math.round(e.getBoundingClientRect().right)));
@@ -201,14 +246,14 @@ try {
     const mf = m && path.join(root, 'build', 'tmp', 'phone', `${m}-${theme}.png`);
     return [...(mf && fs.existsSync(mf) ? [[`макет ${m}`, mf]] : []), [n, path.join(out, `${n}-${theme}.png`)]];
   });
-  for (const f of fs.readdirSync(out).filter((f) => f.startsWith(`list-${part}-${theme}-${only}`))) fs.unlinkSync(path.join(out, f));
+  for (const f of fs.readdirSync(out).filter((f) => f.startsWith(`list-${theme}-${only}`))) fs.unlinkSync(path.join(out, f));
   const per = 4;
   const sheet = await br.newPage({ viewport: { width: per * 402 + 12, height: 836 } });
   let n = 0;
   for (let i = 0; i < cells.length; i += per) {
     const part4 = cells.slice(i, i + per);
     await sheet.setContent(`<body style="margin:0;background:#888;font:600 15px sans-serif;display:flex;align-items:flex-start;gap:12px;padding:0 12px 6px">${part4.map(([t, f]) => `<div><div style="height:30px;line-height:30px;color:#fff">${t}</div><img src="data:image/png;base64,${fs.readFileSync(f).toString('base64')}"></div>`).join('')}</body>`);
-    await sheet.screenshot({ path: path.join(out, `list-${part}-${theme}-${only}${String(++n).padStart(2, '0')}.png`), fullPage: true });
+    await sheet.screenshot({ path: path.join(out, `list-${theme}-${only}${String(++n).padStart(2, '0')}.png`), fullPage: true });
   }
   console.log('листов:', n, '→', out);
 } finally {

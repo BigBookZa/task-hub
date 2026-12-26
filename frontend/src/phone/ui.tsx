@@ -11,8 +11,8 @@ import { useData } from "../components/ui";
 import { addDays, wdFull, wdShort } from "../util";
 import { IPHONE } from "./usePhone";
 
-/** Что умеет оболочка: открыть «Новую задачу» — на день, без даты (null) или на день экрана (без аргумента). */
-export const PhoneCtx = createContext<{ add: (day?: string | null) => void }>({ add: () => undefined });
+/** Что умеет оболочка: открыть «Новую задачу» — на день, без даты (null) или на день экрана (undefined); type — сразу этого типа. */
+export const PhoneCtx = createContext<{ add: (day?: string | null, type?: number) => void }>({ add: () => undefined });
 export const usePhoneUi = () => useContext(PhoneCtx);
 
 // ---------- связь ----------
@@ -70,6 +70,22 @@ export const sheetOpen = () => stack.length > 0;
 
 interface Watcher { onclose: (() => void) | null; destroy: () => void }
 
+/** Поле шторки, в котором печатают, — на вид: не под её шапкой и не под кнопкой. Поиск, над которым есть другие поля,
+ *  встаёт к самому верху: под ним нужно место для найденного. */
+function reveal(el: HTMLElement, f: HTMLElement) {
+  const find = f.matches("[type=search]"), r = ((find && f.closest(".p-srch")) || f).getBoundingClientRect();
+  const above = r.top - el.querySelector(".p-grab")!.getBoundingClientRect().bottom;
+  const go = [...el.querySelectorAll(".p-go")].pop()?.getBoundingClientRect().top ?? Infinity;
+  const under = r.bottom - Math.min(el.getBoundingClientRect().bottom, go) + 12;
+  if (find ? above > 24 : above < 0) el.scrollTop += above - 4;
+  else if (under > 0) el.scrollTop += Math.min(under, above - 4);
+}
+/** Список над полем вырос (добавили значение, печатают следующее) — поле снова на вид. */
+export const follow = () => requestAnimationFrame(() => {
+  const f = document.activeElement as HTMLElement | null, el = f?.closest<HTMLElement>(".p-sheet");
+  if (f && el && f !== el) reveal(el, f);
+});
+
 /** Шторка снизу. Закрывается крестиком, касанием мимо, движением вниз и кнопкой «Назад» телефона (Escape). */
 export function Sheet({ label, title, sub, onClose, children }: {
   label?: string; title?: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode;
@@ -101,7 +117,18 @@ export function Sheet({ label, title, sub, onClose, children }: {
       }
     };
     document.addEventListener("keydown", key, true);
+    // клавиатура выезжает после касания, и шторка становится ниже, когда браузер поле уже показал; при переходе из поля
+    // в поле размер прежний — ставим по фокусу
+    const see = () => {
+      const f = document.activeElement as HTMLElement | null;
+      if (f && f !== el && el.contains(f) && document.documentElement.classList.contains("p-typing")) reveal(el, f);
+    };
+    const size = new ResizeObserver(see), next = () => requestAnimationFrame(see);
+    size.observe(el);
+    el.addEventListener("focusin", next);
     return () => {
+      size.disconnect();
+      el.removeEventListener("focusin", next);
       stack.splice(stack.indexOf(id), 1);
       if (!stack.length) document.documentElement.classList.remove("p-lock");
       document.removeEventListener("keydown", key, true);
@@ -206,8 +233,8 @@ export function Fold({ title, sub, children }: { title: string; sub?: string; ch
 }
 
 /** Шторка с одним полем и «Сохранить». Не сохранилось — остаётся открытой, набранное на месте. */
-export function TextSheet({ title, sub, value, rows, placeholder, button = "Сохранить", empty = !!value, onSave, onClose }: {
-  title: string; sub?: string; value: string; rows: number; placeholder: string; button?: string; /** можно сохранить пустым */ empty?: boolean;
+export function TextSheet({ title, sub, value, rows, placeholder, button = "Сохранить", empty = !!value, extra, onSave, onClose }: {
+  title: string; sub?: string; value: string; rows: number; placeholder: string; button?: string; /** можно сохранить пустым */ empty?: boolean; /** под кнопкой */ extra?: ReactNode;
   onSave: (v: string) => Promise<boolean>; onClose: () => void;
 }) {
   const [text, setText] = useState(value);
@@ -218,6 +245,7 @@ export function TextSheet({ title, sub, value, rows, placeholder, button = "Со
       <div className="p-pad">
         <Grow className="inp" autoFocus rows={rows} max={300} value={text} placeholder={placeholder} aria-label={title} onChange={(e) => setText(e.target.value)} />
         <button className="btn pri wide p-go" disabled={busy || (!text.trim() && !empty)} onClick={save}>{button}</button>
+        {extra}
       </div>
     </Sheet>
   );

@@ -366,7 +366,7 @@ test("«Запланированные»: день, «Добавить», пер
   await cell("2026-12-29").tap();
   await list("2026-12-29").getByRole("link", { name: /Платёж: Домен/ }).tap();
   await expect(page).toHaveURL(new RegExp(`/r/${reg.id}\\?rec=\\d+$`));
-  await expect(page.locator(".p-side")).toContainText("Домен example.com");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Домен example.com");
   await tap(page, "Назад");
   await expect(page).toHaveURL(/\/planned\?d=2026-12-29$/);
 });
@@ -443,7 +443,9 @@ test("«Ещё»: тема и все разделы открываются, «Н
     await page.locator(`main .p-li[href="${h}"]`).tap();
     await expect(page).toHaveURL(new RegExp(h.replace("/", "\\/") + "($|\\?)"));
     await expect(page.locator("main h1,.p-bar h1").first(), h).toBeVisible();
-    await expect(menu(page).getByRole("link", { name: "Ещё" }), h).toHaveAttribute("aria-current", "page");
+    // у формы внизу свои кнопки вместо меню
+    if (h === "/registries/new") await expect(menu(page)).toBeHidden();
+    else await expect(menu(page).getByRole("link", { name: "Ещё" }), h).toHaveAttribute("aria-current", "page");
     await tap(page, "Назад");
     await expect(page, h).toHaveURL(/\/more$/);
   }
@@ -456,19 +458,14 @@ test("«Ещё»: тема и все разделы открываются, «Н
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#15181D");
   await tap(page, "Светлая тема");
 
-  // реестр: таблица → карточка записи → назад → новая запись
+  // реестр: список → запись на весь экран → назад (подробно — phone-regs.spec.ts)
   await page.getByRole("link", { name: /Аккаунты/ }).tap();
   await page.getByText("acc-0702", { exact: true }).tap();
   await expect(page).toHaveURL(/\/r\/\d+\?rec=\d+$/);
-  await expect(page.locator(".p-side")).toContainText("acc-0702");
-  await expect(page.locator(".p-old .main")).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1, name: "acc-0702" })).toBeVisible();
+  await expect(menu(page)).toBeHidden();
   await tap(page, "Назад");
   await expect(page).toHaveURL(/\/r\/\d+$/);
-  await expect(page.getByText("acc-0703", { exact: true })).toBeVisible();
-  await tap(page, "+ Запись");
-  await expect(page).toHaveURL(/\/r\/\d+\?new=1$/);
-  await expect(page.locator(".p-side")).toBeVisible();
-  await tap(page, "Назад");
   await expect(page.getByText("acc-0703", { exact: true })).toBeVisible();
   await tap(page, "Назад");
 

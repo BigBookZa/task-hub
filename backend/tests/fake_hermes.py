@@ -4,6 +4,7 @@
   «долго»     — пишет медленно, пока не остановят (/v1/runs/{id}/stop → run.cancelled);
   «разреши»   — просит разрешения (approval.request) и ждёт ответа (/v1/runs/{id}/approval);
   «разбей»    — как живой Гермес вызывает Task Hub по MCP: propose_changes с тремя пунктами чек-листа;
+  «Собери шаблон цепочки» — propose_changes: новый тип задачи и шаблон, шаг которого этого типа;
   «Возьми пункт … item_id=N» — check_item и add_done_note по MCP;
   «сломайся»  — run.failed;
   остальное   — ответ «Принял: …» с вызовом get_task.
@@ -153,6 +154,10 @@ async def chat_stream(req: Request):
                           tool_call_id=tools[-1]["id"]))
             return out
 
+        async def propose(title, changes, **more):
+            args = {"title": title, "changes": changes, **more}
+            return await tool("mcp__taskhub__propose_changes", args, lambda: _mcp("propose_changes", args))
+
         try:
             if "долго" in text:
                 for i in range(400):
@@ -182,15 +187,23 @@ async def chat_stream(req: Request):
                 changes = [{"tool": "add_checklist_item", "args": {"task_id": task_id, "text": t, "estimate_min": m},
                             "label": t} for t, m in (("Завести 8 почт", 20), ("Профили в антидетекте", 30),
                                                      ("Проверить отпечатки", 15))]
-                for x in await tool("mcp__taskhub__propose_changes",
-                                    {"title": "Чек-лист на 8 аккаунтов", "task_id": task_id, "changes": changes},
-                                    lambda: _mcp("propose_changes", {"title": "Чек-лист на 8 аккаунтов",
-                                                                     "task_id": task_id, "changes": changes})):
+                for x in await propose("Чек-лист на 8 аккаунтов", changes, task_id=task_id):
                     yield x
                 reply = "Предлагаю разбить остаток на три шага — подтвердите карточку."
                 for w in reply.split(" "):
                     yield ev("assistant.delta", message_id=mid, delta=w + " ")
                     await asyncio.sleep(0.05)
+            elif "Собери шаблон цепочки" in text:
+                for x in await propose("Шаблон «Партия»", [
+                        {"tool": "create_type", "args": {"name": "Прогрев", "hint": "Не больше 10 действий в час.",
+                                                         "checklist": ["Лента 15 минут", "10 лайков"],
+                                                         "estimate_min": 30, "part": "day"}},
+                        {"tool": "create_template", "args": {"name": "Партия", "steps": [
+                            {"title": "Проверить прокси", "part": "morning"},
+                            {"title": "Подготовить {N} аккаунтов"}, {"type": "Прогрев", "days": 5}]}}]):
+                    yield x
+                reply = "Собрал три шага и тип задачи «Прогрев» — подтвердите карточку."
+                yield ev("assistant.delta", message_id=mid, delta=reply)
             elif (m2 := re.search(r"item_id=(\d+)", text)):
                 item = int(m2.group(1))
                 for x in await tool("mcp__taskhub__check_item", {"item_id": item, "done": True},

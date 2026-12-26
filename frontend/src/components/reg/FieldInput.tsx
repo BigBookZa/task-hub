@@ -18,7 +18,7 @@ export const valueOf = (f: RegField, d: Draft): unknown => {
 
 // подсказки для ссылок: названия записей реестра и имена цепочек (по одной загрузке на экран)
 const cache = new Map<string, Promise<string[]>>();
-function options(f: RegField): Promise<string[]> {
+export function options(f: RegField): Promise<string[]> {
   const key = f.kind === "ref" ? `r${f.opts.registry_id}` : f.kind === "tasklink" ? "chains" : "";
   if (!key) return Promise.resolve([]);
   if (!cache.has(key)) {
