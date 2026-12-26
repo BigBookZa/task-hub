@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Цель — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body>
+<header class="bar sub"><a class="ib" href="goals.html" aria-label="Назад к целям"><i data-i="left"></i></a><div class="tt"><small>Главная цель</small></div><button class="ib" data-open="more" aria-label="Ещё действия"><i data-i="dots"></i></button></header>
+<main>
+  <div class="hd"><h2>Машина за 5 млн</h2><p style="margin-top:2px">до 12.12.2027, осталось 356 дней</p>
+    <div class="bigv" style="margin-top:12px">0 ₽ <span class="muted" style="font-size:17px;font-weight:400">из 5 000 000 ₽</span></div>
+    <div class="note amb" style="margin-top:12px"><b>Отстаём на 9 дней</b> — по вехам. Доход по плану ещё не начался.</div></div>
+  <section class="sec"><div class="sh"><h3>Вехи</h3><span class="c">5</span><a class="btn ghost sm r" href="milestone.html">Добавить</a></div>
+    <ol class="vl" style="margin-top:6px">
+      <li class="lt1"><span class="k"></span><a class="t" href="milestone.html">100 живых аккаунтов в работе</a><small class="num">01.02.2027 · через 42 дня · <em class="ambt">−9 дней</em></small><p>В постинге 16, на прогреве 18, готовится 20.</p><div class="chips"><a class="chip teal" href="chain.html">П-05 постинг</a><a class="chip" href="chain.html">П-06 прогрев</a><a class="chip" href="chain.html">П-07 аккаунты</a><span class="chip">П-08 не запущена</span></div>
+        <div class="note acc">По темпу «партия в неделю» веха закроется 10.02. Запустить П-08 в четверг 24.12 — и успеваем к 01.02.<div class="btns"><button class="btn acc" data-toast="Запланировал П-08 на чт 24.12">Подтвердить</button><button class="btn">Другая дата</button></div></div></li>
+      <li><span class="k"></span><a class="t" href="milestone.html">Первый пост</a><small class="num">01.03.2027 · по плану</small></li>
+      <li><span class="k"></span><a class="t" href="milestone.html">Доход 300 тыс. в месяц</a><small class="num">01.09.2027 · ещё не началось</small></li>
+      <li><span class="k"></span><a class="t" href="milestone.html">Накоплено 2,5 млн</a><small class="num">01.11.2027 · ещё не началось</small></li>
+      <li><span class="k"></span><span class="t">Покупка машины</span><small class="num">12.12.2027 · срок цели</small></li>
+    </ol></section>
+  <section class="sec full"><button class="li" data-fold="rules" aria-expanded="false"><span class="x"><b>Правила расчёта</b><small>5 правил: раскачка, темп, запас</small></span><i data-i="chev" class="go"></i></button>
+    <div class="pad" id="rules" hidden><ol style="padding:8px 0 12px 22px;font-size:15px;color:var(--ink-2)"><li>Раскачка от первого поста до дохода: не меньше 6 месяцев</li><li>Партия: 20 аккаунтов, выживает 80%</li><li>Для первого поста нужно ≥ 100 живых аккаунтов</li><li>Темп: одна партия в неделю</li><li>Запас к каждой вехе: не меньше месяца</li></ol></div>
+    <button class="li" data-fold="why" aria-expanded="false"><span class="x"><b>Откуда даты</b></span><i data-i="chev" class="go"></i></button><div class="pad" id="why" hidden><p style="padding:8px 0 12px;font-size:15px;color:var(--ink-2)">Первый пост: срок минус 6 месяцев раскачки = 12.06.2027, минус запас → 01.03. 100 аккаунтов: к первому посту, 5 партий при выживании 80% → 01.02.</p></div>
+    <button class="li" data-fold="dig" aria-expanded="false"><span class="x"><b>Строка в утреннем дайджесте</b></span><i data-i="chev" class="go"></i></button><div class="pad" id="dig" hidden><p style="padding:8px 0 12px;font-size:15px;color:var(--ink-2)">«Машина за 5 млн: до вехи «100 аккаунтов» 42 дня, отстаём на 9 дней».</p></div></section>
+</main>
+<div class="foot"><button class="btn pri grow" data-open="val">Внести значение</button><a class="btn h" href="chat.html" aria-label="Гермес по этой цели, ждёт подтверждения: 1"><i class="av">Г</i><span class="n">1</span></a></div>
+<section class="sheet" id="sh-val" aria-label="Внести значение"><div class="sht"><div class="x"><h2>Сколько накоплено</h2><small>сейчас 0 ₽</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><input class="inp num" inputmode="decimal" placeholder="80 000" aria-label="Сумма, ₽"><div class="btns eq" style="margin:12px 0"><button class="btn" data-toast="Записал: 80 000 ₽">Записать</button><button class="btn pri" data-toast="Прибавил 80 000 ₽">Прибавить</button></div></div></section>
+<section class="sheet" id="sh-more" aria-label="Ещё действия"><div class="sht"><div class="x"><h2>Машина за 5 млн</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <a class="li ic" href="goal-new.html"><i data-i="pencil"></i><span class="x"><b>Изменить цель</b></span></a><a class="li ic" href="chat.html"><i class="av">Г</i><span class="x"><b>Пересчитать вехи с Гермесом</b></span></a><button class="li ic" data-toast="Цель достигнута"><i data-i="check"></i><span class="x"><b>Достигнута</b></span></button><button class="li ic" data-toast="Цель закрыта"><i data-i="box"></i><span class="x"><b>Закрыть: не достигнута</b></span></button><button class="li ic danger" data-open="del"><i data-i="trash"></i><span class="x"><b>Удалить цель</b></span></button></section>
+<section class="sheet" id="sh-del" aria-label="Удалить цель"><div class="sht"><div class="x"><h2>Удалить цель «Машина за 5 млн»?</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><p style="font-size:15.5px;color:var(--ink-2)">Удалятся 5 вех и все записанные значения. Если история нужна — «Закрыть: не достигнута», цель уйдёт в архив. Удалённое возвращают «Отменить» и журнал.</p><div class="btns eq" style="margin-top:16px"><button class="btn" data-close>Не удалять</button><button class="btn danger" data-toast="Цель удалена">Удалить</button></div></div></section>
+</body>
+</html>

@@ -211,11 +211,13 @@ async function e2eAll() {
   const jobs = [
     { p: "no-scroll" }, { p: "chat", config: "playwright.chat.config.ts" }, { p: "registries" }, { p: "goals" },
     { p: "auth", config: "playwright.auth.config.ts", env: { TH_AUTH_DB: join(dir, "auth.sqlite3") } },
-    { p: "kb" }, { p: "balances" }, { p: "planned" }, { p: "e2e" }, { p: "hbar" }, { p: "when" }, { p: "nav" }];
+    { p: "kb" }, { p: "balances" }, { p: "planned" }, { p: "e2e" }, { p: "hbar" }, { p: "when" }, { p: "phone" },
+    { p: "phone-chat", config: "playwright.chat.config.ts" }, { p: "nav" }];
   // новый проект в playwright.config.ts, которого нет в списке, — ошибка: иначе он молча не проверялся бы
   const known = ["playwright.config.ts", "playwright.chat.config.ts", "playwright.auth.config.ts"].flatMap((f) =>
     [...readFileSync(join(ROOT, "e2e", f), "utf8").matchAll(/\{ name: "([\w-]+)"/g)].map((m) => m[1]));
-  const lost = known.filter((n) => !jobs.some((j) => j.p === n));
+  // phone-fit — свой гейт: node build/run.mjs phone-fit
+  const lost = known.filter((n) => n !== "phone-fit" && !jobs.some((j) => j.p === n));
   if (!known.length || lost.length) fail("проекты не попали в общий прогон: " + (lost.join(", ") || "список пуст"));
   const t0 = Date.now();
   let total = 0;
@@ -241,6 +243,27 @@ async function e2eAll() {
   if (bad.length) fail("сценарии: " + bad.join(", "));
   console.log(`за ${Math.round((Date.now() - t0) / 1000)} с`);
   console.log(`E2E ALL OK (${total} passed, проектов ${jobs.length})`);
+}
+
+/** Экраны телефона: замер на трёх ширинах и в двух темах. Четыре части разом, у каждой свой Task Hub. */
+async function phoneFit() {
+  if (!process.env.TH_STATIC) frontendBuild();
+  const base = ["playwright", "test", "--project", "phone-fit", "--fully-parallel"];
+  const list = await runAsync("npx", [...base, "--list"], { cwd: join(ROOT, "e2e"), shell: true, env: { TH_E2E_PORT: "8870" } });
+  const want = Number(list.out.match(/Total: (\d+) tests?/)?.[1] || 0);
+  if (want < 7) fail("список проверок phone-fit не прочитан или стал короче: " + want);
+  const t0 = Date.now();
+  let got = 0;
+  const bad = [];
+  await Promise.all([1, 2, 3, 4].map(async (n) => {
+    const r = await runAsync("npx", [...base, "--reporter=line", `--shard=${n}/4`], { cwd: join(ROOT, "e2e"), shell: true, env: { TH_E2E_PORT: String(8870 + n) } });
+    const m = r.out.match(/(\d+) passed/);
+    got += m ? Number(m[1]) : 0;
+    if (r.code !== 0 || /\d+ (failed|flaky|skipped)/.test(r.out)) bad.push(r.out.split("\n").filter((l) => !l.startsWith("[WebServer]")).slice(-60).join("\n"));
+  }));
+  if (bad.length || got !== want) fail(`прошло ${got} из ${want}\n${bad.join("\n")}`);
+  console.log(`за ${Math.round((Date.now() - t0) / 1000)} с`);
+  console.log(`PHONE FIT OK (${got} passed)`);
 }
 
 function design() {
@@ -416,6 +439,7 @@ const modes = {
   "telegram-tests": () => suite("TELEGRAM TESTS OK", ["test_notify_digest.py", "test_reminders.py"], 24),
   "planned-e2e": () => { frontendBuild(); playwright("planned", "PLANNED E2E OK"); },
   "e2e-all": e2eAll,
+  "phone-fit": phoneFit,
   "no-scroll": () => playwright("no-scroll", "NO-SCROLL OK"),
   "nav-e2e": () => { frontendBuild(); playwright("nav", "NAV E2E OK"); },
   "when-e2e": () => { frontendBuild(); playwright("when", "WHEN E2E OK"); },

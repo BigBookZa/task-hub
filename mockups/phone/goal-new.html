@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Новая цель — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body>
+<header class="bar sub"><a class="ib" href="goals.html" aria-label="Назад к целям"><i data-i="left"></i></a><div class="tt"><h1>Новая цель</h1></div></header>
+<main class="pad">
+  <div class="f" style="margin-top:4px"><label>Название</label><input class="inp" value="Подушка 600 тыс."></div>
+  <div class="f"><span>Вид цели</span></div><div style="margin-top:6px">
+    <button class="opt on"><i></i><span><b>Накопить к сроку</b><small>5 млн ₽ к 12.12.2027 или долг 300 тыс. → 0</small></span></button><button class="opt"><i></i><span><b>Держать темп</b><small>каждый период с нуля: 30 постов в месяц</small></span></button><button class="opt"><i></i><span><b>Держать уровень</b><small>всегда не ниже порога: 80 живых аккаунтов</small></span></button><button class="opt"><i></i><span><b>Результат по вехам</b><small>не число, а итог: английский до B1</small></span></button></div>
+  <div class="f2"><div class="f"><label>Сколько</label><input class="inp num" inputmode="decimal" value="600 000"></div><div class="f"><label>Единица</label><input class="inp" value="₽"></div></div>
+  <div class="f"><label>Срок</label><button class="inp slc"><span class="num">01.06.2027, вторник</span><i data-i="planned"></i></button></div>
+  <div class="f"><label>Правила расчёта, по строке</label><textarea class="inp" rows="3">Откладывать с каждой выплаты 20%
+Запас к каждой вехе: не меньше месяца</textarea></div>
+  <div class="kv" style="border:0;margin-top:8px"><span style="flex:1;color:var(--ink);font-size:15.5px">Разложить на вехи с Гермесом<small class="muted" style="display:block;font-size:13.5px">принесёт даты карточкой «Подтвердить»</small></span><button class="tog on" style="flex:none" role="switch" aria-checked="true" aria-label="Разложить на вехи с Гермесом"></button></div>
+  <div class="kv" style="border:0"><span style="flex:1;color:var(--ink);font-size:15.5px">Главная цель<small class="muted" style="display:block;font-size:13.5px">сейчас главная — «Машина за 5 млн»</small></span><button class="tog" style="flex:none" role="switch" aria-checked="false" aria-label="Главная цель"></button></div>
+</main>
+<div class="foot"><a class="btn" href="goals.html">Отмена</a><a class="btn pri grow" href="goal.html">Создать цель</a></div>
+</body>
+</html>

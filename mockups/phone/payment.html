@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Сервис с балансом — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body>
+<header class="bar sub"><a class="ib" href="payments.html" aria-label="Назад к оплатам"><i data-i="left"></i></a><div class="tt"><small>Оплаты</small></div><button class="ib" aria-label="Ещё действия" data-open="key"><i data-i="dots"></i></button></header>
+<main>
+  <div class="hd"><h2>AITUNNEL</h2><p style="margin-top:2px">модели для Гермеса</p></div>
+  <section class="sec" style="padding-top:4px"><div style="display:flex;align-items:center;gap:10px"><span class="bigv red">312 ₽</span><span class="chip red">ниже порога</span></div><p class="muted" style="font-size:14px;margin-top:3px">проверено сегодня, 08:00 · хватит на ≈ 9 дней</p>
+    <div class="spark" aria-label="Баланс за последние 14 проверок"><i style="height:98%"></i><i style="height:94%"></i><i style="height:89%"></i><i style="height:83%"></i><i style="height:78%"></i><i style="height:74%"></i><i style="height:67%"></i><i style="height:61%"></i><i style="height:57%"></i><i style="height:52%"></i><i class="l" style="height:44%"></i><i class="l" style="height:39%"></i><i class="l" style="height:33%"></i><i class="l" style="height:28%"></i></div>
+    <div class="kv"><span>Порог</span><span class="num">500 ₽ или 7 дней</span></div><div class="kv"><span>Ключ</span><span class="num">задан, …wxyz</span></div><div class="kv"><span>Бюджет ключа</span><span class="num">1 000 ₽</span></div>
+    <button class="btn wide" style="margin-top:10px" data-open="key">Ключ, порог и подключение</button></section>
+  <section class="sec full"><div class="sh"><h3>Задачи</h3><span class="c">1</span></div><a class="li" href="task.html"><span class="x"><b>Пополнить AITUNNEL — 312 ₽, ниже 500 ₽</b><small>сегодня</small></span><i data-i="right" class="go"></i></a></section>
+  <section class="sec"><div class="sh"><h3>История пополнений</h3></div><div class="hist"><time>02.12</time><span class="x">Пополнено<small>отметил Гермес из Telegram</small></span><span class="num">1 000 ₽</span></div><div class="hist"><time>08.11</time><span class="x">Пополнено<small>отмечено вручную</small></span><span class="num">1 000 ₽</span></div></section>
+</main>
+<div class="foot"><button class="btn grow" data-toast="AITUNNEL: 312 ₽">Проверить</button><button class="btn pri grow"><i data-i="out"></i>Пополнить</button></div>
+<section class="sheet" id="sh-key" aria-label="Ключ и подключение"><div class="sht"><div class="x"><h2>Следить за балансом</h2><small>AITUNNEL, раз в час</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="f" style="margin-top:0"><label>Подключение</label><button class="inp slc"><span>AITUNNEL — баланс в ₽</span><i data-i="chev"></i></button></div><div class="f"><label>Ключ API</label><input class="inp" type="password" placeholder="задан …wxyz — пусто, чтобы не менять"><small>Хранится зашифрованным, Гермес его не видит</small></div><div class="f2"><div class="f"><label>Порог, ₽</label><input class="inp num" inputmode="decimal" value="500"></div><div class="f"><label>Порог, дней</label><input class="inp num" inputmode="numeric" value="7"></div></div><button class="btn pri wide" style="margin-top:18px" data-toast="Сохранил, баланс 312 ₽">Сохранить</button><div class="btns eq" style="margin-top:8px"><button class="btn" data-toast="Ключ удалён">Удалить ключ</button><button class="btn danger" data-toast="Баланс больше не проверяется">Не следить</button></div></div></section>
+</body>
+</html>

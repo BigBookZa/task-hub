@@ -13,6 +13,8 @@ import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { ArticleChips } from "../components/kb";
 import { Dialog, Empty, useData, useOutside, useUi } from "../components/ui";
+import { useBack } from "../phone/ui";
+import { isPhone, usePhone } from "../phone/usePhone";
 import { DOT, initials, isRem, leftWords, money, REPEAT_RU, dayRu } from "../reg";
 import { plural, shortDay } from "../util";
 
@@ -192,7 +194,9 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
   const nav = useNavigate();
   const ui = useUi();
   const [search, setSearch] = useSearchParams();
-  const recParam = search.get("rec");
+  const recParam = search.get("rec"), newParam = search.get("new");
+  const phone = usePhone();
+  const back = useBack(`/r/${id}`);
   const [reg, , regErr] = useData(() => api.registry(id), [id]);
   const [counts] = useData(api.counts);
   const today = counts?.today || new Date().toISOString().slice(0, 10);
@@ -214,14 +218,16 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
   useEffect(() => { const t = window.setTimeout(() => setQq(q), 200); return () => window.clearTimeout(t); }, [q]);
   useEffect(() => { setView(0); setQuick({}); setExtra([]); setChecked(new Set()); setSort(null); setQ(""); setCardOpen(null); setPayView("all"); }, [id]);
   useEffect(() => {
-    if (search.get("new")) { setSelState("new"); setCardOpen(true); return; }
-    if (recParam) { setSelState(Number(recParam)); setCardOpen(true); } else setSelState((s) => (s === "new" ? s : null));
+    if (newParam) { setSelState("new"); setCardOpen(true); return; }
+    if (recParam) { setSelState(Number(recParam)); setCardOpen(true); } else setSelState((s) => (s === "new" && !isPhone() ? s : null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recParam, id]);
+  }, [recParam, newParam, id]);
   const filters = useMemo(() => [...extra, ...Object.entries(quick).filter(([, v]) => v).map(([k, v]) => ({ field_id: +k, op: "eq", value: v }))], [extra, quick]);
   const [list] = useData(() => (mode === "fields" ? Promise.resolve(null) : api.records(id, { view: view || undefined, q: qq, sort: sort ?? undefined, desc, filters })),
     [id, mode, view, qq, sort, desc, JSON.stringify(filters)]);
   const setSel = (r: number | "new" | null) => {
+    // на телефоне карточка занимает весь экран: открытая запись — шаг в истории, «назад» возвращает к таблице
+    if (phone) { if (r === null) back(); else setSearch(r === "new" ? { new: "1" } : { rec: String(r) }, { replace: sel !== null }); return; }
     setSelState(r);
     if (typeof r === "number") { setCardOpen(true); setSearch({ rec: String(r) }, { replace: true }); } else setSearch({}, { replace: true });
   };
@@ -231,7 +237,8 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
 
   const statusFields = reg.fields.filter((f) => f.kind === "status" && f.in_table).slice(0, 3);
   const narrow = columns(reg).length <= 7 || !!reg.pay;
-  const showCard = mode === "table" && (cardOpen ?? narrow);
+  const showCard = mode === "table" && (phone ? sel !== null : cardOpen ?? narrow);
+  const addNew = () => { if (phone) { setSel("new"); return; } setCardOpen(true); setSelState("new"); };
   const emptyReg = reg.count === 0;
   const one = reg.fields[0];
   const head = (
@@ -259,7 +266,7 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
         {!reg.pay && <button className="btn" onClick={() => setImp(true)}>{reg.opts.empty?.import || (one?.unique ? "Импорт" : "Импорт CSV")}</button>}
         <button className="btn pri" onClick={() => {
           if (mode !== "table") { nav(`/r/${reg.id}?new=1`); return; }
-          setCardOpen(true); setSelState("new");
+          addNew();
         }}>+ Запись</button>
       </>)}
     </div>
@@ -274,7 +281,7 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
         title={em.title || `В реестре «${reg.name}» пока нет записей`}
         text={em.text || `Поля уже есть: ${reg.fields.slice(0, 6).map((f) => f.name.toLowerCase()).join(", ")}. Добавьте запись, загрузите список или скажите Гермесу «заведи записи из файла».`}>
         {!reg.pay && <button className="btn pri" onClick={() => setImp(true)}>{em.import || "Импорт CSV"}</button>}
-        <button className={"btn" + (reg.pay ? " pri" : "")} onClick={() => { setCardOpen(true); setSelState("new"); }}>{em.add || `+ ${one?.name || "Запись"}`}</button>
+        <button className={"btn" + (reg.pay ? " pri" : "")} onClick={addNew}>{em.add || `+ ${one?.name || "Запись"}`}</button>
       </Empty></div>
     );
   } else {
@@ -378,7 +385,7 @@ export default function RegistryPage({ mode }: { mode: Mode }) {
     <RecordCardPanel reg={reg} recId={sel} today={today} onClose={() => { setCardOpen(false); setSel(null); }} onSel={(r) => setSel(r)} />
   ) : undefined;
   return (
-    <Shell side={side} fold hermes={{ scope: `registry:${reg.id}` }}>
+    <Shell side={side} name={reg.name} fold hermes={{ scope: `registry:${reg.id}` }}>
       {head}
       {body}
       {imp && <ImportDialog reg={reg} onClose={() => setImp(false)} startPaste={!!reg.opts.empty?.paste} />}

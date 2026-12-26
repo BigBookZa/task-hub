@@ -9,11 +9,12 @@ import { cut, MAX_LIST, offKeys, partOf, readTitle, splitLines, type MarkKind, t
 import { Icon } from "./Icon";
 import { DateSeg, Dialog, useData, useUi } from "./ui";
 
-interface Line { id: number; text: string; off: string[]; on: boolean }
+type Field = HTMLInputElement | HTMLTextAreaElement;
+export interface Line { id: number; text: string; off: string[]; on: boolean }
 const KINDS: MarkKind[] = ["day", "time", "part", "est"];
 
 /** Метки понятого из названия. Крестик возвращает слова в название. */
-function Marks({ p, onDrop }: { p: Parsed; onDrop: (k: MarkKind) => void }) {
+export function Marks({ p, onDrop }: { p: Parsed; onDrop: (k: MarkKind) => void }) {
   return (
     <>
       {KINDS.map((k) => p.marks.find((m) => m.kind === k)).map((m) => m && (
@@ -25,7 +26,9 @@ function Marks({ p, onDrop }: { p: Parsed; onDrop: (k: MarkKind) => void }) {
   );
 }
 
-export function NewTask({ today, day, onClose, open = true }: { today: string; day?: string | null; onClose: () => void; open?: boolean }) {
+/** Новая задача без вида: что понято из названия, когда, часть дня, тип, список строк, сохранение. Вид — у окна на
+ * компьютере и у шторки на телефоне свой. */
+export function useNewTask(today: string, day: string | null | undefined, onClose: () => void) {
   const ui = useUi();
   const nav = useNavigate();
   const [types] = useData(api.types);
@@ -38,7 +41,6 @@ export function NewTask({ today, day, onClose, open = true }: { today: string; d
   const [typeId, setTypeId] = useState<number | "">("");
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
-  const input = useRef<HTMLInputElement>(null);
 
   const read = (l: Line) => readTitle(l.text, today, l.off);
   const p = read(line);
@@ -51,10 +53,7 @@ export function NewTask({ today, day, onClose, open = true }: { today: string; d
     if (ms.length) setLine((l) => ({ ...l, text: cut(l.text, ms) }));
   };
   const pickDay = (x: string | null) => { if (!lines) strip("day"); setD(x); };
-  const pickPart = (x: Part) => {
-    if (!lines) strip("part");
-    setPart(shownPart === x ? null : x);
-  };
+  const pickPart = (x: Part | null) => { if (!lines) strip("part"); setPart(x); };
   const shownDay = lines ? d : p.day ?? d;
   const shownPart = lines ? part : p.part ?? part ?? (p.time ? partOf(p.time, parts) : null);
 
@@ -90,7 +89,7 @@ export function NewTask({ today, day, onClose, open = true }: { today: string; d
   };
 
   /** Вставка нескольких строк: каждая — своей задачей. Вставка одной строки идёт как обычно. */
-  const paste = (e: ClipboardEvent<HTMLInputElement>, at?: number) => {
+  const paste = (e: ClipboardEvent<Field>, at?: number) => {
     const text = e.clipboardData.getData("text/plain");
     if (splitLines(text).length < 2) return;
     e.preventDefault();
@@ -105,7 +104,13 @@ export function NewTask({ today, day, onClose, open = true }: { today: string; d
     setLine({ id: 0, text: (lines || []).filter((l) => l.on).map((l) => l.text).join(" "), off: [], on: true });
     setLines(null);
   };
+  return { types, parts, line, setLine, lines, d, typeId, setTypeId, busy, read, p, drop, edit, pickDay, pickPart, shownDay, shownPart, save, ready, saveAll, paste, single };
+}
 
+export function NewTask({ today, day, onClose, open = true }: { today: string; day?: string | null; onClose: () => void; open?: boolean }) {
+  const { types, line, setLine, lines, typeId, setTypeId, busy, read, p, drop, edit, pickDay, pickPart, shownDay, shownPart, save, ready, saveAll, paste, single } =
+    useNewTask(today, day, onClose);
+  const input = useRef<HTMLInputElement>(null);
   return (
     <Dialog title={lines ? "Новые задачи" : "Новая задача"} onClose={onClose} width={lines ? 760 : undefined}
       foot={lines ? <>
@@ -151,7 +156,7 @@ export function NewTask({ today, day, onClose, open = true }: { today: string; d
         <span>{lines ? "Часть дня — для строк без своего времени" : "Часть дня"}</span>
         <div className="seg" style={{ alignSelf: "flex-start" }}>
           {(["morning", "day", "evening"] as Part[]).map((x) => (
-            <button key={x} className={shownPart === x ? "on" : ""} aria-pressed={shownPart === x} onClick={() => pickPart(x)}>{PART_RU[x]}</button>
+            <button key={x} className={shownPart === x ? "on" : ""} aria-pressed={shownPart === x} onClick={() => pickPart(shownPart === x ? null : x)}>{PART_RU[x]}</button>
           ))}
         </div>
       </div>

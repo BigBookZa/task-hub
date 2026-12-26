@@ -7,6 +7,8 @@ import { Chat, chatPeek } from "./Chat";
 import { useHermes } from "./HermesBar";
 import { Icon } from "./Icon";
 import { useData } from "./ui";
+import { PhoneShell } from "../phone/Shell";
+import { usePhone } from "../phone/usePhone";
 
 function Nav() {
   const [c] = useData(api.counts);
@@ -84,15 +86,23 @@ function Hermes({ scope, loading, onFold }: { scope: string; loading?: boolean; 
   );
 }
 
-export function Shell({ children, aside = "normal", hermes, side, fold }: {
+export interface ShellProps {
   children: ReactNode; aside?: "normal" | "wide" | "none";
   /** scope — чат панели: day (по умолчанию), goals, kb, registries, pipeline, task:N, goal:N, article:N, registry:N. */
   hermes?: { scope?: string; taskId?: number; today?: string; taskTitle?: string; loading?: boolean };
   /** Своя правая колонка вместо Гермеса — карточка записи на страницах реестров. */
   side?: ReactNode;
+  /** Название страницы — подпись у «назад» на телефоне, когда открыта карточка записи. */
+  name?: string;
   /** Широкие экраны (таблицы, списки): панель Гермеса по умолчанию свёрнута в полоску, выбор помнится отдельно. */
   fold?: boolean;
-}) {
+}
+
+export function Shell(p: ShellProps) {
+  return usePhone() ? <PhoneShell {...p} /> : <DeskShell {...p} />;
+}
+
+function DeskShell({ children, aside = "normal", hermes, side, fold }: ShellProps) {
   const key = fold ? "th-herm-wide" : "th-herm";
   const [off, setOff] = useState(() => { const v = localStorage.getItem(key); return v ? v === "off" : !!fold; });
   const [c] = useData(api.counts);

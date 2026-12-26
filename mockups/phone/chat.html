@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Гермес — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body data-tab="chat">
+<header class="bar"><i class="av l">Г</i><div class="tt" style="padding-left:8px"><h1 style="font-size:18px">Гермес</h1><small>Общий чат · пн, 21 декабря</small></div><button class="ib" data-open="past" aria-label="Прошлые разговоры"><i data-i="journal"></i></button><button class="ib" data-toast="Новый разговор начат, прежний — в «Прошлых»" aria-label="Новый разговор"><i data-i="pencil"></i></button></header>
+<main class="talk">
+  <div data-show="data" style="display:contents">
+    <time>09:41, Telegram</time>
+    <div class="me">прокси готовы</div>
+    <div class="didx"><i data-i="check"></i><span>Отметил «Проверить прокси» готовой</span><button class="btn ghost sm" data-toast="Откатил">Откатить</button></div>
+    <div class="didx"><i data-i="check"></i><span>Снял блокировку со шага 2 П-07</span><button class="btn ghost sm" data-toast="Откатил">Откатить</button></div>
+    <p class="he">Прокси проверены, 44 живых. В реестре 12 из 20 аккаунтов. Предлагаю разбить остаток:</p>
+    <section class="conf" aria-label="Нужно подтверждение"><div class="h"><b>Чек-лист на 8 аккаунтов</b><span class="chip amb">ждёт вас</span></div>
+      <ul><li><span>Завести 8 почт</span><em class="muted num">20 мин</em></li><li><span>Профили в антидетекте</span><em class="muted num">30 мин</em></li><li><span>Проверить отпечатки</span><em class="muted num">15 мин</em></li></ul>
+      <div class="btns eq"><button class="btn acc" data-toast="Добавил 3 пункта в чек-лист">Подтвердить</button><button class="btn">Изменить</button><button class="btn" data-toast="Предложение отклонено">Не надо</button></div></section>
+  </div>
+  <div data-show="empty" class="empty" style="padding-top:56px"><i class="av l" style="margin-bottom:14px">Г</i><b>Новый разговор</b><p>Прошлые темы сюда не переходят. Задачи, цели и справочник Гермес берёт из Task Hub.</p></div>
+</main>
+<div class="comp"><div class="sugg"><button class="chip plain">Что у меня сегодня?</button><button class="chip plain">Собери день</button><button class="chip plain">Что отстаёт по целям?</button></div><div class="in"><textarea class="inp" rows="1" placeholder="Написать Гермесу…" aria-label="Сообщение Гермесу"></textarea><button class="send" aria-label="Отправить"><i data-i="send"></i></button></div></div>
+<section class="sheet" id="sh-past" aria-label="Прошлые разговоры"><div class="sht"><div class="x"><h2>Прошлые разговоры</h2><small>каждое утро общий чат начинается заново</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <button class="li on" data-close><span class="x"><b>«прокси готовы»</b><small>сегодня, 21 декабря · 5 сообщений</small></span><i data-i="check"></i></button>
+  <button class="li" data-close><span class="x"><b>«Собери день на завтра»</b><small>вчера · 14 сообщений</small></span></button>
+  <button class="li" data-close><span class="x"><b>«Перенеси прогрев П-06 на понедельник»</b><small>сб, 19 декабря · 6 сообщений</small></span></button>
+  <button class="li" data-close><span class="x"><b>«Что отстаёт по целям?»</b><small>пт, 18 декабря · 9 сообщений</small></span></button>
+  <p class="lead" style="padding-top:12px">Старый разговор открывается только для чтения. Гермес найдёт в нём нужное, если попросить.</p></section>
+</body>
+</html>

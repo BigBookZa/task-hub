@@ -300,8 +300,46 @@ export class ApiError extends Error {
   }
 }
 
+// ---------- связь ----------
+// Сеть не ответила или вместо Task Hub ответил nginx (502–504 без JSON: служба перезапускается). На телефоне об этом
+// говорит полоса «Нет связи»; понятный текст ошибки записи — на любом экране.
+export class NetError extends Error {}
+let netDown = false;
+let netAt = 0;
+const netSubs = new Set<() => void>();
+function setNet(down: boolean) {
+  if (!down) netAt = Date.now();
+  if (down === netDown) return;
+  netDown = down;
+  netSubs.forEach((f) => f());
+}
+export const net = {
+  down: () => netDown,
+  /** Время последнего ответа — «данные на 09:41». */
+  at: () => netAt,
+  on: (f: () => void) => {
+    netSubs.add(f);
+    return () => void netSubs.delete(f);
+  },
+};
+async function call(url: string, init?: RequestInit): Promise<Response> {
+  const lost = () => {
+    setNet(true);
+    return new NetError(init?.method ? "Нет связи, не сохранилось. Повторите позже" : "Нет связи с Task Hub");
+  };
+  let r: Response;
+  try {
+    r = await fetch(url, init);
+  } catch {
+    throw lost();
+  }
+  if (r.status >= 502 && r.status <= 504 && !(r.headers.get("content-type") || "").includes("json")) throw lost();
+  setNet(false);
+  return r;
+}
+
 async function req<T>(method: string, url: string, body?: unknown, quiet = false): Promise<T> {
-  const r = await fetch(url, {
+  const r = await call(url, {
     method,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -353,7 +391,7 @@ export function trackGets<T>(f: () => T): [T, string[]] {
 
 const get = <T,>(url: string) => {
   tracked?.push(url);
-  return fetch(url).then(async (r) => {
+  return call(url).then(async (r) => {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
       needLogin(r.status, d);
@@ -422,6 +460,7 @@ export const api = {
   digestSync: () => req<{ ok: boolean; error: string | null }>("POST", "/api/digest/sync", {}),
   noticeTest: () => req<{ ok: true; sent_at: string }>("POST", "/api/notices/test", {}),
   counts: () => get<Counts>("/api/counts"),
+  health: () => get<{ ok: boolean }>("/api/health"),
   meta: () => get<Meta>("/api/meta"),
   backup: () => get<Backup>("/api/backup"),
   backupNow: () => req<Backup>("POST", "/api/backup", {}),
@@ -536,7 +575,7 @@ export const api = {
   reorderArticles: (ids: number[]) => req<{ ok: true }>("POST", "/api/kb/reorder", { ids }),
   proposalBody: (pid: number) => get<{ article_id: number; body: string; note: string }>(`/api/kb/proposals/${pid}/body`),
   uploadFile: async (f: Blob, name: string) => {
-    const r = await fetch("/api/kb/files", { method: "POST", body: f, headers: { "X-File-Name": encodeURIComponent(name) } });
+    const r = await call("/api/kb/files", { method: "POST", body: f, headers: { "X-File-Name": encodeURIComponent(name) } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || `Не загрузилось (${r.status})`);
     return j as { path: string; name: string; size: number; kind: string };

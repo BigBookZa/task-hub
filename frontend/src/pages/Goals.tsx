@@ -250,7 +250,7 @@ function Bars({ g }: { g: Goal }) {
   const cur = bars[bars.length - 1];
   const curOk = rate ? (g.direction === "le" ? (cur.value || 0) <= g.plan : (cur.value || 0) >= g.plan) : cur.met;
   return (
-    <div className="chart" data-testid="bars">
+    <div className={rate ? "chart" : "chart lvl"} data-testid="bars">
       <div className="hd"><b>{rate ? per : "По дням"}</b>
         <span>{rate ? `выполнено ${g.done_k} из ${g.done_m}${g.since ? ` с ${ruDate(g.since, false)}` : ""}${g.streak ? ` · серия: ${g.streak} подряд` : ""}`
           : `значение на конец дня${g.below_days ? ` · ${g.signal.text}` : ""}`}</span></div>

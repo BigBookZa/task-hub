@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Правка статьи — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body>
+<header class="bar sub"><a class="ib" href="article.html" aria-label="Закрыть без сохранения"><i data-i="x"></i></a><div class="tt"><h1>Правка статьи</h1><small>изменён шаг 2 · не сохранено</small></div><button class="btn sm" data-open="opt">Вид и раздел</button></header>
+<main class="pad">
+  <input class="inp" value="Регистрация через SIM" aria-label="Название" style="font-weight:600">
+  <div class="tools" role="toolbar" aria-label="Разметка"><button class="btn">Жирный</button><button class="btn">Шаги</button><button class="btn">Стоп-сигнал</button><button class="btn"><i data-i="camera"></i>Фото</button><button class="btn">Просмотр</button></div>
+  <textarea class="inp grow" rows="17" aria-label="Текст статьи" style="line-height:1.55">Регистрируем аккаунты партии после того, как у всех готов профиль антидетекта и привязан живой прокси.
+
+### Порядок
+
+1. Откройте профиль аккаунта и проверьте IP: город должен совпасть с прокси из реестра.
+2. Возьмите номер в сервисе SMS-активаций. **Если код не пришёл за 5 минут, отмените номер.**
+3. Заполните имя и дату рождения из карточки аккаунта.
+4. Отметьте аккаунт статусом «зарегистрирован».
+
+> **Стоп-сигнал**
+> Просят фото документа — не продолжайте.</textarea>
+  <div class="f"><label>Что изменили</label><input class="inp" placeholder="например: ждём код 5 минут"></div>
+</main>
+<div class="foot"><a class="btn pri grow" href="article.html">Сохранить версию 4</a></div>
+<section class="sheet" id="sh-opt" aria-label="Вид и раздел"><div class="sht"><div class="x"><h2>Вид и раздел</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div><div class="pad"><div class="seg"><button class="on">Инструкция</button><button>Экспресс-справка</button></div><div class="f"><label>Раздел</label><button class="inp slc"><span>Конвейер</span><i data-i="chev"></i></button></div><div class="f"><span>Используется в</span><div class="chips"><button class="chip">«Партия», шаг 3<i data-i="x"></i></button><button class="chip plain">Привязать</button></div></div><button class="btn pri wide" style="margin-top:18px" data-close>Готово</button></div></section>
+</body>
+</html>

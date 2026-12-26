@@ -22,7 +22,7 @@ export default defineConfig({
   timeout: 90_000,
   use: { baseURL: `http://127.0.0.1:${PORT}`, locale: "ru-RU", timezoneId: "Asia/Yekaterinburg", trace: "retain-on-failure",
     viewport: { width: 1440, height: 900 } },
-  projects: [{ name: "chat", testMatch: /chat\.spec\.ts/ }],
+  projects: [{ name: "chat", testMatch: /[\\/]chat\.spec\.ts/ }, { name: "phone-chat", testMatch: /phone-chat\.spec\.ts/ }],
   outputDir: `test-results/chat-${PORT}`,
   webServer: [
     {

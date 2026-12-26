@@ -1,59 +1,56 @@
-# Task Hub 1.8.6 — ночные копии базы на сервере и на ПК — гейты
+# Task Hub 1.9.0 — Task Hub на телефоне, часть 1 — гейты
 
-Решение пользователя 26.12.2026 («Да, давай» — в ответ на «Делаю идею 9, ночные копии базы на сервере и на этом ПК, и
-после проверки ставлю обновление на сервер с коротким перезапуском Task Hub?»; срок хранения — из PRODUCT.md, 14 дней):
+Решение пользователя 26.12.2026 (идея 11): «Да, только сразу все макеты сделай»; «Отличные макеты, мы пилить приложение
+будем или мобильную версию сайта?» — макеты приняты; «Да» — в ответ на «Начинаю писать код первой части мобильной версии со
+значком на этом компьютере? Это около часа, на сервер без отдельного вашего «да» ничего не поставлю.»
 
-- **На сервере.** Копию каждую ночь в 03:00 по часам пользователя делает сам Task Hub: база, скриншоты справочника и опись,
-  формат — как у файла переноса. Сервис в этот час не работал — копия сразу после запуска. Хранятся 14 дней.
-- **На ПК.** Задание Windows раз в день забирает последнюю копию по SSH, сверяет sha256 и отмечает это на сервере.
-- **Отказ виден:** «Настройки → Копии базы» и строка в утреннем дайджесте. Всё в порядке — дайджест о копиях молчит.
-- Не входят: команда восстановления (порядок — в docs/architecture.md, проверяется пробой G8), копия ключей сервера,
-  обновление копии Task Hub на этом ПК (E:\TaskHub, 1.8.3). Отложенное в `git stash` не трогается.
+- **Мобильная версия того же сайта** (адрес и база те же) со значком на экране телефона. Вид — по принятым макетам
+  mockups/phone. На компьютере всё остаётся как в 1.8.6.
+- **Часть 1:** «Мой день», задача, новая задача и список задач разом, «Запланированные», переносы, беклог и идеи, Гермес
+  (общий чат, чат задачи, прошлые разговоры, полоса «за работой»), меню «Ещё», вход, значок, «Нет связи».
+- **Часть 2 — потом, после замечаний пользователя:** цели, цепочки, шаблоны, реестры, оплаты, справочник, журнал, настройки.
+  До неё эти разделы открываются на телефоне в одну колонку, без своего телефонного вида.
+- Не входят: установка на сервер (отдельное «да»), приложение из магазина, работа без интернета, уведомления (остаются в
+  Telegram).
 
-Прежние реестры — docs/gates-1.8.5.md и docs/gates-1.8.4.md; их G9 (пользователь принял 1.8.4 и 1.8.5) ещё открыт:
-«Приемку 1.84 18.5 позже» (26.12.2026).
+Прежние реестры — docs/gates-1.8.6.md, docs/gates-1.8.5.md, docs/gates-1.8.4.md; их G9 (пользователь принял) ещё открыты.
 
-OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, deploy/**, installer/Установка.md, VERSION, GATES.md
+OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, mockups/phone/**, DESIGN.md, PRODUCT.md, VERSION, GATES.md
 
 - [x] G1: тесты бэкенда проходят целиком
   CHECK: node build/run.mjs backend-tests
   EXPECT: BACKEND TESTS OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=afe94a8544e45d536f08c4fee56d379aa52d01f48e6b4ee9bd5188c9f82aae46; exit=0; EXPECT=matched; output-sha256=f97697d81319e8ebd409f68c4efb7a527bcb7ccb8f1667f4e09eaffd33449738; output-bytes=201; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=afe94a8544e45d536f08c4fee56d379aa52d01f48e6b4ee9bd5188c9f82aae46; exit=0; EXPECT=matched; output-sha256=020fd7516ff803203358a340767064e8654e4341c82528e0ea911e8bd5360b5e; output-bytes=201; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G2: ночная копия (не меньше 14 тестов): одна за ночь, после простоя догоняет, перезапуск не повторяет, снятая вручную ночную не отменяет; в копии — база без незаконченных записей, скриншоты и опись, данные из неё возвращаются import_data.py; хранятся 14 дней, чужие файлы целы; отказ — словами, прежние копии целы, повтор через час, строка в утреннем дайджесте; планировщик делает её сам
-  CHECK: node build/run.mjs backup-tests
-  EXPECT: BACKUP TESTS OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=eb0e52ca6d527bd3ceec63eb5e731a624399036581610146ffe7a3d07a0c6058; exit=0; EXPECT=matched; output-sha256=b7d13409b769228ca144fb6e58382ebf6138ad3b1c5b0e65174c0aa26a0630f6; output-bytes=59; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
-
-- [x] G3: фронтенд собирается без ошибок TypeScript, детектор дизайна без замечаний
+- [x] G2: фронтенд собирается без ошибок TypeScript, детектор дизайна без замечаний
   CHECK: node build/run.mjs frontend-build && node build/run.mjs design
   EXPECT: DESIGN OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=b2034ffc85cf331ed70e5d6e6bc8b4992371456d926b675f6cde25c973131db2; exit=0; EXPECT=matched; output-sha256=6269e01da3abd2f57303db49b06bbceb0f3845eb4f89e109975f2988e1b43717; output-bytes=709; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=b2034ffc85cf331ed70e5d6e6bc8b4992371456d926b675f6cde25c973131db2; exit=0; EXPECT=matched; output-sha256=1e9c1c1aad8b8b540e5a91bd5e6d4e74679eb1f2cbdb4bf00f218ee2c0cca57e; output-bytes=709; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G4: все сценарии в браузере, новый среди них: «Настройки → Копии базы» — «Сделать сейчас», последняя копия, отказ с причиной, копия на ПК; без прокрутки на 1366 и 1920
+- [x] G3: все сценарии в браузере, новые среди них — на телефоне 390×844: день, действия, новая задача и список, карточка задачи с шторками, календарь, переносы, беклог, «Ещё», вход, «Нет связи», чат с «Подтвердить» и «Откатить», полоса Гермеса; прежние сценарии на компьютере те же (во входе второе устройство теперь телефон)
   CHECK: node build/run.mjs e2e-all
   EXPECT: E2E ALL OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=d33aea7aecc096bd47297d3fb6421246bed6014e5c21cf91dbd171cf9f3380a5; exit=0; EXPECT=matched; output-sha256=7f622ff34e720b48f8328c23a1485ac1c899671000b8eb4190a304728b4241c2; output-bytes=1096; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=d33aea7aecc096bd47297d3fb6421246bed6014e5c21cf91dbd171cf9f3380a5; exit=0; EXPECT=matched; output-sha256=0d9dd8e8962794fe68c321f837e90c6a20f5e307da5142ff9f5d5b30b330d79d; output-bytes=1156; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G5: безопасность не просела: живая проверка входа и защиты, ограничения Гермеса через MCP, статические проверки
+- [x] G4: экраны первой части на ширине 360, 390 и 430, с данными и пустые, в обеих темах: нет прокрутки вбок, касание от 44px, текст от 12px, ничего не обрезано, контраст от 4,5; остальные разделы не прокручиваются вбок; замер ловит нарочные ошибки
+  CHECK: node build/run.mjs phone-fit
+  EXPECT: PHONE FIT OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=37288f91e8bc4cbc69991b681ac9bbca03b6860d534995cced34152b399d0f95; exit=0; EXPECT=matched; output-sha256=03ce5f7d17827819cf905f77eec96d11680294deacca67dc6c4f6ecb575ee6d2; output-bytes=734; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+
+- [x] G5: компьютерная версия не изменилась: снимки экранов 1440×900 совпадают с 1.8.6 (дрожание сглаживания — до 12 точек на экран), кроме дней соседних месяцев в календаре
+  CHECK: node build/desktop-same.mjs
+  EXPECT: DESKTOP SAME OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=9675ad00a2ed4f19cb0e8ae69031143a9f3618818ab83d35c5d96171ed15f8af; exit=0; EXPECT=matched; output-sha256=38cf89bc722cb3d56d7c013496f900a8b8cc222e03fce6618467d5dbdd42563e; output-bytes=169; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+
+- [x] G6: безопасность не просела: живая проверка входа и защиты, ограничения Гермеса через MCP, статические проверки
   CHECK: node build/security-check.mjs && node build/run.mjs guards && node build/static-checks.mjs
   EXPECT: STATIC OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7225ee67644f3f74bb22eef169c40d55f5bdfd4b0cc7ad66f5369b50e0543653; exit=0; EXPECT=matched; output-sha256=53fdb95f891440a6d4003abfcbc6b348e2f2f83ef74783cb9b3f52faefdbdf27; output-bytes=4599; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7225ee67644f3f74bb22eef169c40d55f5bdfd4b0cc7ad66f5369b50e0543653; exit=0; EXPECT=matched; output-sha256=0238b44a1a9a287aaa23270bb614a50615875a7a5710210adb0ec8e48b493468; output-bytes=4599; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G6: комплект для сервера 1.8.6: пакеты под Linux, сценарии с LF, нет .env и базы; код и сайт в нём — те же байты, что в исходниках
+- [x] G7: комплект для сервера 1.9.0: пакеты под Linux, сценарии с LF, нет .env и базы; код и сайт в нём — те же байты, что в исходниках
   CHECK: node build/make-server-kit.mjs --verify
   EXPECT: KIT OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=51ad9f516774523077a9c055f1dc46f9ebcb227e5d392d78b84a4611516ee0c3; output-bytes=146; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=a7aadfa805e00113d8abf6ec49577c961cc45459f2f6b1009578171aa3056609; output-bytes=146; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [x] G7: на сервере работает 1.8.6: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, Гермес по MCP видит «Оплаты»; ночная копия свежая, целая и закрыта от чужих, ошибки нет
-  CHECK: node build/server-check.mjs
-  EXPECT: SERVER OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=38df93a713459a0d4429e5175c662dd6ddb48d5424be63bbcafe8fb101c82e72; output-bytes=1995; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
-
-- [x] G8: копия на этом ПК: задание Windows включено и прошло, файл совпал с серверным по sha256, папка закрыта от других пользователей; Task Hub поднимается на данных из неё; битый файл и обрыв связи не выдаются за копию
-  CHECK: node build/pc-backup-check.mjs
-  EXPECT: PC BACKUP OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=c180716de59e80eec51b2c41457b6847fdcfa48e341f52ea96c5248cf7d66b9c; exit=0; EXPECT=matched; output-sha256=6f68a1ebb1e3d4580282a516c104564798cf870f7b85111df198cb9ce3e012c4; output-bytes=1511; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
-
-- [ ] G9: пользователь принял 1.8.6 (слова пользователя и дата)
+- [ ] G8: пользователь принял вид и работу первой части на телефоне (слова пользователя и дата)
   EVIDENCE: pending

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type RecordList, type RecordRow, type RegField, type Registry } from "../../api";
+import { usePhone } from "../../phone/usePhone";
 import { CHIP, colorOf, COL_W, show } from "../../reg";
 import { useUi } from "../ui";
 import { draftOf, FieldInput, valueOf, type Draft } from "./FieldInput";
@@ -113,7 +114,8 @@ export function RegTable({ reg, list, sel, onSel, checked, setChecked, sort, des
   const cols = columns(reg);
   // Растягивается одна колонка — самая широкая текстовая (почта, хост), иначе название; остальные по замеру.
   const natural = useMemo(() => colWidths(cols, list, today), [reg, list, today]); // eslint-disable-line react-hooks/exhaustive-deps
-  const widths = useMemo(() => fit(natural, boxW), [natural, boxW]);
+  const phone = usePhone(); // на телефоне колонки не сжимаем: таблица прокручивается вбок
+  const widths = useMemo(() => (phone ? natural : fit(natural, boxW)), [natural, boxW, phone]);
   const stretch = cols.reduce((best, c, i) => (c.f && (c.f.kind === "text" || c.f.kind === "url") && widths[i] > widths[best] ? i : best), 0);
   const minWidth = 44 + ADD_W + widths.reduce((s, w) => s + w, 0);
   useLayoutEffect(() => {

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Тип задачи — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body>
+<header class="bar sub"><a class="ib" href="templates.html?tab=t" aria-label="Назад к типам"><i data-i="left"></i></a><div class="tt"><small>Тип задачи</small></div><button class="ib" aria-label="Изменить название, оценку и часть дня" data-open="prop"><i data-i="pencil"></i></button></header>
+<main>
+  <div class="hd"><h2>Регистрация аккаунтов</h2><p>Подсказка и чек-лист появляются в каждой задаче этого типа.</p></div>
+  <section class="sec" style="padding-top:0"><div class="kv"><span>Название</span><span>Зарегистрировать {N} аккаунтов</span></div><div class="kv"><span>Оценка</span><span>2 ч на 20 аккаунтов</span></div><div class="kv"><span>Часть дня</span><span>день</span></div></section>
+  <section class="sec"><div class="sh"><h3>Подсказка</h3><span class="c">версия 3</span><button class="btn ghost sm r" data-open="hint">Изменить</button></div><div class="note acc"><ol style="padding-left:20px"><li>Регистрировать днём: утром чаще просят повторный код.</li><li>IP профиля = город прокси из реестра.</li><li>Код не пришёл за 5 минут — отменить номер.</li><li>Не больше 5 подряд с одного прокси.</li></ol><p style="margin-top:6px"><b class="red">Стоп:</b> просят фото документа — аккаунт в «пересоздать».</p></div></section>
+  <section class="sec"><div class="sh"><h3>Чек-лист по умолчанию</h3><button class="btn ghost sm r" data-open="item">Добавить</button></div><div class="kv"><span style="flex:1;color:var(--ink);font-size:15.5px">Проверить профили и прокси<small class="muted" style="display:block;font-size:13px">10 мин · может Гермес</small></span></div><div class="kv"><span style="flex:1;color:var(--ink);font-size:15.5px">Взять {N} номеров<small class="muted" style="display:block;font-size:13px">15 мин</small></span></div><div class="kv"><span style="flex:1;color:var(--ink);font-size:15.5px">Зарегистрировать по 5, пауза 10 минут<small class="muted" style="display:block;font-size:13px">1 ч 20 мин</small></span></div><div class="kv"><span style="flex:1;color:var(--ink);font-size:15.5px">Внести статусы в «Аккаунты»<small class="muted" style="display:block;font-size:13px">10 мин · может Гермес</small></span></div></section>
+  <section class="sec full"><div class="sh"><h3>Где используется</h3></div><a class="li" href="template.html"><span class="x"><b>Шаблон «Партия», шаг 3</b></span><span class="r">7 запусков</span></a><a class="li" href="template.html"><span class="x"><b>Шаблон «Малая партия», шаг 3</b></span><span class="r">1 запуск</span></a></section>
+</main>
+<div class="foot"><a class="btn pri grow" href="new.html">Новая задача этого типа</a></div>
+<section class="sheet" id="sh-prop" aria-label="Тип задачи"><div class="sht"><div class="x"><h2>Регистрация аккаунтов</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="f" style="margin-top:0"><label>Название по умолчанию</label><input class="inp" value="Зарегистрировать {N} аккаунтов"></div><div class="f2"><div class="f"><label>Оценка</label><input class="inp" value="2 ч"></div><div class="f"><label>Часть дня</label><button class="inp slc"><span>день</span><i data-i="chev"></i></button></div></div><button class="btn pri wide" style="margin-top:18px" data-toast="Сохранил">Сохранить</button></div></section>
+<section class="sheet" id="sh-hint" aria-label="Подсказка"><div class="sht"><div class="x"><h2>Подсказка</h2><small>сейчас версия 3</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><textarea class="inp grow" rows="8" aria-label="Текст подсказки">1. Регистрировать днём: утром чаще просят повторный код.
+2. IP профиля = город прокси из реестра.
+3. Код не пришёл за 5 минут — отменить номер.
+4. Не больше 5 подряд с одного прокси.
+
+Стоп: просят фото документа — аккаунт в «пересоздать».</textarea><button class="btn pri wide" style="margin-top:14px" data-toast="Сохранил версию 4">Сохранить версию 4</button><a class="btn ghost wide" href="compare.html">История версий</a></div></section>
+<section class="sheet" id="sh-item" aria-label="Новый пункт"><div class="sht"><div class="x"><h2>Новый пункт</h2><small>появится в новых задачах этого типа</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="f" style="margin-top:0"><label>Текст</label><input class="inp" placeholder="Например: сверить почты"></div><div class="f"><label>Оценка</label><input class="inp" placeholder="10 мин"></div><button class="btn pri wide" style="margin-top:18px" data-toast="Добавил пункт">Добавить</button></div></section>
+</body>
+</html>

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import mimetypes
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -661,6 +662,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     # ---------- фронтенд ----------
 
+    mimetypes.add_type("application/manifest+json", ".webmanifest")  # описание приложения для значка на телефоне
     static: Path = cfg.static_dir
     if (static / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
@@ -674,7 +676,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             return FileResponse(f)
         index = static / "index.html"
         if index.is_file():
-            return FileResponse(index)
+            # значок на телефоне открывает страницу из запаса браузера: старая страница просила бы файлы, которых
+            # после обновления уже нет. no-cache — каждый раз спрашивать у службы, это около килобайта
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
         return JSONResponse({"error": "Фронтенд не собран"}, status_code=404)
 
     return app

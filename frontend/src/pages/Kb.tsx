@@ -9,6 +9,7 @@ import { dm } from "../components/kb";
 import { Icon } from "../components/Icon";
 import { Markdown, type MdCtx } from "../components/md";
 import { ScopeLabel, Shell } from "../components/Shell";
+import { isPhone, usePhone } from "../phone/usePhone";
 import { Dialog, Empty, useData, useUi } from "../components/ui";
 import { plural } from "../util";
 
@@ -62,6 +63,7 @@ export default function Kb() {
   const shown: Article | null = aid ? (art || null) : null;
   const nav = useNavigate();
   useEffect(() => {
+    if (isPhone()) return; // на телефоне сначала список
     const first = items.find((x) => !gone.has(x.id));
     if (!aid && list && tab !== "comments" && first && !q) nav(`/kb/${first.id}${tab === "quick" ? "?tab=quick" : ""}`, { replace: true });
   }, [aid, list, tab, items, q, nav]);
@@ -94,7 +96,7 @@ export default function Kb() {
   );
 
   return (
-    <Shell side={side} hermes={{ scope: "kb" }}>
+    <Shell side={side} hermes={{ scope: side && shown ? `article:${shown.id}` : "kb" }}>
       <KbTop q={q} setQ={setQ} kind={tab === "quick" ? "quick" : "guide"} />
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === "guide"} className={tab === "guide" ? "on" : ""} onClick={() => setTab("guide")}>Инструкции{list && list.guide.length ? <span>{list.guide.length}</span> : null}</button>
@@ -197,7 +199,9 @@ function ArticleSide({ a }: { a: Article }) {
   const ui = useUi();
   const connected = !!useHermes()?.connected;
   const [text, setText] = useState("");
-  const [tab, setTab] = useState<"chat" | "ver" | "cm">("chat");
+  const phone = usePhone(); // чат статьи на телефоне — свой экран
+  const [picked, setTab] = useState<"chat" | "ver" | "cm">("chat");
+  const tab = phone && picked === "chat" ? "ver" : picked;
   const [info, setInfo] = useState<ChatScope | null>(null);
   const send = async () => {
     const t = text.trim();
@@ -210,9 +214,9 @@ function ArticleSide({ a }: { a: Article }) {
   );
   return (
     <aside className="aside" aria-label="Гермес и история статьи">
-      <div className="ah"><i className="av">Г</i><div style={{ minWidth: 0 }}><b>Гермес</b><ScopeLabel info={info ?? { scope: `article:${a.id}`, label: "Статья", name: a.title, link: "", task_id: null, bar: "" }} connected={connected} /></div></div>
+      {!phone && <div className="ah"><i className="av">Г</i><div style={{ minWidth: 0 }}><b>Гермес</b><ScopeLabel info={info ?? { scope: `article:${a.id}`, label: "Статья", name: a.title, link: "", task_id: null, bar: "" }} connected={connected} /></div></div>}
       <div className="ptabs" role="tablist" aria-label="Панель статьи">
-        {tabBtn("chat", <>Гермес{a.proposals.length > 0 && <i className="dot" title="Правка ждёт вашего решения" />}</>)}
+        {!phone && tabBtn("chat", <>Гермес{a.proposals.length > 0 && <i className="dot" title="Правка ждёт вашего решения" />}</>)}
         {tabBtn("ver", <>История версий<span>{a.versions.length}</span></>)}
         {tabBtn("cm", <>Комментарии{a.comments.length ? <span>{a.comments.length}</span> : null}</>)}
       </div>

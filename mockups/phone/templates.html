@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Шаблоны — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body data-tab="more">
+<header class="bar sub"><a class="ib" href="more.html" aria-label="Назад"><i data-i="left"></i></a><div class="tt"><h1>Шаблоны</h1></div><button class="btn sm" data-open="new"><i data-i="plus"></i>Шаблон</button></header>
+<main>
+  <nav class="lt"><button class="on" data-tabs="c">Цепочки <span>2</span></button><button data-tabs="t">Типы задач <span>5</span></button></nav>
+  <div data-pane="c"><a class="li" href="template.html"><span class="x"><b>Партия</b><small>5 шагов · запускался 7 раз</small></span><i data-i="right" class="go"></i></a><a class="li" href="template.html"><span class="x"><b>Малая партия, тест провайдера</b><small>4 шага · запускался 1 раз</small></span><i data-i="right" class="go"></i></a>
+    <div class="pad" style="padding-top:16px"><div class="note acc">Новый шаблон проще описать словами: «партия: прокси, аккаунты, регистрация, прогрев 5 дней, постинг».<div class="btns"><a class="btn" href="chat.html">Описать Гермесу</a></div></div></div></div>
+  <div data-pane="t"><a class="li" href="type.html"><span class="x"><b>Проверка прокси</b><small>30 мин · в 1 шаблоне</small></span><i data-i="right" class="go"></i></a><a class="li" href="type.html"><span class="x"><b>Подготовка аккаунтов</b><small>2 ч · в 2 шаблонах</small></span><i data-i="right" class="go"></i></a><a class="li" href="type.html"><span class="x"><b>Регистрация аккаунтов</b><small>2 ч · в 2 шаблонах, 3 разовых</small></span><i data-i="right" class="go"></i></a><a class="li" href="type.html"><span class="x"><b>Прогрев</b><small>20 мин в день, 5 дней</small></span><i data-i="right" class="go"></i></a><a class="li" href="type.html"><span class="x"><b>Запуск постинга</b><small>1 ч · в 1 шаблоне</small></span><i data-i="right" class="go"></i></a></div>
+</main>
+<section class="sheet" id="sh-new" aria-label="Новый шаблон"><div class="sht"><div class="x"><h2>Новый шаблон</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="seg"><button class="on">Цепочка</button><button>Тип задачи</button></div><div class="f"><label>Название</label><input class="inp" placeholder="Например: Партия"></div><a class="btn pri wide" style="margin-top:18px" href="template.html">Создать и добавить шаги</a><a class="btn ghost wide" href="chat.html">Описать Гермесу</a></div></section>
+</body>
+</html>

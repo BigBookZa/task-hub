@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Цепочки — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body data-tab="more">
+<header class="bar sub"><a class="ib" href="more.html" aria-label="Назад"><i data-i="left"></i></a><div class="tt"><h1>Цепочки</h1></div><button class="btn sm" data-open="mk"><i data-i="plus"></i>Цепочка</button></header>
+<main>
+  <nav class="lt"><button class="on" data-tabs="all">Все <span>5</span></button><button data-tabs="p">Партия <span>3</span></button><button data-tabs="n">Без шаблона <span>2</span></button><button data-tabs="ar">Архив <span>4</span></button></nav>
+  <div data-show="data"><div data-pane="all p"><div class="gh">По шаблону «Партия»</div>
+    <a class="li" href="chain.html"><span class="x"><b>П-07, аккаунты</b><small>запущена 20.12 · 20 аккаунтов</small><span class="pb" style="margin-top:8px"><i style="width:40%"></i></span></span><span class="r">2/5</span></a>
+    <a class="li" href="chain.html"><span class="x"><b>П-06, прогрев</b><small>запущена 14.12 · 18 аккаунтов</small><span class="pb" style="margin-top:8px"><i style="width:80%"></i></span></span><span class="r">4/5</span></a>
+    <a class="li" href="chain.html"><span class="x"><b>П-05, постинг</b><small>запущена 07.12 · 16 из 20 выжили</small><span class="pb" style="margin-top:8px"><i style="width:100%"></i></span></span><span class="r">5/5</span></a></div>
+    <div data-pane="all n"><div class="gh">Без шаблона</div>
+    <a class="li" href="chain.html"><span class="x"><b>Контент-план на март</b><small>собрал Гермес · веха «Первый пост»</small><span class="pb" style="margin-top:8px"><i style="width:0"></i></span></span><span class="r">0/3</span></a>
+    <a class="li" href="chain.html"><span class="x"><b>Переезд Гермеса на новый VPS</b><small>две задачи, связаны вручную</small><span class="pb" style="margin-top:8px"><i style="width:50%"></i></span></span><span class="r">1/2</span></a></div>
+    <div data-pane="ar"><a class="li" href="chain.html"><span class="x"><b>П-04, закрыта</b><small>30.11 — 06.12 · 14 из 20 выжили</small></span><span class="r">5/5</span></a></div>
+    <a class="more-l" href="templates.html" data-pane="all p">Запустить шаблон</a></div>
+  <div class="empty" data-show="empty"><i data-i="chains"></i><b>Цепочек пока нет</b><p>Цепочка — связанные задачи: следующая не начнётся, пока не готова предыдущая.</p><a class="btn pri" href="templates.html">Запустить шаблон</a><button class="btn" data-open="mk">Собрать из задач</button></div>
+</main>
+<section class="sheet" id="sh-mk" aria-label="Новая цепочка"><div class="sht"><div class="x"><h2>Новая цепочка</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><input class="inp" placeholder="Название" aria-label="Название"><div class="f"><span>Задачи по порядку</span><input class="inp" type="search" placeholder="Найти задачу…" aria-label="Найти задачу"></div></div>
+  <ul class="cl" style="margin:8px 0 0"><li class="it"><button class="cb on" aria-label="Выбрать"><i></i></button><span class="x" style="color:var(--ink);text-decoration:none">Найти запасного прокси-провайдера</span></li><li class="it"><button class="cb" aria-label="Выбрать"><i></i></button><span class="x">Перенести реестр прокси</span></li></ul>
+  <div class="pad"><button class="btn pri wide" style="margin-top:14px" data-close>Собрать</button></div></section>
+</body>
+</html>

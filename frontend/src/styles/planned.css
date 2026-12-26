@@ -20,7 +20,7 @@
 .mon .c.be{border-radius:0 12px 12px 0}
 .mon .c .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13.5px;font-weight:500;font-variant-numeric:tabular-nums}
 .mon .c.past .n{color:var(--muted)}
-.mon .c.out .n{color:var(--line-2)}
+.mon .c.out .n{color:var(--muted);font-size:12px;font-weight:400}
 .mon .c.today .n{color:var(--teal-text);box-shadow:inset 0 0 0 1.6px var(--teal);font-weight:700}
 .mon .c.sel .n{background:var(--ink);color:var(--surface);box-shadow:none;font-weight:700}
 .mon .c.drop .n{background:var(--acc-soft);color:var(--acc-text);box-shadow:inset 0 0 0 1.6px var(--acc)}

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Мой день — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body data-tab="day">
+<div class="hs off" data-show="offline" role="status"><b>Нет связи</b><span class="w">данные на 09:41</span><button class="btn sm" data-toast="Пробую ещё раз">Повторить</button></div>
+<header class="bar"><div class="tt"><h1>Мой день</h1><button class="dayb" data-open="month">понедельник, 21 декабря<i data-i="chev"></i></button></div>
+  <a class="btn sm pri" href="chat.html?ask=plan">Собрать день</a></header>
+<main>
+  <div class="wk" role="group" aria-label="Дни недели">
+    <button class="today sel" aria-current="date"><small>пн</small><span class="n30">21</span><span class="dots"><i data-show="data"></i><i data-show="data"></i><i data-show="data"></i></span></button>
+    <button><small>вт</small><span class="n30">22</span><span class="dots"><i></i><i></i><i></i></span></button>
+    <button><small>ср</small><span class="n30">23</span><span class="dots"><i></i><i class="py"></i></span></button>
+    <button><small>чт</small><span class="n30">24</span><span class="dots"><i></i><i></i></span></button>
+    <button><small>пт</small><span class="n30">25</span><span class="dots"><i></i></span></button>
+    <button><small>сб</small><span class="n30">26</span><span class="dots"><i></i></span></button>
+    <button><small>вс</small><span class="n30">27</span><span class="dots"><i></i><i class="py"></i></span></button>
+  </div>
+  <div data-show="data">
+    <a class="goalb" href="goal.html"><i data-i="goals"></i><b>Машина за 5 млн</b><span class="m">веха 01.02</span><span class="chip amb">−9 дн</span><i data-i="right" class="go"></i></a>
+    <section class="now" aria-label="Сейчас">
+      <small>Сейчас · П-07, шаг 2 из 5</small>
+      <h2><a href="task.html">Подготовить 20 аккаунтов</a></h2>
+      <div class="segs"><span aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><em class="num">12 из 20</em></div>
+      <div class="btns eq"><button class="btn teal" data-toast="Готово: «Подготовить 20 аккаунтов». Регистрация больше не ждёт">Готово</button><a class="btn" href="task.html">Открыть</a></div>
+    </section>
+    <section class="late" aria-label="Перенос"><span class="muted">Со вчера не закрыта:</span> <b>Обновить антидетект до 3.4</b>
+      <div class="btns eq"><button class="btn" data-toast="Перенёс на сегодня">Сегодня</button><button class="btn" data-toast="Перенёс на завтра">Завтра</button><button class="btn" data-toast="Убрал в беклог">В беклог</button></div></section>
+    <div class="gh">День · 12–18</div>
+    <div class="row"><button class="st blk" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Зарегистрировать 20 аккаунтов</b><small><em class="red">ждёт</em> · П-07, шаг 3 из 5</small></a><time>13:00</time><button class="ib" data-open="move" aria-label="Перенести и другие действия" style="margin-right:-14px"><i data-i="dots"></i></button></div>
+    <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Отправить партию на прогрев</b><small>П-06, шаг 4 из 5</small></a><time>15:00</time><button class="ib" data-open="move" aria-label="Перенести и другие действия" style="margin-right:-14px"><i data-i="dots"></i></button></div>
+    <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Экспресс-справка «Регистрация через SIM»</b><small>Справочник</small></a><time>16:30</time><button class="ib" data-open="move" aria-label="Перенести и другие действия" style="margin-right:-14px"><i data-i="dots"></i></button></div>
+    <div class="gh">Вечер · 18–23</div>
+    <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Оплатить VPS — 1 290 ₽</b><small>Оплаты · до 23.12</small></a><button class="ib" data-open="move" aria-label="Перенести и другие действия" style="margin-right:-14px"><i data-i="dots"></i></button></div>
+    <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Запустить постинг</b><small>П-05, шаг 5 из 5</small></a><time>20:00</time><button class="ib" data-open="move" aria-label="Перенести и другие действия" style="margin-right:-14px"><i data-i="dots"></i></button></div>
+    <button class="gh" data-fold="dn" aria-expanded="false">Готово · 1<i data-i="chev" class="go" ></i></button>
+    <div id="dn" hidden><div class="row dn"><button class="st done" aria-label="Вернуть в работу"><i></i></button><a class="x" href="task.html"><b>Проверить пачку прокси (50 шт.)</b><small>П-07, шаг 1 из 5</small></a><time>09:42</time></div></div>
+  </div>
+  <div class="empty" data-show="empty"><i data-i="day"></i><b>На сегодня задач нет</b><p>Добавьте задачу или нажмите «Собрать день» — Гермес предложит план из беклога и цепочек.</p>
+    <a class="btn pri" href="new.html">Добавить задачу</a><a class="btn" href="templates.html">Запустить шаблон</a></div>
+</main>
+<section class="sheet" id="sh-move" aria-label="Действия с задачей">
+  <div class="sht"><div class="x"><h2>Отправить партию на прогрев</h2><small>П-06, шаг 4 из 5 · сегодня, 15:00</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="btns eq"><button class="btn teal" data-toast="Готово: «Отправить партию на прогрев»">Готово</button><a class="btn" href="task.html">Открыть</a></div>
+    <div class="f"><span>Перенести на</span><div class="btns eq"><button class="btn" data-toast="Перенёс на завтра, вт 22.12">Завтра</button><button class="btn" data-toast="Перенёс на ср 23.12">Ср, 23.12</button><button class="btn" data-open="month"><i data-i="planned"></i>Дата</button></div></div></div>
+  <div style="height:10px"></div>
+  <button class="li ic" data-toast="Убрал в беклог"><i data-i="backlog"></i><span class="x"><b>В беклог</b></span></button>
+  <button class="li ic" data-toast="Убрал в архив"><i data-i="box"></i><span class="x"><b>В архив</b></span></button>
+  <button class="li ic danger" data-toast="Удалил задачу"><i data-i="trash"></i><span class="x"><b>Удалить</b></span></button>
+</section>
+<section class="sheet" id="sh-month" aria-label="Выбор дня">
+  <div class="mh"><b>Декабрь</b><span>2026</span><button class="ib" aria-label="Предыдущий месяц"><i data-i="left"></i></button><button class="btn sm ghost">Сегодня</button><button class="ib" aria-label="Следующий месяц"><i data-i="right"></i></button></div>
+  <div class="mon"><div class="mwk" aria-hidden="true"><span>пн</span><span>вт</span><span>ср</span><span>чт</span><span>пт</span><span>сб</span><span>вс</span></div><div class="mgrid"><button class="out past" aria-label="30 ноября"><span class="n30">30</span><span class="dots"></span></button><button class="past" aria-label="1 декабря"><span class="n30">1</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="2 декабря"><span class="n30">2</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="3 декабря"><span class="n30">3</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="4 декабря"><span class="n30">4</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="5 декабря"><span class="n30">5</span><span class="dots"></span></button><button class="past" aria-label="6 декабря"><span class="n30">6</span><span class="dots"></span></button><button class="past" aria-label="7 декабря"><span class="n30">7</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="8 декабря"><span class="n30">8</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="9 декабря"><span class="n30">9</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="10 декабря"><span class="n30">10</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="11 декабря"><span class="n30">11</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="12 декабря"><span class="n30">12</span><span class="dots"></span></button><button class="past" aria-label="13 декабря"><span class="n30">13</span><span class="dots"></span></button><button class="past" aria-label="14 декабря"><span class="n30">14</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="15 декабря"><span class="n30">15</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="16 декабря"><span class="n30">16</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="17 декабря"><span class="n30">17</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="18 декабря"><span class="n30">18</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="19 декабря"><span class="n30">19</span><span class="dots"><i class="dn"></i></span></button><button class="past" aria-label="20 декабря"><span class="n30">20</span><span class="dots"><i class="dn"></i></span></button><button class="today sel band bs" aria-label="21 декабря"><span class="n30">21</span><span class="dots"><i class="cr"></i><i></i><i></i></span></button><button class="band" aria-label="22 декабря"><span class="n30">22</span><span class="dots"><i></i><i></i><i></i></span></button><button class="band" aria-label="23 декабря"><span class="n30">23</span><span class="dots"><i></i><i class="py"></i></span></button><button class="band" aria-label="24 декабря"><span class="n30">24</span><span class="dots"></span></button><button class="band" aria-label="25 декабря"><span class="n30">25</span><span class="dots"><i></i></span></button><button class="band" aria-label="26 декабря"><span class="n30">26</span><span class="dots"><i></i></span></button><button class="band be" aria-label="27 декабря"><span class="n30">27</span><span class="dots"><i></i><i class="py"></i></span></button><button class="" aria-label="28 декабря"><span class="n30">28</span><span class="dots"><i></i><i></i></span></button><button class="" aria-label="29 декабря"><span class="n30">29</span><span class="dots"><i></i></span></button><button class="" aria-label="30 декабря"><span class="n30">30</span><span class="dots"><i></i><i></i></span></button><button class="" aria-label="31 декабря"><span class="n30">31</span><span class="dots"><i></i></span></button><button class="out" aria-label="1 января"><span class="n30">1</span><span class="dots"></span></button><button class="out" aria-label="2 января"><span class="n30">2</span><span class="dots"></span></button><button class="out" aria-label="3 января"><span class="n30">3</span><span class="dots"></span></button></div></div>
+  <p class="lead" style="padding-top:12px">Точка — задача, красная — ждёт другую, жёлтая — платёж.</p>
+</section>
+<section class="sheet" id="sh-hermes" aria-label="Что делает Гермес">
+  <div class="sht"><div class="x"><h2>Гермес сейчас</h2><small>три дела</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="li"><i class="av">Г</i><span class="x"><b>Ждёт вас: запустить П-08 в четверг</b><small>цель «Машина за 5 млн» · 4 мин</small></span><a class="btn sm acc" href="goal.html">Посмотреть</a></div>
+  <div class="li"><i class="av">Г</i><span class="x"><b>Проверяет прокси: 31 из 50</b><small>по расписанию · 0:48</small></span><button class="btn sm" data-toast="Остановил проверку">Остановить</button></div>
+  <div class="li"><i class="av">Г</i><span class="x"><b>Пишет ответ в чате задачи</b><small>«Подготовить 20 аккаунтов» · 0:12</small></span><a class="btn sm" href="chat-task.html">Открыть</a></div>
+</section>
+</body>
+</html>

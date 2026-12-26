@@ -18,13 +18,13 @@ const monIdx = (iso: string) => Number(iso.slice(5, 7)) - 1;
 const tasksWord = (n: number) => `${n} ${plural(n, "задача", "задачи", "задач")}`;
 
 /** Подписи недели: «эта неделя», «следующая неделя», «через 3 нед.», «прошлая неделя», «2 нед. назад». */
-function weekLabel(ws: string, today: string) {
+export function weekLabel(ws: string, today: string) {
   const n = Math.round(diffDays(ws, weekStart(today)) / 7);
   return n === 0 ? "эта неделя" : n === 1 ? "следующая неделя" : n > 1 ? `через ${n} нед.` : n === -1 ? "прошлая неделя" : `${-n} нед. назад`;
 }
 
 /** Задачи и платежи за месяц сетки и выбранную неделю: одним запросом, если влезает в 62 дня, иначе двумя. */
-async function load(gridA: string, gridB: string, wkA: string, wkB: string): Promise<Calendar> {
+export async function load(gridA: string, gridB: string, wkA: string, wkB: string): Promise<Calendar> {
   const a = gridA < wkA ? gridA : wkA, b = gridB > wkB ? gridB : wkB;
   if (diffDays(b, a) <= 62) return api.calendar(a, b);
   const [m, w] = await Promise.all([api.calendar(gridA, gridB), api.calendar(wkA, wkB)]);

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Шаблон цепочки — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body>
+<header class="bar sub"><a class="ib" href="templates.html" aria-label="Назад к шаблонам"><i data-i="left"></i></a><div class="tt"><small>Шаблон цепочки</small></div></header>
+<main>
+  <div class="hd"><h2>Партия</h2><p>От проверки прокси до постинга. Шаги идут по порядку, каждый блокирует следующий.</p></div>
+  <section class="sec" style="padding-top:2px"><div class="sh"><h3>Шаги</h3><span class="c">5</span><button class="btn ghost sm r" data-open="step">Добавить</button></div>
+    <ol class="vl" style="margin-top:6px"><li class="nm"><span class="k">1</span><a class="t" href="template.html" data-open="step">Проверить прокси</a><small>день 0, утро · 30 мин · чек-лист 2</small></li><li class="nm"><span class="k">2</span><a class="t" href="template.html" data-open="step">Подготовить {N} аккаунтов</a><small>день 0, утро · 2 ч · чек-лист 4</small></li><li class="nm"><span class="k">3</span><a class="t" href="template.html" data-open="step">Зарегистрировать {N} аккаунтов</a><small>день 0, день · 2 ч · чек-лист 5</small></li><li class="nm"><span class="k">4</span><a class="t" href="template.html" data-open="step">Отправить на прогрев</a><small>день 1–5 · 20 мин в день · можно начать раньше</small></li><li class="nm"><span class="k">5</span><a class="t" href="template.html" data-open="step">Запустить постинг</a><small>день 6, вечер · 1 ч</small></li></ol></section>
+</main>
+<div class="foot"><button class="btn pri grow" data-open="run">Запустить на дату</button><a class="btn h" href="chat.html" aria-label="Гермес"><i class="av">Г</i></a></div>
+<section class="sheet" id="sh-run" aria-label="Запустить на дату"><div class="sht"><div class="x"><h2>Запустить «Партию»</h2><small>создаст 5 задач с подсказками и чек-листами</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="f2"><div class="f" style="margin-top:0"><label>Название</label><input class="inp" value="П-08"></div><div class="f" style="margin-top:0"><label>Аккаунтов, {N}</label><input class="inp num" inputmode="numeric" value="20"></div></div>
+    <div class="f"><label>Первый день</label><button class="inp slc"><span>чт, 24 декабря</span><i data-i="planned"></i></button></div><div class="f"><label>Веха цели</label><button class="inp slc"><span>100 аккаунтов · Машина за 5 млн</span><i data-i="chev"></i></button></div>
+    <div class="note" style="margin-top:16px">Прокси, аккаунты и регистрация — 24.12, прогрев — 25–29.12, постинг — 30.12 вечером.</div>
+    <a class="btn pri wide" style="margin-top:14px" href="chain.html">Запустить</a></div></section>
+<section class="sheet" id="sh-step" aria-label="Шаг шаблона"><div class="sht"><div class="x"><h2>Шаг 3</h2><small>шаблон «Партия»</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="f" style="margin-top:0"><label>Название</label><input class="inp" value="Зарегистрировать {N} аккаунтов"></div><div class="f"><label>Тип задачи: подсказка и чек-лист</label><button class="inp slc"><span>Регистрация аккаунтов</span><i data-i="chev"></i></button></div><div class="f2"><div class="f"><label>День от запуска</label><input class="inp" value="0" inputmode="numeric"></div><div class="f"><label>Часть дня</label><button class="inp slc"><span>день</span><i data-i="chev"></i></button></div></div><div class="kv" style="border:0;margin-top:8px"><span style="flex:1;color:var(--ink);font-size:15.5px">Ждёт предыдущий шаг<small class="muted" style="display:block;font-size:13px">выключите, если можно начать раньше</small></span><button class="tog on" style="flex:none" role="switch" aria-checked="true" aria-label="Ждёт предыдущий шаг"></button></div><button class="btn pri wide" style="margin-top:10px" data-toast="Сохранил шаг 3">Сохранить</button><div class="btns eq" style="margin-top:8px"><button class="btn" data-toast="Шаг поднялся">Выше</button><button class="btn" data-toast="Шаг опустился">Ниже</button><button class="btn danger" data-toast="Шаг удалён">Удалить</button></div></div></section>
+</body>
+</html>

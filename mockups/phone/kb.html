@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Справочник — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body data-tab="more">
+<header class="bar sub"><a class="ib" href="more.html" aria-label="Назад"><i data-i="left"></i></a><div class="tt"><h1>Справочник</h1></div><a class="btn sm" href="article-edit.html"><i data-i="plus"></i>Статья</a></header>
+<main>
+  <div data-show="data"><div class="srch"><i data-i="search"></i><input type="search" placeholder="Найти в справочнике" aria-label="Поиск"></div>
+  <nav class="lt"><button class="on" data-tabs="g">Инструкции <span>12</span></button><button data-tabs="q">Экспресс-справка <span>9</span></button><button data-tabs="c">Комментарии <span>3</span></button></nav>
+  <div data-pane="g"><div class="gh">Конвейер</div>
+    <a class="li" href="article.html"><span class="x"><b>Регистрация через SIM</b><small>версия 3 · к шагу 3 шаблона</small></span><span class="chip acc">1 правка</span></a>
+    <a class="li" href="article.html"><span class="x"><b>Проверка прокси</b><small>версия 4 · к шагу 1</small></span></a>
+    <a class="li" href="article.html"><span class="x"><b>Подготовка аккаунтов</b><small>версия 7 · к шагу 2</small></span></a>
+    <a class="li" href="article.html"><span class="x"><b>Прогрев: 5 дней</b><small>версия 5 · к шагу 4</small></span></a>
+    <a class="li" href="article.html"><span class="x"><b>Постинг: расписание</b><small>версия 2 · к шагу 5</small></span></a>
+    <div class="gh">Инфраструктура</div>
+    <a class="li" href="article.html"><span class="x"><b>Антидетект: обновление</b><small>версия 2</small></span></a>
+    <a class="li" href="article.html"><span class="x"><b>Перезапуск Гермеса на VPS</b><small>версия 1</small></span></a></div>
+  <div data-pane="q"><a class="li" href="article.html"><span class="x"><b>Прокси не отвечает</b><small>сменить, проверить дважды, аккаунт — в «пересоздать»</small></span></a><a class="li" href="article.html"><span class="x"><b>Не пришёл код SMS</b><small>подождать 5 минут, отменить номер</small></span></a></div>
+  <div data-pane="c"><a class="li" href="article.html"><span class="x"><b>«Номера Tele2 проходят хуже, брать МТС»</b><small>Регистрация через SIM · вы, 20.12</small></span></a></div></div>
+  <div class="empty" data-show="empty"><i data-i="kb"></i><b>Справочник пуст</b><p>Здесь будут инструкции к шагам и короткие ответы. Гермес читает их, когда помогает с задачей.</p><a class="btn pri" href="article-edit.html">Написать инструкцию</a></div>
+</main>
+</body>
+</html>

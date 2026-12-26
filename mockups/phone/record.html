@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Запись реестра — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body>
+<header class="bar sub"><a class="ib" href="registry.html" aria-label="Назад к реестру"><i data-i="left"></i></a><div class="tt"><small>Аккаунты</small></div><button class="ib" aria-label="Удалить запись" data-toast="Запись удалена"><i data-i="trash"></i></button></header>
+<main>
+  <div class="hd"><h2>acc-0707</h2></div>
+  <div class="pad"><div class="kv"><span>Статус</span><span><button class="chip amb" data-open="st" style="background:var(--amb-soft);color:var(--amb-text)">пересоздать<i data-i="chev"></i></button></span></div><div class="kv"><span>Партия</span><a href="chain.html">П-07, шаг 2</a></div><div class="kv"><span>Прокси</span><span><a href="record.html">mp-ru-120</a> <span class="chip red">не отвечает</span></span></div><div class="kv"><span>Почта</span><span>a.0707@mail.example</span></div><div class="kv"><span>Телефон</span><span>+7 9•• •• 07</span></div><div class="kv"><span>Антидетект</span><span>профиль 0707</span></div><div class="kv"><span>Создан</span><span>20.12, Гермес из CSV</span></div></div>
+  <section class="sec full"><div class="sh"><h3>Задачи</h3><span class="c">1</span></div><a class="li" href="task.html"><span class="x"><b>Подготовить 20 аккаунтов</b><small>П-07, шаг 2 из 5</small></span><i data-i="right" class="go"></i></a></section>
+  <section class="sec"><div class="sh"><h3>История</h3></div><div class="hist"><time>10:12</time><span class="x">Статус «пересоздать»: прокси не прошёл проверку дважды<small>Гермес</small></span></div><div class="hist"><time>09:58</time><span class="x">Привязан прокси mp-ru-120<small>вы</small></span></div><div class="hist"><time>20.12</time><span class="x">Добавлен в партию П-07<small>Гермес</small></span></div></section>
+</main>
+<div class="foot"><button class="btn grow" data-open="st">Сменить статус</button><button class="btn pri grow" data-open="ed">Изменить</button><a class="btn h" href="chat.html" aria-label="Гермес по этому реестру"><i class="av">Г</i></a></div>
+<section class="sheet" id="sh-st" aria-label="Статус"><div class="sht"><div class="x"><h2>Статус acc-0707</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <button class="li" data-toast="Статус: подготовка"><span class="x"><b>подготовка</b></span></button><button class="li" data-toast="Статус: готов"><span class="x"><b>готов</b></span></button><button class="li" data-toast="Статус: прогрев"><span class="x"><b>прогрев</b></span></button><button class="li" data-toast="Статус: постинг"><span class="x"><b>постинг</b></span></button><button class="li on" data-close><span class="x"><b>пересоздать</b></span><i data-i="check"></i></button><button class="li" data-toast="Статус: бан"><span class="x"><b>бан</b></span></button></section>
+<section class="sheet" id="sh-ed" aria-label="Изменить запись"><div class="sht"><div class="x"><h2>acc-0707</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="f" style="margin-top:0"><label>Почта</label><input class="inp" value="a.0707@mail.example" type="email"></div><div class="f"><label>Телефон</label><input class="inp" type="tel" placeholder="+7 9•• •• 07 — пусто, чтобы не менять"></div><div class="f2"><div class="f"><label>Партия</label><button class="inp slc"><span>П-07</span><i data-i="chev"></i></button></div><div class="f"><label>Прокси</label><button class="inp slc"><span>mp-ru-120</span><i data-i="chev"></i></button></div></div><div class="f"><label>Антидетект</label><input class="inp" value="профиль 0707"></div><button class="btn pri wide" style="margin-top:18px" data-toast="Сохранил acc-0707">Сохранить</button></div></section>
+</body>
+</html>

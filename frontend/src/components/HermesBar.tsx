@@ -39,7 +39,7 @@ export function HermesProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={st}>{children}</Ctx.Provider>;
 }
 
-const WHO: Record<HermesJob["state"], [string, string]> = {
+export const WHO: Record<HermesJob["state"], [string, string]> = {
   think: ["Гермес думает", "Думает"], write: ["Гермес пишет ответ", "Пишет ответ"], work: ["Гермес выполняет", "Выполняет"],
   wait: ["Гермес ждёт вас", "Ждёт вас"], error: ["Гермес не смог", "Не смог"], done: ["Готово", "Готово"],
 };
@@ -62,7 +62,7 @@ function Pulse() {
   return <span className="hsp" aria-hidden="true"><i className="av">Г</i></span>;
 }
 
-function useNow(active: boolean, skew: number) {
+export function useNow(active: boolean, skew: number) {
   const [now, setNow] = useState(() => Date.now() + skew);
   useEffect(() => {
     setNow(Date.now() + skew);
@@ -73,7 +73,8 @@ function useNow(active: boolean, skew: number) {
   return now;
 }
 
-function Row({ j, now }: { j: HermesJob; now: number }) {
+/** Дело Гермеса: откуда оно и сколько идёт, «Остановить», «Откатить», закрыть ошибку. */
+export function useJob(j: HermesJob, now: number) {
   const ui = useUi();
   const [busy, setBusy] = useState(false);
   const live = j.state !== "done" && j.state !== "error";
@@ -89,6 +90,12 @@ function Row({ j, now }: { j: HermesJob; now: number }) {
     for (const g of [...j.groups].reverse()) if (!(await ui.undo(g))) return;
     void api.hermesDismiss(j.id).catch(() => undefined);
   };
+  const dismiss = () => void api.hermesDismiss(j.id).catch(ui.fail);
+  return { busy, live, meta, left, stop, undo, dismiss };
+}
+
+function Row({ j, now }: { j: HermesJob; now: number }) {
+  const { busy, live, meta, left, stop, undo, dismiss } = useJob(j, now);
   const dots = j.state === "think" || j.state === "write";
   return (
     <div className={"hsb k-" + j.state} data-job={j.id}>
@@ -104,7 +111,7 @@ function Row({ j, now }: { j: HermesJob; now: number }) {
         {live && !j.can_stop && j.stop_note && j.state !== "wait" && <span className="hs-meta">{j.stop_note}</span>}
         {j.state === "done" && j.groups.length > 0 && <button className="btn sm ghost" onClick={undo}>Откатить</button>}
         {j.state === "error" && <button className="btn sm ghost x" title="Закрыть" aria-label="Закрыть ошибку"
-          onClick={() => void api.hermesDismiss(j.id).catch(ui.fail)}><Icon n="x" size={14} /></button>}
+          onClick={dismiss}><Icon n="x" size={14} /></button>}
       </span>
     </div>
   );

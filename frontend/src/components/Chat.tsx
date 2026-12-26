@@ -7,7 +7,8 @@ import { ArticleEditCard } from "./kb";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, connectStep, notify, onChange, type ChatItem, type ChatScope, type ChatState, type ChatThreadInfo, type Group, type Proposal, type RunEvent, type TaskBrief } from "../api";
-import { hm } from "../util";
+import { isPhone } from "../phone/usePhone";
+import { hm, localDay, shortDay } from "../util";
 import { Icon } from "./Icon";
 import { Empty, useData, useUi } from "./ui";
 
@@ -22,7 +23,7 @@ export async function askHermes(scope: string | number | undefined, text: string
 }
 
 /** Подсказки пустого разговора — по области. */
-function suggestions(scope: string): string[] {
+export function suggestions(scope: string): string[] {
   const k = scope.split(":")[0];
   if (scope === "day") return ["Что у меня сегодня?", "Собери день", "Что отстаёт по целям?"];
   if (scope === "goals") return ["Что отстаёт по целям?", "Хочу завести цель"];
@@ -35,7 +36,7 @@ function suggestions(scope: string): string[] {
   return ["Разбей эту задачу на шаги чек-листа", "С чего начать эту задачу?"];
 }
 
-function placeholderOf(scope: string) {
+export function placeholderOf(scope: string) {
   const k = scope.split(":")[0];
   return k === "task" ? "Написать Гермесу про эту задачу…" : k === "goal" ? "Написать про эту цель…"
     : k === "article" ? "Попросить Гермеса про эту статью…" : k === "registry" ? "Написать про этот реестр…" : "Написать Гермесу…";
@@ -76,15 +77,19 @@ function Rich({ text }: { text: string }) {
   );
 }
 
-function Acts({ groups, ro }: { groups: Group[]; ro?: boolean }) {
+const actNote = (g: Group) => (g.source === "telegram" ? "Telegram" : g.source === "schedule" ? "по расписанию" : g.tool === "propose_changes" ? "подтверждено вами" : "");
+
+/** mid — время стоит отдельной строкой над действиями (телефон); tg — в ней уже сказано, что это из Telegram. */
+function Acts({ groups, ro, mid, tg }: { groups: Group[]; ro?: boolean; mid?: boolean; tg?: boolean }) {
   const ui = useUi();
+  const small = (g: Group) => (mid ? (tg && g.source === "telegram" ? "" : actNote(g)) : [hm(g.at), actNote(g)].filter(Boolean).join(" · "));
   return (
     <div className="acts2">
       {groups.map((g) => (
         <div key={g.group_id}>
           <i className="ok" />
           <span className="tx"><span className={g.undone_by ? "gone" : ""}>{g.summary}</span>
-            <small>{hm(g.at)}{g.source === "telegram" ? " · Telegram" : g.source === "schedule" ? " · по расписанию" : g.tool === "propose_changes" ? " · подтверждено вами" : ""}</small></span>
+            {small(g) && <small>{small(g)}</small>}</span>
           {g.undone_by ? <span className="muted" style={{ fontSize: 12.5 }}>откачено</span>
             : ro ? <Link className="undo" to="/journal">в журнале</Link>
             : <button className="undo" onClick={() => ui.undo(g.group_id)}>Откатить</button>}
@@ -117,7 +122,7 @@ function PlainProposal({ p }: { p: Proposal }) {
   return (
     <div className={"conf" + (pending ? "" : " decided")} data-proposal={p.id}>
       <div className="h">{p.title}
-        <span>{pending ? "нужно подтверждение" : p.state === "accepted" ? `подтверждено ${p.decided_at ? hm(p.decided_at) : ""}` : "не надо"}</span></div>
+        <span>{pending ? (isPhone() ? "ждёт вас" : "нужно подтверждение") : p.state === "accepted" ? `подтверждено ${p.decided_at ? hm(p.decided_at) : ""}` : "не надо"}</span></div>
       <ol>
         {p.changes.map((c, i) => (
           <li key={i} className={skip.has(i) ? "off" : ""}>
@@ -150,29 +155,41 @@ function PlainProposal({ p }: { p: Proposal }) {
   );
 }
 
-function Notice({ it }: { it: Extract<ChatItem, { kind: "notice" }> }) {
+function Notice({ it, mid }: { it: Extract<ChatItem, { kind: "notice" }>; mid?: boolean }) {
   const tg = it.sent_at ? `в Telegram ${hm(it.sent_at)}` : it.error ? `в Telegram не ушло: ${it.error}`
     : it.due_at && new Date(it.due_at).getTime() > Date.now() + 60000 ? `в Telegram после тихих часов, в ${hm(it.due_at)}` : "отправляется в Telegram";
-  return <div className="say first"><small>{hm(it.at)} · написал первым · {tg}</small><Rich text={it.text} /></div>;
+  return <div className="say first"><small>{mid ? "" : `${hm(it.at)} · `}написал первым · {tg}</small><Rich text={it.text} /></div>;
 }
 
-function Timeline({ items, ro }: { items: ChatItem[]; ro?: boolean }) {
+/** mid — сегодняшний день: время пишется отдельной строкой по центру, если после прошлой прошло 10 минут (телефон).
+ * Без mid время стоит в каждом сообщении (панель на компьютере). */
+export function Timeline({ items, ro, mid }: { items: ChatItem[]; ro?: boolean; mid?: string }) {
   // подряд идущие действия — одним блоком, как в макете
   const out: ReactNode[] = [];
   let acts: Group[] = [];
-  const flush = (k: string) => { if (acts.length) { out.push(<Acts key={"a" + k} groups={acts} ro={ro} />); acts = []; } };
+  let shown = 0, tg = false;
+  const flush = (k: string) => { if (acts.length) { out.push(<Acts key={"a" + k} groups={acts} ro={ro} mid={!!mid} tg={tg} />); acts = []; } };
+  const stamp = (k: number, at: string | null, telegram = false) => {
+    const ms = mid && at ? Date.parse(at) : 0;
+    if (!mid || !at || (shown && ms - shown < 600000)) return;
+    flush("t" + k);
+    shown = ms;
+    tg = telegram;
+    out.push(<time key={"t" + k} className="st-day" dateTime={at}>{localDay(at) === mid ? "" : `${shortDay(localDay(at))}, `}{hm(at)}{telegram ? ", Telegram" : ""}</time>);
+  };
   items.forEach((it, i) => {
-    if (it.kind === "act") { acts.push(it.group); return; }
+    if (it.kind === "act") { stamp(i, it.at, it.group.source === "telegram"); acts.push(it.group); return; }
     flush(String(i));
-    if (it.kind === "msg" && it.role === "me") out.push(<div key={i} className="u"><small>{it.at ? hm(it.at) : ""}</small>{it.text}</div>);
+    stamp(i, it.at);
+    if (it.kind === "msg" && it.role === "me") out.push(<div key={i} className="u">{!mid && <small>{it.at ? hm(it.at) : ""}</small>}{it.text}</div>);
     else if (it.kind === "msg") {
       out.push(
         <div key={i} className="say">
           {it.tools && it.tools.length > 0 && <div className="tl">{it.tools.map((t, k) => <span key={k}><i className="ok" />{t}</span>)}</div>}
-          {it.text && <><small>{it.at ? hm(it.at) : ""}</small><Rich text={it.text} /></>}
+          {it.text && <>{!mid && <small>{it.at ? hm(it.at) : ""}</small>}<Rich text={it.text} /></>}
         </div>);
     } else if (it.kind === "proposal") out.push(<ProposalCard key={i} p={it.proposal} />);
-    else if (it.kind === "notice") out.push(<Notice key={i} it={it} />);
+    else if (it.kind === "notice") out.push(<Notice key={i} it={it} mid={!!mid} />);
   });
   flush("end");
   return <>{out}</>;
@@ -190,7 +207,7 @@ function groupTools(tools: Live["tools"]) {
   return out;
 }
 
-function LiveRun({ live, scope }: { live: Live; scope: string }) {
+export function LiveRun({ live, scope }: { live: Live; scope: string }) {
   const ui = useUi();
   const [sent, setSent] = useState(false);
   const typing = !live.done;
@@ -274,7 +291,7 @@ function PastList({ scope, current, onPick, onClose }: { scope: string; current:
 }
 
 /** Чат не настроен: как подключить — зависит от того, установка это или ПК разработки (meta.dev). */
-function NotConfigured() {
+export function NotConfigured() {
   const [meta] = useData(api.meta);
   return <Empty sm avatar title="Чат с Гермесом не настроен"
     text={`Task Hub не знает адрес API-сервера Гермеса. ${connectStep(meta?.dev, " и перезапустите Task Hub")}.`} />;
@@ -288,20 +305,17 @@ export function chatPeek(scope: string, view: number | null = null): ChatState |
   return c ? { ...c, busy: false, pending: null } : null;
 }
 
-export function Chat({ scope, connected, onInfo }: { scope: string; connected: boolean; onInfo?: (s: ChatScope | null) => void }) {
+/** Разговор области: лента, ход потоком, «Отправить», «Остановить», «Новый разговор», прошлые. Вид у панели на
+ * компьютере и у экрана на телефоне свой, разговор — один. */
+export function useChat(scope: string, onInfo?: (s: ChatScope | null) => void) {
   const ui = useUi();
   const [st, setSt] = useState<ChatState | null>(() => chatPeek(scope));
   const [live, setLive] = useState<Live | null>(null);
   const [text, setText] = useState("");
-  const [menu, setMenu] = useState<"cmd" | "task" | null>(null);
   const [view, setView] = useState<number | null>(null); // прошлый разговор, открытый для чтения
   const [past, setPast] = useState(false);
   const [fresh, setFresh] = useState(false); // только что нажали «Новый разговор»
-  const box = useRef<HTMLDivElement>(null);
-  const inp = useRef<HTMLTextAreaElement>(null);
   const es = useRef<EventSource | null>(null);
-  const kind = scope.split(":")[0];
-  const isTask = kind === "task";
 
   const load = useCallback(() => api.chat(scope, view ?? undefined).then((r) => { lastChat.set(`${scope}|${view ?? ""}`, r); setSt(r); onInfo?.(r.scope); }).catch(() => {}), [scope, view, onInfo]);
 
@@ -356,24 +370,37 @@ export function Chat({ scope, connected, onInfo }: { scope: string; connected: b
     return () => window.removeEventListener("th-chat", h);
   }, [scope, attach]);
   const sig = `${st?.items.length}-${live?.reply.length}-${live?.tools.length}-${!!live?.approval}-${!!live?.done}-${view}`;
-  useEffect(() => { const b = box.current; if (b) b.scrollTop = b.scrollHeight; }, [sig]);
 
   const ro = !!st?.read_only;
   const busy = !!(live && !live.done) || !!st?.busy;
-  const send = (t = text) => {
+  /** true — ушло. */
+  const send = (t = text): boolean => {
     const msg = t.trim();
-    if (!msg || busy || ro) return;
+    if (!msg || busy || ro) return false;
     setText("");
-    setMenu(null);
     setFresh(false);
     setLive({ text: msg, reply: "", tools: [], approval: null, approved: null, done: null });
     api.chatSend(scope, msg).then(attach).catch((e) => { setLive(null); setText(msg); ui.fail(e); });
+    return true;
   };
   const stop = () => api.chatStop(scope).catch(ui.fail);
   const fresher = () => {
     setPast(false);
     api.chatNew(scope).then(() => { setView(null); setFresh(true); setLive(null); return load(); }).catch(ui.fail);
   };
+  return { st, live, text, setText, view, setView, past, setPast, fresh, sig, ro, busy, send, stop, fresher };
+}
+
+export function Chat({ scope, connected, onInfo }: { scope: string; connected: boolean; onInfo?: (s: ChatScope | null) => void }) {
+  const chat = useChat(scope, onInfo);
+  const { st, live, text, setText, view, setView, past, setPast, fresh, sig, ro, busy, stop, fresher } = chat;
+  const [menu, setMenu] = useState<"cmd" | "task" | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const inp = useRef<HTMLTextAreaElement>(null);
+  const kind = scope.split(":")[0];
+  const isTask = kind === "task";
+  useEffect(() => { const b = box.current; if (b) b.scrollTop = b.scrollHeight; }, [sig]);
+  const send = (t?: string) => { if (chat.send(t)) setMenu(null); };
   const cmds = useMemo(() => COMMANDS.filter((c) => (isTask ? true : !c.task)), [isTask]);
   const chips = isTask ? cmds.filter((c) => c.task) : [];
   const useCmd = (c: (typeof COMMANDS)[number]) => {

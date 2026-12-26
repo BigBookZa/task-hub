@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Импорт CSV — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body>
+<header class="bar sub"><a class="ib" href="registry.html" aria-label="Назад к реестру"><i data-i="left"></i></a><div class="tt"><h1>Импорт CSV</h1><small>в реестр «Аккаунты»</small></div></header>
+<main class="pad">
+  <div class="seg"><button class="on">Файл</button><button>Вставить список</button></div>
+  <div class="filec"><span class="x"><b>partiya-08.csv</b><small>20 строк, разделитель «;»</small></span><button class="btn sm">Другой файл</button></div>
+  <div class="kv" style="border:0;margin-top:8px"><span style="flex:1;color:var(--ink);font-size:15.5px">Первая строка — заголовки</span><button class="tog on" style="flex:none" role="switch" aria-checked="true" aria-label="Первая строка — заголовки"></button></div>
+  <div class="sh" style="margin-top:10px"><h2>Куда загрузить</h2></div>
+  <div class="imp"><span class="x"><b>login</b><small>acc-0721, acc-0722…</small></span><button class="inp slc" aria-label="Поле для «login»"><span>Логин</span><i data-i="chev"></i></button></div>
+  <div class="imp"><span class="x"><b>email</b><small>a.0721@mail.example…</small></span><button class="inp slc" aria-label="Поле для «email»"><span>Почта</span><i data-i="chev"></i></button></div>
+  <div class="imp"><span class="x"><b>proxy</b><small>mp-ru-131, mp-ru-132…</small></span><button class="inp slc" aria-label="Поле для «proxy»"><span>Прокси</span><i data-i="chev"></i></button></div>
+  <div class="imp"><span class="x"><b>comment</b><small>резерв, резерв…</small></span><button class="inp slc" aria-label="Поле для «comment»"><span class="muted">не загружать</span><i data-i="chev"></i></button></div>
+  <div class="note" style="margin-top:16px">Если логин уже есть в реестре, запись обновится, а не добавится второй раз.</div>
+</main>
+<div class="foot"><a class="btn" href="registry.html">Отмена</a><button class="btn pri grow" data-toast="Импорт: 18 новых, 2 обновлено">Загрузить 20 строк</button></div>
+</body>
+</html>

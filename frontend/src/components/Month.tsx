@@ -1,7 +1,7 @@
 // Тихий месяц (1.8.1): числа кружками, под ними точки — открытые задачи, выполненные, платёж. Сегодня — бирюзовое
 // кольцо, выбранный день — тёмный круг, неделя выбранного дня — полоса. Используют «Запланированные» и календарь по
 // дате в «Моём дне». На день можно бросить задачу (onDrop) — кроме прошедших дней.
-import { useState, type DragEvent } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import { addDays, isoDay, parseDay } from "../util";
 import { Icon } from "./Icon";
 
@@ -30,13 +30,15 @@ export function gridDays(first: string): string[] {
 
 export interface DayMark { open: number; blocked: number; done: number; pay: boolean }
 
-export function MonthGrid({ first, today, sel, band, marks, onPick, onDrop, small }: {
+export function MonthGrid({ first, today, sel, band, marks, onPick, onDrop, small, min }: {
   first: string; today: string; sel: string | null; band?: boolean;
   marks?: (iso: string) => DayMark | undefined;
   onPick: (iso: string) => void;
   /** задачу бросили на день; прошедшие дни бросок не принимают */
   onDrop?: (iso: string, taskId: number) => void;
   small?: boolean;
+  /** дни раньше этого не выбираются: перенести задачу в прошлое нельзя */
+  min?: string;
 }) {
   const days = gridDays(first);
   const selWeek = sel ? weekStart(sel) : null;
@@ -75,7 +77,7 @@ export function MonthGrid({ first, today, sel, band, marks, onPick, onDrop, smal
           const label = `${d} ${MONTHS_NOM[Number(iso.slice(5, 7)) - 1].toLowerCase()}` +
             (m ? (m.open ? `, задач: ${m.open}` : "") + (m.done ? `, выполнено: ${m.done}` : "") + (m.pay ? ", платёж" : "") : "");
           return (
-            <button key={iso} type="button" className={cl.join(" ")} data-day={iso} aria-label={label} aria-pressed={iso === sel}
+            <button key={iso} type="button" className={cl.join(" ")} data-day={iso} aria-label={label} aria-pressed={iso === sel} disabled={!!min && iso < min}
               onClick={() => onPick(iso)}
               onDragOver={(e) => { if (accept(iso)) { e.preventDefault(); if (over !== iso) setOver(iso); } }}
               onDragLeave={() => over === iso && setOver(null)}
@@ -91,7 +93,7 @@ export function MonthGrid({ first, today, sel, band, marks, onPick, onDrop, smal
 }
 
 /** Шапка месяца: «Декабрь 2026», ‹ «Сегодня» ›. */
-export function MonthHead({ first, onShift, onToday }: { first: string; onShift: (n: number) => void; onToday?: () => void }) {
+export function MonthHead({ first, onShift, onToday, children }: { first: string; onShift: (n: number) => void; onToday?: () => void; children?: ReactNode }) {
   return (
     <div className="mh">
       <b>{MONTHS_NOM[Number(first.slice(5, 7)) - 1]}</b><span>{first.slice(0, 4)}</span>
@@ -99,6 +101,7 @@ export function MonthHead({ first, onShift, onToday }: { first: string; onShift:
         <button type="button" className="rb" onClick={() => onShift(-1)} aria-label="Предыдущий месяц" title="Предыдущий месяц"><Icon n="left" /></button>
         {onToday && <button type="button" className="btn sm ghost" onClick={onToday}>Сегодня</button>}
         <button type="button" className="rb" onClick={() => onShift(1)} aria-label="Следующий месяц" title="Следующий месяц"><Icon n="right" /></button>
+        {children}
       </div>
     </div>
   );

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Реестр доской — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body data-tab="more">
+<header class="bar sub"><a class="ib" href="more.html" aria-label="Назад"><i data-i="left"></i></a><div class="tt"><h1>Аккаунты</h1><small>колонки по полю «Статус»</small></div><a class="ib" href="registry.html" aria-label="Показать списком"><i data-i="list"></i></a><a class="btn sm" href="registry.html?sheet=add"><i data-i="plus"></i>Запись</a></header>
+<main>
+  <div class="brd" aria-label="Доска, листается вбок">
+    <section><h2>подготовка <span>8</span></h2><div class="cd"><a href="record.html"><b>acc-0703</b><small>П-07 · mp-ru-116</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0703 в другую колонку"><i data-i="carry"></i></button></div><div class="cd"><a href="record.html"><b>acc-0716</b><small>П-07 · без прокси</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0716 в другую колонку"><i data-i="carry"></i></button></div><div class="cd"><a href="record.html"><b>acc-0717</b><small>П-07 · без прокси</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0717 в другую колонку"><i data-i="carry"></i></button></div><div class="cd"><a href="record.html"><b>acc-0718</b><small>П-07 · без прокси</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0718 в другую колонку"><i data-i="carry"></i></button></div><button class="more-l">Ещё 4</button></section>
+    <section><h2>готов <span>12</span></h2><div class="cd"><a href="record.html"><b>acc-0701</b><small>П-07 · mp-ru-114</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0701 в другую колонку"><i data-i="carry"></i></button></div><div class="cd"><a href="record.html"><b>acc-0702</b><small>П-07 · mp-ru-115</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0702 в другую колонку"><i data-i="carry"></i></button></div><button class="more-l">Ещё 10</button></section>
+    <section><h2>прогрев <span>18</span></h2><div class="cd"><a href="record.html"><b>acc-0611</b><small>П-06 · день 3 из 5</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0611 в другую колонку"><i data-i="carry"></i></button></div><div class="cd"><a href="record.html"><b>acc-0612</b><small>П-06 · день 3 из 5</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0612 в другую колонку"><i data-i="carry"></i></button></div><button class="more-l">Ещё 16</button></section>
+    <section><h2>постинг <span>118</span></h2><div class="cd"><a href="record.html"><b>acc-0503</b><small>П-05 · rs-de-021</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0503 в другую колонку"><i data-i="carry"></i></button></div><div class="cd"><a href="record.html"><b>acc-0504</b><small>П-05 · rs-de-022</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0504 в другую колонку"><i data-i="carry"></i></button></div><button class="more-l">Ещё 116</button></section>
+    <section><h2>пересоздать <span>3</span></h2><div class="cd"><a href="record.html"><b>acc-0707</b><small>П-07 · прокси не отвечает</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0707 в другую колонку"><i data-i="carry"></i></button></div><div class="cd"><a href="record.html"><b>acc-0711</b><small>П-07 · почта</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0711 в другую колонку"><i data-i="carry"></i></button></div><button class="more-l">Ещё 1</button></section>
+    <section><h2>бан <span>5</span></h2><div class="cd"><a href="record.html"><b>acc-0614</b><small>П-06 · 19.12</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0614 в другую колонку"><i data-i="carry"></i></button></div><div class="cd"><a href="record.html"><b>acc-0515</b><small>П-05 · 18.12</small></a><button class="ib" data-open="st" aria-label="Перенести acc-0515 в другую колонку"><i data-i="carry"></i></button></div><button class="more-l">Ещё 3</button></section>
+  </div>
+  <p class="lead">Листайте вбок. Стрелка на карточке переносит её в другую колонку.</p>
+</main>
+<section class="sheet" id="sh-st" aria-label="В какую колонку"><div class="sht"><div class="x"><h2>Перенести в колонку</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <button class="li on" data-close><span class="x"><b>подготовка</b></span><i data-i="check"></i></button><button class="li" data-toast="Статус: готов"><span class="x"><b>готов</b></span></button><button class="li" data-toast="Статус: прогрев"><span class="x"><b>прогрев</b></span></button><button class="li" data-toast="Статус: постинг"><span class="x"><b>постинг</b></span></button><button class="li" data-toast="Статус: пересоздать"><span class="x"><b>пересоздать</b></span></button><button class="li" data-toast="Статус: бан"><span class="x"><b>бан</b></span></button></section>
+</body>
+</html>

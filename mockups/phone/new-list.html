@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Новые задачи списком — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body class="still" data-sheet="new">
+<div class="hs off" data-show="offline" role="status"><b>Нет связи</b><span class="w">данные на 09:41</span><button class="btn sm" data-toast="Пробую ещё раз">Повторить</button></div>
+<header class="bar"><div class="tt"><h1>Мой день</h1><button class="dayb" data-open="month">понедельник, 21 декабря<i data-i="chev"></i></button></div>
+  <a class="btn sm pri" href="chat.html?ask=plan">Собрать день</a></header>
+<main>
+  <div class="wk" role="group" aria-label="Дни недели">
+    <button class="today sel" aria-current="date"><small>пн</small><span class="n30">21</span><span class="dots"><i data-show="data"></i><i data-show="data"></i><i data-show="data"></i></span></button>
+    <button><small>вт</small><span class="n30">22</span><span class="dots"><i></i><i></i><i></i></span></button>
+    <button><small>ср</small><span class="n30">23</span><span class="dots"><i></i><i class="py"></i></span></button>
+    <button><small>чт</small><span class="n30">24</span><span class="dots"><i></i><i></i></span></button>
+    <button><small>пт</small><span class="n30">25</span><span class="dots"><i></i></span></button>
+    <button><small>сб</small><span class="n30">26</span><span class="dots"><i></i></span></button>
+    <button><small>вс</small><span class="n30">27</span><span class="dots"><i></i><i class="py"></i></span></button>
+  </div>
+  <div data-show="data">
+    <a class="goalb" href="goal.html"><i data-i="goals"></i><b>Машина за 5 млн</b><span class="m">веха 01.02</span><span class="chip amb">−9 дн</span><i data-i="right" class="go"></i></a>
+    <section class="now" aria-label="Сейчас">
+      <small>Сейчас · П-07, шаг 2 из 5</small>
+      <h2><a href="task.html">Подготовить 20 аккаунтов</a></h2>
+      <div class="segs"><span aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><em class="num">12 из 20</em></div>
+      <div class="btns eq"><button class="btn teal" data-toast="Готово: «Подготовить 20 аккаунтов». Регистрация больше не ждёт">Готово</button><a class="btn" href="task.html">Открыть</a></div>
+    </section>
+    <section class="late" aria-label="Перенос"><span class="muted">Со вчера не закрыта:</span> <b>Обновить антидетект до 3.4</b>
+      <div class="btns eq"><button class="btn" data-toast="Перенёс на сегодня">Сегодня</button><button class="btn" data-toast="Перенёс на завтра">Завтра</button><button class="btn" data-toast="Убрал в беклог">В беклог</button></div></section>
+    <div class="gh">День · 12–18</div>
+    <div class="row"><button class="st blk" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Зарегистрировать 20 аккаунтов</b><small><em class="red">ждёт</em> · П-07, шаг 3 из 5</small></a><time>13:00</time><button class="ib" data-open="move" aria-label="Перенести и другие действия" style="margin-right:-14px"><i data-i="dots"></i></button></div>
+    <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Отправить партию на прогрев</b><small>П-06, шаг 4 из 5</small></a><time>15:00</time><button class="ib" data-open="move" aria-label="Перенести и другие действия" style="margin-right:-14px"><i data-i="dots"></i></button></div>
+    <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Экспресс-справка «Регистрация через SIM»</b><small>Справочник</small></a><time>16:30</time><button class="ib" data-open="move" aria-label="Перенести и другие действия" style="margin-right:-14px"><i data-i="dots"></i></button></div>
+    <div class="gh">Вечер · 18–23</div>
+    <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Оплатить VPS — 1 290 ₽</b><small>Оплаты · до 23.12</small></a><button class="ib" data-open="move" aria-label="Перенести и другие действия" style="margin-right:-14px"><i data-i="dots"></i></button></div>
+    <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Запустить постинг</b><small>П-05, шаг 5 из 5</small></a><time>20:00</time><button class="ib" data-open="move" aria-label="Перенести и другие действия" style="margin-right:-14px"><i data-i="dots"></i></button></div>
+    <button class="gh" data-fold="dn" aria-expanded="false">Готово · 1<i data-i="chev" class="go" ></i></button>
+    <div id="dn" hidden><div class="row dn"><button class="st done" aria-label="Вернуть в работу"><i></i></button><a class="x" href="task.html"><b>Проверить пачку прокси (50 шт.)</b><small>П-07, шаг 1 из 5</small></a><time>09:42</time></div></div>
+  </div>
+  <div class="empty" data-show="empty"><i data-i="day"></i><b>На сегодня задач нет</b><p>Добавьте задачу или нажмите «Собрать день» — Гермес предложит план из беклога и цепочек.</p>
+    <a class="btn pri" href="new.html">Добавить задачу</a><a class="btn" href="templates.html">Запустить шаблон</a></div>
+</main>
+<section class="sheet" id="sh-new" aria-label="Новые задачи">
+  <div class="sht"><div class="x"><h2>Новые задачи</h2><small>каждая строка — задача, лишние снимите</small></div><a class="ib" href="day.html" aria-label="Закрыть"><i data-i="x"></i></a></div>
+  <ul class="cl" style="margin:0">
+    <li class="it"><button class="cb on" role="checkbox" aria-checked="true" aria-label="Добавить"><i></i></button><span class="x" style="text-decoration:none;color:var(--ink)">Купить 10 прокси<small>сегодня · 30 мин</small></span></li>
+    <li class="it"><button class="cb on" role="checkbox" aria-checked="true" aria-label="Добавить"><i></i></button><span class="x" style="text-decoration:none;color:var(--ink)">Позвонить в MobileProxy<small>завтра, вт 22.12 · 15:30</small></span></li>
+    <li class="it"><button class="cb on" role="checkbox" aria-checked="true" aria-label="Добавить"><i></i></button><span class="x" style="text-decoration:none;color:var(--ink)">Проверить почты П-07<small>сегодня · вечер</small></span></li>
+    <li class="it"><button class="cb" role="checkbox" aria-checked="false" aria-label="Добавить"><i></i></button><span class="x muted">Список на вторник:<small>не добавлять</small></span></li>
+  </ul>
+  <div class="pad"><div class="f"><span>Когда — для строк без своей даты</span><div class="seg"><button class="on">Сегодня</button><button>Завтра</button><button>Дата</button><button>Без даты</button></div></div>
+    <a class="btn pri wide" style="margin-top:16px" href="day.html">Добавить 3 задачи</a><a class="btn ghost wide" style="margin-top:4px" href="new.html">Одной задачей</a></div>
+</section>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { api, LOGIN_EVENT, type AuthStatus } from "./api";
 import { Login, Setup } from "./pages/Auth";
 import { UiProvider } from "./components/ui";
@@ -23,6 +23,8 @@ import Task from "./pages/Task";
 import Templates from "./pages/Templates";
 import Types from "./pages/Types";
 import { HermesBar, HermesProvider } from "./components/HermesBar";
+import { PhoneApp } from "./phone/PhoneApp";
+import { usePhone } from "./phone/usePhone";
 import { getTitleMark, onTitleMark, setTz } from "./util";
 import "./styles/base.css";
 import "./styles/screens.css";
@@ -31,9 +33,10 @@ import "./styles/goals.css";
 import "./styles/kb.css";
 import "./styles/auth.css";
 import "./styles/planned.css";
+import "./styles/phone.css";
 
 const TITLES: [RegExp, string][] = [[/^\/goals\/new/, "Новая цель"], [/^\/goals/, "Цели"], [/^\/task/, "Задача"], [/^\/planned/, "Запланированные"], [/^\/carry/, "Переносы"], [/^\/backlog/, "Беклог и идеи"], [/^\/chains/, "Цепочки"],
-  [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/kb\/new/, "Новая статья"], [/^\/kb\/\d+\/edit/, "Правка статьи"], [/^\/kb\/\d+\/compare/, "Сравнение версий"], [/^\/kb/, "Справочник"], [/^\/registries/, "Новый реестр"], [/^\/r\//, "Реестр"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"]];
+  [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/kb\/new/, "Новая статья"], [/^\/kb\/\d+\/edit/, "Правка статьи"], [/^\/kb\/\d+\/compare/, "Сравнение версий"], [/^\/kb/, "Справочник"], [/^\/registries/, "Новый реестр"], [/^\/r\//, "Реестр"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"], [/^\/more/, "Ещё"], [/^\/hermes/, "Гермес"]];
 const title = () => {
   if (document.querySelector(".auth")) return; // форма входа держит свой заголовок
   const t = TITLES.find(([r]) => r.test(location.pathname))?.[1] || "Мой день";
@@ -64,44 +67,70 @@ async function boot() {
   renderApp();
 }
 
+// Разделы, у которых на телефоне пока тот же экран, что на компьютере, — в одну колонку.
+const sections = (
+  <>
+    <Route path="/goals" element={<Goals />} />
+    <Route path="/goals/new" element={<GoalForm />} />
+    <Route path="/goals/:id" element={<Goals />} />
+    <Route path="/goals/:id/edit" element={<GoalForm />} />
+    <Route path="/goals/:id/m/:mid" element={<Goals />} />
+    <Route path="/chains" element={<Chains />} />
+    <Route path="/chains/:id" element={<Chains />} />
+    <Route path="/templates" element={<Templates />} />
+    <Route path="/templates/:id" element={<Templates />} />
+    <Route path="/types" element={<Types />} />
+    <Route path="/types/:id" element={<Types />} />
+    <Route path="/journal" element={<Journal />} />
+    <Route path="/kb" element={<Kb />} />
+    <Route path="/kb/new" element={<KbEdit />} />
+    <Route path="/kb/:id" element={<Kb />} />
+    <Route path="/kb/:id/edit" element={<KbEdit />} />
+    <Route path="/kb/:id/compare" element={<KbCompare />} />
+    <Route path="/registries/new" element={<RegistryNew />} />
+    <Route path="/r/:id" element={<RegistryPage mode="table" />} />
+    <Route path="/r/:id/board" element={<RegistryPage mode="board" />} />
+    <Route path="/r/:id/fields" element={<RegistryPage mode="fields" />} />
+    <Route path="/settings" element={<Settings />} />
+    <Route path="/settings/telegram" element={<Telegram />} />
+  </>
+);
+
+/** Адрес чата телефона, открытый на компьютере: здесь чат сбоку от своей страницы. */
+function FromChat() {
+  const [kind, id] = (useParams().scope || "day").split(":");
+  const page: Record<string, string> = { task: `/task/${id}`, goal: `/goals/${id}`, article: `/kb/${id}`, registry: `/r/${id}`, goals: "/goals", kb: "/kb", pipeline: "/chains" };
+  return <Navigate to={page[kind] || "/"} replace />;
+}
+
+function App() {
+  if (usePhone()) return <PhoneApp sections={sections} />;
+  return (
+    <>
+      <HermesBar />
+      <Routes>
+        <Route path="/" element={<Day />} />
+        <Route path="/task/:id" element={<Task />} />
+        <Route path="/planned" element={<Planned />} />
+        <Route path="/carry" element={<Carry />} />
+        <Route path="/backlog" element={<Backlog />} />
+        {sections}
+        <Route path="/more" element={<Navigate to="/" replace />} />
+        <Route path="/hermes" element={<Navigate to="/" replace />} />
+        <Route path="/hermes/:scope" element={<FromChat />} />
+        <Route path="*" element={<Day />} />
+      </Routes>
+    </>
+  );
+}
+
 function renderApp() {
   root.render(
     <StrictMode>
       <BrowserRouter>
         <UiProvider>
           <HermesProvider>
-          <HermesBar />
-          <Routes>
-            <Route path="/" element={<Day />} />
-            <Route path="/task/:id" element={<Task />} />
-            <Route path="/goals" element={<Goals />} />
-            <Route path="/goals/new" element={<GoalForm />} />
-            <Route path="/goals/:id" element={<Goals />} />
-            <Route path="/goals/:id/edit" element={<GoalForm />} />
-            <Route path="/goals/:id/m/:mid" element={<Goals />} />
-            <Route path="/planned" element={<Planned />} />
-            <Route path="/carry" element={<Carry />} />
-            <Route path="/backlog" element={<Backlog />} />
-            <Route path="/chains" element={<Chains />} />
-            <Route path="/chains/:id" element={<Chains />} />
-            <Route path="/templates" element={<Templates />} />
-            <Route path="/templates/:id" element={<Templates />} />
-            <Route path="/types" element={<Types />} />
-            <Route path="/types/:id" element={<Types />} />
-            <Route path="/journal" element={<Journal />} />
-            <Route path="/kb" element={<Kb />} />
-            <Route path="/kb/new" element={<KbEdit />} />
-            <Route path="/kb/:id" element={<Kb />} />
-            <Route path="/kb/:id/edit" element={<KbEdit />} />
-            <Route path="/kb/:id/compare" element={<KbCompare />} />
-            <Route path="/registries/new" element={<RegistryNew />} />
-            <Route path="/r/:id" element={<RegistryPage mode="table" />} />
-            <Route path="/r/:id/board" element={<RegistryPage mode="board" />} />
-            <Route path="/r/:id/fields" element={<RegistryPage mode="fields" />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/settings/telegram" element={<Telegram />} />
-            <Route path="*" element={<Day />} />
-          </Routes>
+            <App />
           </HermesProvider>
         </UiProvider>
       </BrowserRouter>

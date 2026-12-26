@@ -1,0 +1,268 @@
+// Общее для экранов телефона (макеты mockups/phone): шапка, шторка снизу, выбор из списка и дня, вкладки, растущее
+// поле, пустое состояние и «Нет связи», место в списке при «Назад».
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore,
+  type PointerEvent as PE, type ReactNode, type Ref, type TextareaHTMLAttributes } from "react";
+import { createPortal } from "react-dom";
+import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { api, net, notify, type Calendar } from "../api";
+import { Icon } from "../components/Icon";
+import { gridDays, monthOf, MonthGrid, MonthHead, shiftMonth, type DayMark } from "../components/Month";
+import { useData } from "../components/ui";
+import { addDays, wdShort } from "../util";
+
+/** Что умеет оболочка: открыть «Новую задачу» — на день, без даты (null) или на день экрана (без аргумента). */
+export const PhoneCtx = createContext<{ add: (day?: string | null) => void }>({ add: () => undefined });
+export const usePhoneUi = () => useContext(PhoneCtx);
+
+// ---------- связь ----------
+
+export const useNetDown = () => useSyncExternalStore(net.on, net.down);
+/** Проверить связь; появилась — экраны перечитают данные. */
+export const retryNet = () => api.health().then(() => notify(), () => undefined);
+
+// ---------- шапка ----------
+
+/** «Назад»: туда, откуда пришли; открыли по ссылке — к странице выше. */
+export function useBack(to: string) {
+  const nav = useNavigate();
+  return () => void ((window.history.state?.idx ?? 0) > 0 ? nav(-1) : nav(to, { replace: true }));
+}
+
+export function Bar({ title, sub, back, lead, children }: {
+  title?: ReactNode; sub?: ReactNode; back?: string; lead?: ReactNode; children?: ReactNode;
+}) {
+  const go = useBack(back || "/");
+  return (
+    <header className={"p-bar" + (back ? " sub" : "")}>
+      {back && <button className="p-ib" onClick={go} aria-label="Назад"><Icon n="left" /></button>}
+      {lead}
+      <div className="p-tt">{title && <h1>{title}</h1>}{sub}</div>
+      {children}
+    </header>
+  );
+}
+
+// ---------- пусто ----------
+
+export function Blank({ icon, title, text, children }: { icon: string; title: string; text?: string; children?: ReactNode }) {
+  return <div className="p-empty"><Icon n={icon} /><h2>{title}</h2>{text && <p>{text}</p>}{children}</div>;
+}
+
+/** Данных экрана ещё нет: идёт загрузка — пусто, связи нет — так и сказать. */
+export function Wait() {
+  const down = useNetDown();
+  if (!down) return <div className="p-wait" aria-busy="true" />;
+  return <Blank icon="globe" title="Нет связи" text="Этот экран ещё не открывался, показать нечего. Проверьте интернет."><button className="btn pri" onClick={retryNet}>Повторить</button></Blank>;
+}
+
+// ---------- шторка ----------
+
+const stack: number[] = [];
+let seq = 0;
+export const sheetOpen = () => stack.length > 0;
+
+interface Watcher { onclose: (() => void) | null; destroy: () => void }
+
+/** Шторка снизу. Закрывается крестиком, касанием мимо, движением вниз и кнопкой «Назад» телефона (Escape). */
+export function Sheet({ label, title, sub, onClose, children }: {
+  label?: string; title?: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode;
+}) {
+  const box = useRef<HTMLElement>(null);
+  const [from] = useState(() => document.activeElement as HTMLElement | null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const id = ++seq;
+    const el = box.current!;
+    stack.push(id);
+    document.documentElement.classList.add("p-lock");
+    if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    const CW = (window as unknown as { CloseWatcher?: new () => Watcher }).CloseWatcher;
+    const watch = CW ? new CW() : null;
+    if (watch) watch.onclose = () => close.current();
+    const key = (e: KeyboardEvent) => {
+      if (stack[stack.length - 1] !== id) return;
+      if (e.key === "Escape" && !watch) { e.stopPropagation(); close.current(); }
+      if (e.key !== "Tab") return;
+      const xs = [...el.querySelectorAll<HTMLElement>("a[href],button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select")].filter((x) => x.offsetParent);
+      const at = document.activeElement as HTMLElement;
+      if (!xs.length) { e.preventDefault(); return; }
+      if (!el.contains(at) || (e.shiftKey ? at === xs[0] || at === el : at === xs[xs.length - 1])) {
+        e.preventDefault();
+        (e.shiftKey ? xs[xs.length - 1] : xs[0]).focus();
+      }
+    };
+    document.addEventListener("keydown", key, true);
+    return () => {
+      stack.splice(stack.indexOf(id), 1);
+      if (!stack.length) document.documentElement.classList.remove("p-lock");
+      document.removeEventListener("keydown", key, true);
+      if (watch) { watch.onclose = null; watch.destroy(); }
+      // поле не трогаем: фокус в нём снова открыл бы клавиатуру
+      if (from?.isConnected && !from.matches("input,textarea")) from.focus({ preventScroll: true });
+    };
+  }, [from]);
+
+  const drag = useRef<{ y: number; t: number } | null>(null);
+  const down = (e: PE<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest("button,a,input")) return;
+    drag.current = { y: e.clientY, t: e.timeStamp };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e: PE<HTMLElement>) => {
+    if (drag.current && box.current) box.current.style.transform = `translateY(${Math.max(0, e.clientY - drag.current.y)}px)`;
+  };
+  const up = (e: PE<HTMLElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !box.current) return;
+    const dy = e.clientY - d.y;
+    if (e.type === "pointerup" && (dy > 90 || (dy > 24 && dy / Math.max(1, e.timeStamp - d.t) > 0.5))) onClose();
+    else box.current.style.transform = "";
+  };
+  return createPortal(
+    <>
+      <button className="p-scrim" aria-label="Закрыть" tabIndex={-1} onClick={onClose} />
+      <section ref={box} className="p-sheet" role="dialog" aria-modal="true" aria-label={label || (typeof title === "string" ? title : undefined)} tabIndex={-1}>
+        <div className="p-grab" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <span className="p-gr" />
+          {title && (
+            <div className="p-sht">
+              <div className="p-x"><h2>{title}</h2>{sub && <small>{sub}</small>}</div>
+              <button className="p-ib" onClick={onClose} aria-label="Закрыть"><Icon n="x" /></button>
+            </div>
+          )}
+        </div>
+        {children}
+      </section>
+    </>, document.body);
+}
+
+/** Выбор одного из списка. */
+export function PickSheet<T extends string | number | null>({ title, sub, items, value, onPick, onClose }: {
+  title: string; sub?: string; items: { v: T; label: string; note?: string }[]; value: T; onPick: (v: T) => void; onClose: () => void;
+}) {
+  return (
+    <Sheet title={title} sub={sub} onClose={onClose}>
+      {items.map((i) => (
+        <button key={String(i.v)} className={"p-li" + (i.v === value ? " on" : "")} aria-pressed={i.v === value} onClick={() => { onPick(i.v); onClose(); }}>
+          <span className="p-x"><b>{i.label}</b>{i.note && <small>{i.note}</small>}</span>{i.v === value && <Icon n="check" />}
+        </button>
+      ))}
+    </Sheet>
+  );
+}
+
+// ---------- дни ----------
+
+/** Точки дня: открытые (красная — ждёт другую), сделанные, платёж. */
+export function markOf(cal: Calendar | undefined, iso: string): DayMark | undefined {
+  const v = cal?.days[iso];
+  if (!v) return undefined;
+  const open = v.items.filter((t) => t.state !== "done");
+  return { open: open.length, blocked: open.filter((t) => t.waiting.some((w) => w.hard)).length, done: v.items.length - open.length, pay: v.pay.length > 0 };
+}
+
+/** Месяц в шторке. min — раньше этого дня не выбрать (перенос в прошлое невозможен). */
+export function DaySheet({ today, sel, min, label, onPick, onClose }: {
+  today: string; sel: string | null; min?: string; label: string; onPick: (iso: string) => void; onClose: () => void;
+}) {
+  const [first, setFirst] = useState(monthOf(sel || today));
+  const grid = gridDays(first);
+  const [cal] = useData(() => api.calendar(grid[0], grid[grid.length - 1]), [first]);
+  const pick = (iso: string) => { onClose(); onPick(iso); };
+  return (
+    <Sheet label={label} onClose={onClose}>
+      <MonthHead first={first} onShift={(n) => setFirst(shiftMonth(first, n))} onToday={() => pick(today)} />
+      <MonthGrid first={first} today={today} sel={sel} band min={min} marks={(iso) => markOf(cal, iso)} onPick={pick} />
+      <p className="p-lead p-key">Точка — задача, красная — ждёт другую, жёлтая — платёж.</p>
+    </Sheet>
+  );
+}
+
+/** «Сегодня · Завтра · Дата · Без даты». Выбранный другой день виден на месте «Даты». */
+export function DaySeg({ today, value, onPick, none = true }: { today: string; value: string | null; onPick: (d: string | null) => void; none?: boolean }) {
+  const [cal, setCal] = useState(false);
+  const tomorrow = addDays(today, 1);
+  const other = value !== null && value !== today && value !== tomorrow;
+  const b = (on: boolean, label: string, f: () => void) => <button type="button" className={on ? "on" : ""} aria-pressed={on} onClick={f}>{label}</button>;
+  return (
+    <>
+      <div className="seg" role="group" aria-label="Когда">
+        {b(value === today, "Сегодня", () => onPick(today))}
+        {b(value === tomorrow, "Завтра", () => onPick(tomorrow))}
+        {b(other, other ? wdShort(value) : "Дата", () => setCal(true))}
+        {none && b(value === null, "Без даты", () => onPick(null))}
+      </div>
+      {cal && <DaySheet label="Выбор дня" today={today} sel={value} min={today} onPick={onPick} onClose={() => setCal(false)} />}
+    </>
+  );
+}
+
+// ---------- вкладки ----------
+
+export function Tabs<T extends string>({ items, value, onPick, label }: { items: { v: T; label: string; n?: number | string }[]; value: T; onPick: (v: T) => void; label: string }) {
+  return (
+    <div className="p-lt" role="tablist" aria-label={label}>
+      {items.map((i) => (
+        <button key={i.v} role="tab" aria-selected={i.v === value} className={i.v === value ? "on" : ""} onClick={() => onPick(i.v)}>{i.label}{i.n ? <span>{i.n}</span> : null}</button>
+      ))}
+    </div>
+  );
+}
+
+// ---------- поле, которое растёт под текст ----------
+
+export function Grow({ ref, max = 168, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement>; max?: number }) {
+  const own = useRef<HTMLTextAreaElement | null>(null);
+  const fit = useCallback(() => {
+    const el = own.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const h = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+    el.style.height = `${Math.min(h, max)}px`;
+    el.style.overflowY = h > max ? "auto" : "hidden";
+  }, [max]);
+  useLayoutEffect(fit, [p.value, fit]);
+  useEffect(() => { void document.fonts?.ready.then(fit); }, [fit]);
+  return <textarea {...p} ref={(el) => { own.current = el; if (typeof ref === "function") ref(el); else if (ref) ref.current = el; }} />;
+}
+
+// ---------- место в списке ----------
+
+/** Страница прокручивается сама, браузер её место не помнит: новая — с начала, «Назад» — туда, где были. */
+export function useScrollMemory() {
+  const loc = useLocation();
+  const type = useNavigationType();
+  const pos = useRef(new Map<string, number>());
+  const cur = useRef(loc.key);
+  const path = useRef<string | null>(null);
+  useEffect(() => {
+    const was = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    const on = () => {
+      if (!document.documentElement.classList.contains("p-lock")) pos.current.set(cur.current, window.scrollY);
+      document.documentElement.classList.toggle("p-scrolled", window.scrollY > 4);
+    };
+    window.addEventListener("scroll", on, { passive: true });
+    return () => { window.removeEventListener("scroll", on); window.history.scrollRestoration = was; document.documentElement.classList.remove("p-scrolled"); };
+  }, []);
+  useLayoutEffect(() => {
+    const same = path.current === loc.pathname;
+    path.current = loc.pathname;
+    cur.current = loc.key;
+    if (loc.pathname.startsWith("/hermes")) return; // разговор сам показывает конец
+    if (type === "REPLACE" && same) return; // выбрали день на том же экране — остаёмся на месте
+    const y = type === "POP" ? pos.current.get(loc.key) ?? 0 : 0;
+    let id = 0, n = 0;
+    const go = () => {
+      window.scrollTo(0, y);
+      // данные встают чуть позже страницы: пока она короче нужного места — пробуем снова, до полусекунды
+      if (y && Math.abs(window.scrollY - y) > 2 && n++ < 30) id = requestAnimationFrame(go);
+    };
+    go();
+    const stop = () => cancelAnimationFrame(id);
+    window.addEventListener("touchstart", stop, { passive: true, once: true });
+    return () => { stop(); window.removeEventListener("touchstart", stop); };
+  }, [loc.key, loc.pathname, type]);
+}

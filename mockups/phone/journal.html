@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Журнал Гермеса — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body data-tab="more">
+<header class="bar sub"><a class="ib" href="more.html" aria-label="Назад"><i data-i="left"></i></a><div class="tt"><h1>Журнал Гермеса</h1><small data-show="data">сегодня 14 действий, 2 откачено</small></div><button class="ib" data-open="fl" aria-label="Фильтр"><i data-i="filter"></i></button></header>
+<main>
+  <div data-show="data"><div class="gh">Сегодня, 21 декабря</div><div class="pad">
+    <div class="hist"><time>10:20</time><span class="x">Предложил разбить «Подготовить 20 аккаунтов» на 4 подзадачи<small>чат · ждёт вашего «Подтвердить»</small></span><a class="btn ghost sm" href="chat-task.html">Открыть</a></div>
+    <div class="hist"><time>10:12</time><span class="x">Перевёл acc-0707 в «пересоздать»<small>по расписанию · прокси не ответил дважды</small></span><button class="btn ghost sm" data-toast="Откатил">Откатить</button></div>
+    <div class="hist"><time>09:42</time><span class="x">Отметил «Проверить пачку прокси» готовой<small>Telegram · «прокси готовы»</small></span><button class="btn ghost sm" data-toast="Откатил">Откатить</button></div>
+    <div class="hist"><time>09:40</time><span class="x">Проверил 50 прокси: 44 живые, 2 не отвечают<small>по расписанию</small></span></div>
+    <div class="hist"><time>08:30</time><span class="x">Отправил утренний дайджест<small>7 задач, 1 перенос, платёж VPS</small></span></div>
+    <div class="hist"><time>00:00</time><span class="x muted">Перенёс «Обновить антидетект до 3.4» на сегодня<small>вы откатили в 08:41</small></span></div></div>
+    <div class="gh">Вчера, 20 декабря</div><div class="pad"><div class="hist"><time>14:05</time><span class="x">Запустил шаблон «Партия» как П-07<small>Telegram · создал 5 задач</small></span><button class="btn ghost sm" data-toast="Откатил">Откатить</button></div>
+    <div class="hist"><time>13:58</time><span class="x">Загрузил 20 аккаунтов из CSV<small>Telegram · партия П-07</small></span><button class="btn ghost sm" data-toast="Откатил">Откатить</button></div></div></div>
+  <div class="empty" data-show="empty"><i data-i="journal"></i><b>Гермес ещё ничего не делал</b><p>Здесь появится каждое его действие с кнопкой «Откатить».</p><a class="btn" href="settings.html">Что ему можно</a></div>
+</main>
+<section class="sheet" id="sh-fl" aria-label="Фильтр журнала"><div class="sht"><div class="x"><h2>Что показать</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><input class="inp" type="search" placeholder="Задача, аккаунт, слово" aria-label="Поиск"><div class="f"><span>Откуда</span><div class="seg"><button class="on">Все</button><button>Чат</button><button>Telegram</button><button>Сам</button></div></div><div class="f"><span>За сколько дней</span><div class="seg"><button>1</button><button class="on">7</button><button>30</button></div></div><button class="btn pri wide" style="margin-top:18px" data-close>Показать</button></div></section>
+</body>
+</html>

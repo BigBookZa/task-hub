@@ -178,7 +178,7 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
 
 /** Поле в окошке «Перенести»: принимается по Enter, при уходе из поля и при закрытии окошка щелчком мимо. Escape —
  * не менять. read приводит набранное к виду, в котором оно хранится («1530» → «15:30»), или не понимает (undefined). */
-function PopField({ label, value, hint, bad, read, onSave, autoFocus }: {
+export function PopField({ label, value, hint, bad, read, onSave, autoFocus }: {
   label: string; value: string; hint: string; bad: string; autoFocus?: boolean;
   read: (s: string) => string | undefined; onSave: (v: string) => Promise<boolean>;
 }) {
@@ -315,7 +315,7 @@ function HintBlock({ t }: { t: TaskFull }) {
 
 // ---------- чек-лист ----------
 
-const parseEst = (s: string): [string, number | null] => {
+export const parseEst = (s: string): [string, number | null] => {
   const m = s.match(/\s+(\d+)\s*(мин|м|ч|час(?:а|ов)?)\.?$/i);
   if (!m) return [s, null];
   const n = Number(m[1]);

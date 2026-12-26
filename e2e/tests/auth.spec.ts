@@ -1,11 +1,13 @@
 // Вход в браузере (решение пользователя 23.12.2026): одноразовая ссылка настройки → пароль дважды, QR и код →
 // «Мой день»; «Настройки → Вход»: это устройство, смена пароля; новое устройство — пароль и код; «Выйти на остальных»
-// выкидывает второе устройство и забывает его; «Выйти» — на знакомом устройстве хватает пароля.
+// выкидывает второе устройство и забывает его; «Выйти» — на знакомом устройстве хватает пароля. Второе устройство —
+// телефон (1.9.0): форма входа помещается, кнопки под палец, после входа — экран телефона.
 import { spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { fit } from "./fit";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PY = join(ROOT, "backend", ".venv", "Scripts", "python.exe");
@@ -62,6 +64,10 @@ test("вход: настройка по ссылке, второе устрой�
   await expect(page.getByAltText("QR-код для приложения кодов")).toBeVisible();
   const secret = (await page.getByTestId("totp-secret").textContent())!.replace(/\s+/g, "");
   await page.screenshot({ path: join(SHOTS, "setup.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await fit(page, "настройка входа")).toEqual([]);
+  await page.screenshot({ path: join(SHOTS, "setup-phone.png"), fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByLabel("Пароль", { exact: true }).fill("короткий");
   await expect(page.getByText(/Ещё \d+ зн\./)).toBeVisible();
   await page.getByLabel("Пароль", { exact: true }).fill("пароль для проверки 1");
@@ -84,15 +90,21 @@ test("вход: настройка по ссылке, второе устрой�
   await page.getByRole("button", { name: "Сменить", exact: true }).click();
   await expect(page.locator(".toast").filter({ hasText: "Пароль сменён" })).toBeVisible();
 
-  // второе устройство: старый пароль не подходит, новый — с кодом
-  const other = await browser.newContext({ baseURL, locale: "ru-RU" });
+  // второе устройство — телефон: старый пароль не подходит, новый — с кодом
+  const other = await browser.newContext({ baseURL, locale: "ru-RU", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const p2 = await other.newPage();
   await p2.goto("/");
   await expect(p2.getByText("Новое устройство")).toBeVisible();
+  expect(await fit(p2, "вход")).toEqual([]);
   await login(p2, "пароль для проверки 1", "000000");
   await expect(p2.getByRole("alert")).toContainText("Неверный пароль или код");
+  for (const theme of ["dark", "light"]) {
+    await p2.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await p2.screenshot({ path: join(SHOTS, `login-phone-${theme}.png`) });
+  }
   await login(p2, "новый пароль проверки 2", await nextCode(secret));
   await expect(p2.getByRole("heading", { name: "Мой день" })).toBeVisible();
+  await expect(p2.getByRole("navigation", { name: "Главное меню" })).toBeVisible();
 
   // «Выйти на остальных» с первого — второе выкинуто и забыто: снова нужен код
   await page.reload();

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Сервис с платежом — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body>
+<header class="bar sub"><a class="ib" href="payments.html" aria-label="Назад к оплатам"><i data-i="left"></i></a><div class="tt"><small>Оплаты</small></div><button class="ib" aria-label="Удалить запись" data-toast="Запись удалена"><i data-i="trash"></i></button></header>
+<main>
+  <div class="hd"><h2>VPS · Ubuntu 24.04</h2><p style="margin-top:2px">сервер Task Hub и Гермеса</p></div>
+  <section class="sec" style="padding-top:4px"><div style="display:flex;align-items:center;gap:10px"><span class="bigv">1 290 ₽</span><span class="chip amb">через 2 дня</span></div>
+    <div class="kv" style="margin-top:8px"><span>Платёж</span><span class="num">среда, 23.12.2026</span></div><div class="kv"><span>Период</span><span>каждый месяц</span></div><div class="kv"><span>Задача</span><span>за 2 дня, в «Мой день»</span></div>
+    <button class="btn wide" style="margin-top:10px" data-open="pay">Сумма, дата и напоминание</button></section>
+  <section class="sec full"><div class="sh"><h3>Задачи</h3><span class="c">1</span></div><a class="li" href="task.html"><span class="x"><b>Оплатить VPS — 1 290 ₽</b><small>сегодня, вечер</small></span><i data-i="right" class="go"></i></a></section>
+  <section class="sec"><div class="sh"><h3>История оплат</h3></div><div class="hist"><time>23.11</time><span class="x">Оплачено<small>отметил Гермес из Telegram</small></span><span class="num">1 290 ₽</span></div><div class="hist"><time>23.10</time><span class="x">Оплачено<small>отмечено вручную</small></span><span class="num">1 290 ₽</span></div></section>
+</main>
+<div class="foot"><button class="btn teal grow" data-toast="Оплачено: VPS, следующий платёж 23.01">Оплачено сегодня</button><a class="btn h" href="chat.html" aria-label="Гермес по оплатам"><i class="av">Г</i></a></div>
+<section class="sheet" id="sh-pay" aria-label="Сумма, дата и напоминание"><div class="sht"><div class="x"><h2>VPS · Ubuntu 24.04</h2><small>после «Оплачено» дата сдвинется на месяц</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="f2"><div class="f" style="margin-top:0"><label>Сумма, ₽</label><input class="inp" value="1 290" inputmode="decimal"></div><div class="f" style="margin-top:0"><label>Период</label><button class="inp slc"><span>каждый месяц</span><i data-i="chev"></i></button></div></div><div class="f"><label>Следующий платёж</label><button class="inp slc"><span class="num">среда, 23.12.2026</span><i data-i="planned"></i></button></div><div class="f"><span>Задача и напоминание</span><div class="chips"><button class="chip plain" data-near>в день платежа</button><button class="chip plain" data-near>за 1 день</button><button class="chip" data-near>за 2 дня</button><button class="chip plain" data-near>за 7 дней</button><button class="chip plain" data-near>другой срок</button></div></div><div class="kv" style="border:0;margin-top:8px"><span style="flex:1;color:var(--ink);font-size:15.5px">Ставить задачу «Оплатить»<small class="muted" style="display:block;font-size:13px">в «Мой день»</small></span><button class="tog on" style="flex:none" role="switch" aria-checked="true" aria-label="Ставить задачу «Оплатить»"></button></div><button class="btn pri wide" style="margin-top:10px" data-toast="Сохранил">Сохранить</button></div></section>
+</body>
+</html>

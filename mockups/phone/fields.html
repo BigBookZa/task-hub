@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Поля реестра — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+</head>
+<body>
+<header class="bar sub"><a class="ib" href="registry.html" aria-label="Назад к реестру"><i data-i="left"></i></a><div class="tt"><h1>Поля</h1><small>Аккаунты · 8 полей</small></div><button class="ib" aria-label="Удалить реестр" data-open="del"><i data-i="trash"></i></button></header>
+<main>
+  <button class="li ic" data-open="new"><i data-i="grip"></i><span class="x"><b>Логин</b><small>текст · уникальное, обязательное</small></span><i data-i="right" class="go"></i></button>
+  <button class="li ic" data-open="new"><i data-i="grip"></i><span class="x"><b>Почта</b><small>текст</small></span><i data-i="right" class="go"></i></button>
+  <button class="li ic" data-open="new"><i data-i="grip"></i><span class="x"><b>Телефон</b><small>текст · скрыто в списке</small></span><i data-i="right" class="go"></i></button>
+  <button class="li ic" data-open="new"><i data-i="grip"></i><span class="x"><b>Статус</b><small>список-статус · 6 значений, колонки доски</small></span><i data-i="right" class="go"></i></button>
+  <button class="li ic" data-open="new"><i data-i="grip"></i><span class="x"><b>Партия</b><small>ссылка на цепочку</small></span><i data-i="right" class="go"></i></button>
+  <button class="li ic" data-open="new"><i data-i="grip"></i><span class="x"><b>Прокси</b><small>ссылка на запись реестра «Прокси»</small></span><i data-i="right" class="go"></i></button>
+  <button class="li ic" data-open="new"><i data-i="grip"></i><span class="x"><b>Площадка</b><small>список-статус · VK, Telegram</small></span><i data-i="right" class="go"></i></button>
+  <button class="li ic" data-open="new"><i data-i="grip"></i><span class="x"><b>Обновлён</b><small>дата · ставится само</small></span><i data-i="right" class="go"></i></button>
+  <p class="lead" style="padding-top:14px">Порядок меняется перетаскиванием за точки. Поля для паролей и токенов не бывает.</p>
+</main>
+<div class="foot"><button class="btn pri grow" data-open="new"><i data-i="plus"></i>Поле</button></div>
+<section class="sheet" id="sh-new" aria-label="Поле"><div class="sht"><div class="x"><h2>Новое поле</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="f" style="margin-top:0"><label>Название</label><input class="inp" value="Продлить до"></div><div class="f"><label>Тип поля</label><button class="inp slc"><span>Дата с напоминанием</span><i data-i="chev"></i></button></div><div class="f2"><div class="f"><label>Напомнить за</label><button class="inp slc"><span>3 дня</span><i data-i="chev"></i></button></div><div class="f"><label>Повтор</label><button class="inp slc"><span>каждый месяц</span><i data-i="chev"></i></button></div></div>
+    <div class="kv" style="border:0;margin-top:8px"><span style="flex:1;color:var(--ink);font-size:15.5px">Показывать в списке</span><button class="tog on" style="flex:none" role="switch" aria-checked="true" aria-label="Показывать в списке"></button></div><button class="btn pri wide" style="margin-top:8px" data-toast="Добавил поле «Продлить до»">Добавить поле</button></div></section>
+<section class="sheet" id="sh-del" aria-label="Удалить реестр"><div class="sht"><div class="x"><h2>Удалить реестр «Аккаунты»?</h2></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><p style="font-size:15.5px;color:var(--ink-2)">Удалятся 164 записи, 8 полей и вкладки. Удалённое возвращают «Отменить» и журнал.</p><div class="btns eq" style="margin-top:16px"><button class="btn" data-close>Не удалять</button><button class="btn danger" data-toast="Реестр удалён">Удалить</button></div></div></section>
+</body>
+</html>

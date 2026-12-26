@@ -1,0 +1,142 @@
+// Снимки Task Hub на телефоне рядом с принятыми макетами (mockups/phone → build/tmp/phone, их делает shot-phone.mjs shots).
+// node build/shot-app.mjs [light|dark] [new|old] [часть имени]   — листы в build/tmp/app/
+// new — экраны телефона (пара «макет | приложение»), old — остальные разделы целиком, как они встали в одну колонку.
+// Поднимает свой Task Hub (8798) с демо-данными и поддельный Hermes (8799); оба гасит по номеру процесса. Запустить
+// несколько сразу — у каждого свой SHOT_PORT.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const { chromium } = createRequire(path.join(root, 'e2e', 'package.json'))('playwright');
+const py = path.join(root, 'backend', '.venv', 'Scripts', 'python.exe');
+const [theme = 'light', part = 'new', only = ''] = process.argv.slice(2);
+const PORT = Number(process.env.SHOT_PORT || 8798);
+const HUB = `http://127.0.0.1:${PORT}`, FAKE = `http://127.0.0.1:${PORT + 1}`;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskhub-shot-'));
+const out = path.join(root, 'build', 'tmp', 'app');
+fs.mkdirSync(out, { recursive: true });
+
+const env = { ...process.env, PYTHONIOENCODING: 'utf-8' };
+const run = (args, extra) => spawn(py, ['-m', 'uvicorn', ...args, '--log-level', 'warning'], { cwd: path.join(root, 'backend'), env: { ...env, ...extra }, stdio: ['ignore', 'ignore', 'inherit'] });
+const kids = [
+  run(['fake_hermes:app', '--app-dir', 'tests', '--port', String(PORT + 1)], { FAKE_TASKHUB_URL: HUB, FAKE_TASKHUB_TOKEN: 'e2e' }),
+  run(['taskhub.app:create_app', '--factory', '--port', String(PORT)], { TASKHUB_DB: path.join(dir, 't.sqlite3'), TASKHUB_DEV: '1', TASKHUB_SCHEDULER: '0', TASKHUB_MCP_TOKEN: 'e2e',
+    TASKHUB_STATIC: path.join(root, 'frontend', 'dist'), TASKHUB_HERMES_URL: FAKE, TASKHUB_HERMES_KEY: 'fake-key', TASKHUB_HERMES_WEBHOOK_URL: FAKE + '/webhooks/taskhub', TASKHUB_HERMES_WEBHOOK_SECRET: 'fake-hook-secret' }),
+];
+const j = async (p, body, base = HUB, h = {}) => { const r = await fetch(base + p, body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(`${p} ${r.status} ${await r.text()}`); return r.json(); };
+const up = async (u) => { for (let i = 0; i < 100; i++) { try { if ((await fetch(u)).ok) return; } catch {} await new Promise((r) => setTimeout(r, 150)); } throw new Error('не поднялся ' + u); };
+
+let br;
+try {
+  await Promise.all([up(HUB + '/api/health'), up(FAKE + '/health')]);
+  await j('/api/dev/reset', { demo: true });
+  await j('/api/hermes/events', { events: [{ type: 'hello' }] }, HUB, { authorization: 'Bearer e2e' });
+  const today = (await j('/api/counts')).today;
+  const day = (n) => new Date(Date.parse(today + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const all = await j('/api/tasks?q=');
+  const byTitle = (re) => all.find((t) => re.test(t.title));
+  const task = byTitle(/Подготовить 20 аккаунтов/) || all.find((t) => t.chain && t.state === 'planned') || all[0];
+  const goals = (await j('/api/goals')).goals;
+  const kb = await j('/api/kb');
+  const regs = (await j('/api/registries')).items;
+  const reg = (n) => regs.find((r) => r.name === n)?.id;
+  const art = kb.guide.find((x) => /SIM/.test(x.title)) || kb.guide[0];
+  const chains = await j('/api/chains').then((x) => x.items || x);
+
+  br = await chromium.launch();
+  const ctx = await br.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, locale: 'ru-RU', timezoneId: 'Asia/Yekaterinburg', serviceWorkers: 'block' });
+  await ctx.addInitScript((t) => localStorage.setItem('th-theme', t), theme);
+  const pg = await ctx.newPage();
+  const errs = [];
+  pg.on('pageerror', (e) => errs.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
+  const go = async (p) => { await pg.goto(HUB + p); await pg.waitForLoadState('networkidle'); await pg.evaluate(() => document.fonts.ready); };
+  const btn = (name) => pg.getByRole('button', { name }).first().click();
+  const quiet = () => pg.waitForTimeout(320);
+
+  // [имя, макет, шаги]
+  const NEW = [
+    ['day', 'day', () => go('/')],
+    ['day-low', '', async () => { await go('/'); await btn(/Готово ·/); await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['day-month', 'day-sheet-month', async () => { await go('/'); await pg.getByTestId('day-pick').click(); }],
+    ['day-task', 'day-sheet-move', async () => { await go('/'); await btn(/Перенести и другие действия/); }],
+    ['day-tomorrow', '', () => go('/?d=' + day(1))],
+    ['day-past', '', () => go('/?d=' + day(-1))],
+    ['new', 'new', async () => { await go('/'); await btn('Новая задача'); await pg.getByLabel('Название').fill('завтра в 15:30 позвонить провайдеру 20 мин'); }],
+    ['new-empty', '', async () => { await go('/'); await btn('Новая задача'); }],
+    ['new-list', 'new-list', async () => { await go('/'); await btn('Новая задача'); await pg.getByLabel('Название').evaluate((el) => { const d = new DataTransfer(); d.setData('text/plain', 'купить прокси 30 мин\nпозвонить провайдеру завтра в 15:30\nпроверить почты\nоплатить VPS 28.12'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }); }],
+    ['planned', 'planned', () => go('/planned')],
+    ['planned-mini', '', async () => { await go('/planned'); await btn('Свернуть месяц до недели'); }],
+    ['planned-move', 'planned-sheet-move', async () => { await go('/planned?d=' + day(1)); await btn(/Перенести и другие действия/); }],
+    ['carry', 'carry', () => go('/carry')],
+    ['backlog', 'backlog', () => go('/backlog')],
+    ['ideas', 'backlog-tab-i', () => go('/backlog?tab=ideas')],
+    ['archive', '', () => go('/backlog?tab=archive')],
+    ['backlog-plan', '', async () => { await go('/backlog'); await btn(/Запланировать:/); }],
+    ['task', 'task', () => go('/task/' + task.id)],
+    ['task-low', '', async () => { await go('/task/' + task.id); await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['task-when', 'task-sheet-when', async () => { await go('/task/' + task.id); await btn('Перенести'); }],
+    ['task-item', 'task-sheet-item', async () => { await go('/task/' + task.id); await btn(/Действия с пунктом/); }],
+    ['task-more', 'task-sheet-more', async () => { await go('/task/' + task.id); await btn('Ещё действия'); }],
+    ['task-ren', '', async () => { await go('/task/' + task.id); await btn('Ещё действия'); await btn('Изменить название и тип'); }],
+    ['task-link', 'task-sheet-link', async () => { await go('/task/' + task.id); await btn('Ещё действия'); await btn('Связать с задачей'); }],
+    ['chat-empty', '', () => go('/hermes')],
+    ['chat-task', 'chat-task', async () => { await go('/hermes/task:' + task.id); await btn('Разбей на шаги'); await pg.locator('.conf').first().waitFor({ timeout: 20000 }); await pg.getByRole('button', { name: 'Отправить' }).waitFor({ timeout: 20000 }); }],
+    ['chat', 'chat', async () => { await go('/hermes'); await btn('Что у меня сегодня?'); await pg.getByRole('button', { name: 'Отправить' }).waitFor({ timeout: 20000 }); }],
+    ['chat-past', 'chat-sheet-past', async () => { await go('/hermes'); await btn('Прошлые разговоры'); }],
+    ['task-foot', '', () => go('/task/' + task.id)],
+    ['more', 'more', () => go('/more')],
+    ['more-low', '', async () => { await go('/more'); await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['offline', 'day-state-offline', async () => { await go('/'); await ctx.setOffline(true); await pg.getByRole('button', { name: /Отметить готовой/ }).first().click(); await pg.getByText('Нет связи', { exact: true }).waitFor(); }, () => ctx.setOffline(false)],
+    ['strip', 'status', async () => { await go('/'); await j('/api/hermes/events', { events: [{ type: 'start', job: 'tg1', source: 'telegram', title: 'собери мне день' }] }, HUB, { authorization: 'Bearer e2e' }).catch((e) => console.log(String(e))); await quiet(); }],
+  ];
+  const OLD = [
+    ['goals', '/goals'], ['goal', '/goals/' + goals[0]?.id], ['goal-2', '/goals/' + goals[1]?.id], ['goal-3', '/goals/' + goals[2]?.id], ['goal-4', '/goals/' + goals[3]?.id], ['goal-new', '/goals/new'], ['goal-edit', `/goals/${goals[0]?.id}/edit`],
+    ['chains', '/chains'], ['chain', '/chains/' + chains[0]?.id], ['templates', '/templates'], ['types', '/types'], ['journal', '/journal'],
+    ['kb', '/kb'], ['kb-quick', '/kb?tab=quick'], ['kb-comments', '/kb?tab=comments'], ['article', '/kb/' + art.id], ['article-edit', `/kb/${art.id}/edit`], ['article-compare', `/kb/${art.id}/compare`], ['kb-new', '/kb/new'],
+    ['reg-new', '/registries/new'], ['reg-acc', '/r/' + reg('Аккаунты')], ['reg-acc-board', `/r/${reg('Аккаунты')}/board`], ['reg-acc-fields', `/r/${reg('Аккаунты')}/fields`], ['reg-proxy', '/r/' + reg('Прокси')], ['reg-pay', '/r/' + reg('Оплаты')],
+    ['settings', '/settings'], ['telegram', '/settings/telegram'],
+  ].map(([n, p]) => [n, '', () => go(p)]);
+
+  const list = (part === 'old' ? OLD : NEW).filter(([n]) => n.includes(only));
+  const done = [];
+  for (const [name, mock, steps, after] of list) {
+    try {
+      await steps();
+      await quiet();
+      await pg.screenshot({ path: path.join(out, `${name}-${theme}.png`), fullPage: part === 'old' });
+      const wide = await pg.evaluate(() => {
+        const inner = (e) => { for (let x = e.parentElement; x && !x.matches('.p-app,body'); x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return true; return false; };
+        return Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('.p-app *,.p-sheet *')].filter((e) => e.getClientRects().length && !inner(e)).map((e) => Math.round(e.getBoundingClientRect().right)));
+      });
+      done.push([name, mock]);
+      console.log(`${name}${wide > 391 ? ` · шире экрана: ${wide}` : ''}${errs.length ? ' · ' + [...new Set(errs.splice(0))].join(' | ') : ''}`);
+    } catch (e) { console.log(`${name}: НЕ СНЯТ — ${String(e.message).split('\n')[0]}`); errs.splice(0); }
+    await after?.();
+  }
+
+  // листы: по 4 колонки; у экрана с макетом — макет слева, приложение справа
+  const cells = done.flatMap(([n, m]) => {
+    const mf = m && path.join(root, 'build', 'tmp', 'phone', `${m}-${theme}.png`);
+    return [...(mf && fs.existsSync(mf) ? [[`макет ${m}`, mf]] : []), [n, path.join(out, `${n}-${theme}.png`)]];
+  });
+  for (const f of fs.readdirSync(out).filter((f) => f.startsWith(`list-${part}-${theme}`))) fs.unlinkSync(path.join(out, f));
+  const per = 4;
+  const sheet = await br.newPage({ viewport: { width: per * 402 + 12, height: 836 } });
+  let n = 0;
+  for (let i = 0; i < cells.length; i += per) {
+    const part4 = cells.slice(i, i + per);
+    await sheet.setContent(`<body style="margin:0;background:#888;font:600 15px sans-serif;display:flex;align-items:flex-start;gap:12px;padding:0 12px 6px">${part4.map(([t, f]) => `<div><div style="height:30px;line-height:30px;color:#fff">${t}</div><img src="data:image/png;base64,${fs.readFileSync(f).toString('base64')}"></div>`).join('')}</body>`);
+    await sheet.screenshot({ path: path.join(out, `list-${part}-${theme}-${String(++n).padStart(2, '0')}.png`), fullPage: true });
+  }
+  console.log('листов:', n, '→', out);
+} finally {
+  await br?.close();
+  for (const k of kids) k.kill();
+  await new Promise((r) => setTimeout(r, 400));
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+}
