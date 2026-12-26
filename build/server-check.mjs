@@ -33,6 +33,10 @@ for u in https://api.aitunnel.ru/v1/aitunnel/balance https://api.kie.ai/api/v1/c
 done
 echo "unit_ipdeny=$(grep -c '^IPAddressDeny' /etc/systemd/system/taskhub.service)"
 echo "https=$(bash /opt/taskhub/server/https.sh --check 2>&1 | tail -1)"
+SITE=https://task.example.com:4443
+echo "page_cache=$(curl -s -m 10 -o /dev/null -w '%header{cache-control}' $SITE/)"
+echo "manifest=$(curl -s -m 10 -o /dev/null -w '%{http_code} %{content_type}' $SITE/manifest.webmanifest)"
+echo "icons=$(for i in 180 192 512 mask; do curl -s -m 10 -o /dev/null -w '%{http_code} %{content_type},' $SITE/icon-$i.png; done)"
 H='-H Content-Type:application/json -H Accept:application/json,text/event-stream -H MCP-Protocol-Version:2025-06-18'
 curl -s -m 15 $H -H "Authorization: Bearer $MCPT" http://127.0.0.1:$PORT/mcp -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"server-check","version":"1"}}}' -o /dev/null
 R=$(curl -s -m 15 $H -H "Authorization: Bearer $MCPT" http://127.0.0.1:$PORT/mcp -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_registries","arguments":{}}}')
@@ -74,6 +78,9 @@ for (const h of ["api.aitunnel.ru", "api.kie.ai", "elysiumai.net"]) {
 }
 ok(v.unit_ipdeny === "0", "у службы нет запрета исходящих адресов (IPAddressDeny)");
 ok(/HTTPS OK/.test(v.https || ""), `https на 4443: ${v.https}`);
+ok(v.page_cache === "no-cache", `телефон: страница после обновления не берётся из старого кэша (Cache-Control: ${v.page_cache || "нет"})`);
+ok(v.manifest === "200 application/manifest+json", `телефон: описание для значка на экране — ${v.manifest}`);
+ok(v.icons === "200 image/png,".repeat(4), `телефон: значки — ${v.icons}`);
 ok(v.mcp_ok === "1", "Гермес по MCP: list_registries отвечает");
 ok(v.systems === "payments", `«Оплаты» с отметкой, реестра «Балансы» нет (отметки реестров: ${v.systems || "нет"})`);
 ok(v.mcp_pay === "1" && v.mcp_old === "0", "Гермес по MCP видит «Оплаты», реестра «Балансы» в списке нет");
