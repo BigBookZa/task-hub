@@ -223,7 +223,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.get("/api/meta")
     def meta(db: Session = Db):
-        last = db.scalar(select(func.max(Change.at)).where(Change.source == "mcp"))
+        last = db.scalar(select(func.max(Change.at)).where(Change.actor == "hermes", Change.source != "web"))
         return {"mcp": {"token_set": bool(cfg.mcp_token), "tools": len(mcp_server._tool_manager.list_tools()),
                         "last_call": S._dt(last)}, "dev": cfg.dev, "version": app_version(),
                 "public": bool(cfg.public_url), "auth": {"required": auth.required}}

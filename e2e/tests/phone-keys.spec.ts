@@ -1,6 +1,7 @@
 // Клавиатура iPhone и палец (1.9.1): модель Safari — iphone.ts, поддельный Hermes — playwright.chat.config.ts. Поле ввода
 // стоит на клавиатуре, шапка на месте, лента под пальцем не дёргается — и в чате, и в «Новой задаче». С 1.9.2 — шторки и
-// форма «Оплат» и «Целей», с 1.9.3 — правка статьи: поле, где печатают, на виду, кнопка нажимается с открытой клавиатурой.
+// форма «Оплат» и «Целей», с 1.9.3 — правка статьи, с 1.9.4 — поиск в журнале и смена пароля: поле, где печатают, на виду,
+// кнопка нажимается с открытой клавиатурой.
 import { devices, expect, test, type Page } from "@playwright/test";
 import { iphone, KB, overKeys } from "./iphone";
 
@@ -334,6 +335,43 @@ test("статья: поля над клавиатурой, разметка и 
   await expect(page.getByTestId("article-comments").locator(".p-hist")).toHaveCount(1);
   await expect(note).toBeFocused();
   await expect(note).toHaveValue("");
+});
+
+test("поиск в журнале и смена пароля: поля и кнопка над клавиатурой, ошибка оставляет набранное", async ({ page }) => {
+  const go = () => expect.poll(() => overKeys(page, ".p-sheet .p-go"), { message: "кнопка над клавиатурой" }).toBeLessThanOrEqual(0);
+  await page.goto("/journal");
+  await page.getByRole("button", { name: "Фильтр" }).tap();
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.iphone.kb()), "сама клавиатура не выезжает").toBe(0);
+  await page.getByLabel("Найти в журнале").tap();
+  await keys(page);
+  await inSight(page, "Найти в журнале");
+  await go();
+  await page.getByLabel("Найти в журнале").fill("прокси");
+  await look(page, "journal");
+  await page.getByRole("button", { name: "Показать" }).tap();
+  await expect(page.locator(".p-sheet")).toHaveCount(0);
+  await expect(page.locator(".p-flt")).toContainText("«прокси»");
+  await keys(page, false);
+
+  // пароль на пробной службе не задан: список устройств и отказ — ответом
+  const at0 = new Date().toISOString();
+  await page.route("**/api/auth/devices", (r) => r.fulfill({ json: { configured: true, required: true, devices: [{ id: 1, label: "iPhone, Safari", created_at: at0, last_seen: at0, current: true }] } }));
+  await page.route("**/api/auth/password", (r) => r.fulfill({ status: 401, json: { error: "Неверный текущий пароль или код" } }));
+  await page.goto("/settings/login");
+  await page.getByRole("button", { name: "Сменить" }).tap();
+  for (const [name, text] of [["Текущий пароль", "старый пароль"], ["Новый, от 10 знаков", "новый пароль 2"], ["Код из приложения", "123 456"]]) {
+    await page.getByLabel(name).tap();
+    await keys(page);
+    await inSight(page, name);
+    await go();
+    await page.getByLabel(name).fill(text);
+  }
+  await expect(page.getByLabel("Код из приложения")).toHaveValue("123456"); // пробел из приложения кодов не мешает
+  await look(page, "password");
+  await page.getByRole("button", { name: "Сменить пароль" }).tap();
+  await expect(page.locator(".toast").filter({ hasText: "Неверный текущий пароль или код" })).toBeVisible();
+  await expect(page.getByLabel("Новый, от 10 знаков")).toHaveValue("новый пароль 2");
 });
 
 test("свернулась или развернулась панель Safari — это не клавиатура: меню на месте", async ({ page }) => {

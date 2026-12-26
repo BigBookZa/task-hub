@@ -1,6 +1,6 @@
 // Гермес на телефоне (1.9.0) против поддельного Hermes (playwright.chat.config.ts), 390×844, касания: чат задачи с карточкой
 // «ждёт вас», «Подтвердить» и «Откатить»; общий чат — ответ, «Стоп», разрешение, сбой, «Собрать день»; новый и прошлый
-// разговор; пункт чек-листа Гермесу; чаты статьи и реестра. Экраны с перепиской — тот же замер, что у остальных (fit.ts).
+// разговор; пункт чек-листа Гермесу; чаты статьи и реестра; «Подключения» и «Гермес в Telegram» (1.9.4). Экраны с перепиской — тот же замер, что у остальных (fit.ts).
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { fit } from "./fit";
 
@@ -162,6 +162,46 @@ test("новая статья: «Попросить черновик у Герм
   await expect(page.locator(".p-note.amb")).toHaveCount(0);
 });
 
+test("«Подключения»: проверить, проба, сверить; «Гермес в Telegram» — настоящие тексты дайджестов", async ({ page, request }) => {
+  await request.post("/api/goals", { data: { name: "Посты", kind: "level", target: 3 } });
+  const line = (text: string) => page.locator("main .p-li").filter({ hasText: text });
+  const said = (text: string) => expect(page.locator(".toast").filter({ hasText: text }).last()).toBeVisible();
+  await page.goto("/settings");
+  await line("Подключения").tap();
+  await expect(line("Гермес по MCP")).toContainText("ещё не подключался");
+  await expect(line("Чат и расписание")).toContainText("отвечает · Hermes 1.0.8");
+  await tap(page, "Проверить");
+  await said("Гермес отвечает");
+  await tap(page, "Сверить");
+  await said("Задание Гермеса сверено");
+  await expect(line("Подсказки по целям")).toContainText("к утреннему дайджесту");
+  await tap(page, "Проба");
+  await said("Пробное сообщение ушло в Telegram");
+  const state = async () => (await (await request.get(`${FAKE}/_test/state`)).json());
+  expect((await state()).webhooks).toHaveLength(1);
+  // задание не сработало — причина на месте, рядом «Сверить»
+  await request.post(`${FAKE}/_test/state`, { data: { jobs: { "Task Hub · Цели": { last_status: "error", last_error: "модель не ответила" } } } });
+  await tap(page, "Проверить");
+  await expect(line("Подсказки по целям")).toContainText("не сработали: модель не ответила");
+
+  await page.goto("/settings/digests");
+  const show = page.getByRole("link", { name: "Как выглядят сообщения" });
+  await show.tap();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Гермес в Telegram");
+  await expect(menu(page)).toHaveCount(0);
+  const msg = (title: string) => page.locator(".p-tgw").filter({ has: page.getByRole("heading", { name: title }) });
+  for (const [kind, title] of [["morning", "Утро, 08:30"], ["evening", "Вечер, 21:00"]]) {
+    const { text } = await (await request.get(`/api/digest/${kind}`)).json();
+    await expect(msg(title).locator(".p-tg")).toHaveText(text);
+  }
+  await expect(msg("За 10 минут до дела")).toContainText("пример");
+  await tap(page, "Назад");
+  await expect(page).toHaveURL(/\/settings\/digests$/);
+  await page.getByRole("switch", { name: "Вечерний дайджест" }).tap();
+  await show.tap();
+  await expect(msg("Вечер, 21:00")).toContainText("Выключено в настройках.");
+});
+
 test("Гермесу из других экранов: «Собрать день», пункт чек-листа, разбор переноса, статья", async ({ page, request }) => {
   const t = await task(request, "Подготовить 20 аккаунтов", ["Завести 8 почт", "Профили в антидетекте"]);
   await page.goto("/");
@@ -180,6 +220,21 @@ test("Гермесу из других экранов: «Собрать день
   await expect(item.getByRole("checkbox")).toHaveAttribute("aria-checked", "true", { timeout: 20_000 }); // экран обновился сам
   await expect(item.locator(".p-note.did")).toContainText("Сделал сам");
   await expect(page.getByTestId("hermes-strip")).toContainText(/Готово:|Выполняет:|Пишет ответ:/);
+
+  // в журнале видно, что попросили в чате, а не в Telegram
+  const acts = page.locator("main .p-hist");
+  await page.goto("/journal");
+  await expect(acts).toHaveCount(2); // отметил пункт и записал «Что сделано»
+  for (const n of [0, 1]) await expect(acts.nth(n).locator("small")).toHaveText(/^чат/);
+  const only = async (from: string) => {
+    await tap(page, "Фильтр");
+    await sheet(page).getByRole("button", { name: from, exact: true }).tap();
+    await tap(page, "Показать");
+  };
+  await only("Чат");
+  await expect(acts).toHaveCount(2);
+  await only("Telegram");
+  await expect(page.getByRole("heading", { name: "Ничего не нашлось" })).toBeVisible();
 
   // чат статьи — со страницы статьи, «Назад» возвращает к ней
   const a = await (await request.post("/api/kb/articles", { data: { title: "Регистрация через SIM", kind: "guide", section: "Аккаунты", body: "1. Взять номер." } })).json();

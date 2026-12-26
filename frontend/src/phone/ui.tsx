@@ -235,6 +235,16 @@ export function DateField({ id, value, label, empty = "не задана", short
   );
 }
 
+/** Время: «08:30», по касанию — выбор времени самого телефона. */
+export function TimeField({ id, value, label, onPick }: { id: string; value: string; label: string; onPick: (v: string) => void }) {
+  return (
+    <span className="p-date">
+      <span className="inp p-slc" aria-hidden="true"><span className="num">{value}</span><Icon n="clock" /></span>
+      <input id={id} type="time" value={value} aria-label={label} onChange={(e) => { if (e.target.value) onPick(e.target.value.slice(0, 5)); }} />
+    </span>
+  );
+}
+
 /** Точки дня: открытые (красная — ждёт другую), сделанные, платёж. */
 export function markOf(cal: Calendar | undefined, iso: string): DayMark | undefined {
   const v = cal?.days[iso];
@@ -282,8 +292,13 @@ export function DaySeg({ today, value, onPick, none = true }: { today: string; v
 // ---------- вкладки ----------
 
 export function Tabs<T extends string>({ items, value, onPick, label }: { items: { v: T; label: string; n?: number | string }[]; value: T; onPick: (v: T) => void; label: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { // вкладок больше, чем помещается: выбранную — показать целиком
+    const bar = box.current, on = bar?.querySelector(".on")?.getBoundingClientRect();
+    if (bar && on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft += on.left - bar.getBoundingClientRect().left - (bar.clientWidth - on.width) / 2;
+  }, [value]);
   return (
-    <div className="p-lt" role="tablist" aria-label={label}>
+    <div className="p-lt" role="tablist" aria-label={label} ref={box}>
       {items.map((i) => (
         <button key={i.v} role="tab" aria-selected={i.v === value} className={i.v === value ? "on" : ""} onClick={() => onPick(i.v)}>{i.label}{i.n ? <span>{i.n}</span> : null}</button>
       ))}

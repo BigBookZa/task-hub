@@ -21,7 +21,7 @@ from .models import (
 @dataclass(frozen=True)
 class Who:
     actor: str = "me"  # me | hermes | system
-    source: str = "web"  # web | telegram | schedule | mcp
+    source: str = "web"  # web | chat | telegram | schedule | mcp (не видно откуда) | api
     tool: str | None = None
 
     def with_tool(self, tool: str) -> Who:

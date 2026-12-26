@@ -45,6 +45,9 @@ const P: Record<string, string> = {
   archive: '<path d="M4 8h16v12H4zM3 4h18v4H3zM10 12h4"/>',
   out: '<path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/>',
   link: '<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7L12 17"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  copy: '<path d="M12 3v11M7.5 10L12 14.5 16.5 10M4 17v3h16v-3"/>',
   board: '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>',
 };
 

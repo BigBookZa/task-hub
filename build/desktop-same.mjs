@@ -160,7 +160,7 @@ try {
   }));
   const works = control.every((k) => k > 100);
   console.log(works ? `контроль: сравнение ловит сдвиг текста (${control[0]} точек) и другой цвет линий (${control[1]})` : `КОНТРОЛЬ НЕ СРАБОТАЛ: ${control}`);
-  if (!bad.length && works && done === pages.length && (only || done >= 70)) { console.log(`DESKTOP SAME OK: ${done} снимков`); code = 0; } else console.log(`НАЙДЕНО: ${bad.length} из ${done}`);
+  if (!bad.length && works && done === pages.length && done >= (only ? 1 : 70)) { console.log(`DESKTOP SAME OK: ${done} снимков`); code = 0; } else console.log(`НАЙДЕНО: ${bad.length} из ${done}`);
 } catch (e) { console.error('FAIL: ' + e.stack); } finally {
   await br?.close();
   for (const k of kids) k.kill();

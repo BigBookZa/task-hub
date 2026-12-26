@@ -161,7 +161,7 @@ class Change(Base):
     group_id: Mapped[str] = mapped_column(String(32), index=True)
     at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     actor: Mapped[str] = mapped_column(String(10))  # me | hermes | system
-    source: Mapped[str] = mapped_column(String(12))  # web | telegram | schedule | mcp
+    source: Mapped[str] = mapped_column(String(12))  # web | chat | telegram | schedule | mcp (не видно откуда) | api
     summary: Mapped[str] = mapped_column(String(300))
     detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
     tool: Mapped[str | None] = mapped_column(String(60), nullable=True)

@@ -1,5 +1,5 @@
-// Разделы из «Ещё» на телефоне: «Оплаты» и «Цели» (1.9.2), «Справочник» (1.9.3), 390×844, касания. Платёж, баланс сервиса,
-// цель, веха и статья проходят тот же путь, что на компьютере; ошибочное касание возвращает «Отменить», «Назад» не ведёт в уже отправленную форму.
+// Разделы из «Ещё» на телефоне: «Оплаты» и «Цели» (1.9.2), «Справочник» (1.9.3), «Настройки» и «Журнал» (1.9.4), 390×844,
+// касания. Платёж, баланс сервиса, цель, веха, статья и настройка проходят тот же путь, что на компьютере; ошибочное касание возвращает «Отменить», «Назад» не ведёт в уже отправленную форму.
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { choose, get, inDays, li, menu, more, ruDay, sheet, tap, toast, undo, wallet } from "./touch";
 
@@ -662,4 +662,163 @@ test("статья с телефона: новая, разметка, фото �
   await shut(page);
   await expect(page.locator(".p-sug")).toHaveCount(0);
   await expect(page.getByTestId("article")).toContainText("за 3 минуты");
+});
+
+test("«Настройки»: значения в списке, время в шторке, выбор, выключатели, вкладки, копия базы", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: {} });
+  const saved = async (k: string) => (await get(request, "/api/settings"))[k];
+  await page.goto("/more");
+  await page.locator("main").getByRole("link", { name: /Настройки/ }).tap();
+  await expect(h1(page)).toHaveText("Настройки");
+  await expect(menu(page)).toBeVisible();
+  for (const [name, now] of [["День и время", "Екатеринбург · переносы в 00:00"], ["Дайджесты", "утром в 08:30, вечером в 21:00"], ["Напоминания", "за 10 минут до дела"],
+    ["Гермес", "сам меняет до 5 объектов за раз"], ["Вход", "пароль не задан"], ["Подключения", "Гермес не подключён"]]) await expect(li(page, name).first()).toContainText(now);
+  await expect(li(page, "Копии базы").locator("small")).toHaveText(/^последняя |^пока ни одной$/);
+
+  // часть дня: начало позже конца не сохранить, верное — сразу на экране и на сервере
+  await li(page, "День и время").tap();
+  await expect(page).toHaveURL(/\/settings\/day$/);
+  await expect(menu(page)).toHaveCount(0); // у раздела внизу пусто: вкладки сверху
+  await li(page, "Утро").tap();
+  const save = sheet(page).getByRole("button", { name: "Сохранить" });
+  await expect(save).toBeDisabled(); // ничего не меняли
+  await sheet(page).getByLabel("Утро, до").fill("07:00");
+  await expect(sheet(page).getByRole("alert")).toHaveText("Начало должно быть раньше конца.");
+  await expect(save).toBeDisabled();
+  await sheet(page).getByLabel("Утро, до").fill("11:30");
+  await save.tap();
+  await shut(page);
+  await expect(li(page, "Утро")).toContainText("08:00 — 11:30");
+  expect(await saved("parts")).toEqual({ morning: ["08:00", "11:30"], day: ["12:00", "18:00"], evening: ["18:00", "23:00"] });
+
+  // не сохранилось: шторка с набранным на месте, на экране прежнее
+  await page.route("**/api/settings", (r) => (r.request().method() === "PATCH" ? r.fulfill({ status: 500, json: { error: "Диск полон" } }) : r.continue()));
+  await li(page, "Перенос незакрытых задач").tap();
+  await sheet(page).getByLabel("Перенос незакрытых задач").last().fill("02:00");
+  await save.tap();
+  await expect(toast(page, "Диск полон")).toBeVisible();
+  await expect(sheet(page).locator(".p-slc")).toHaveText("02:00");
+  await expect(li(page, "Перенос незакрытых задач").locator(".r")).toHaveText("00:00");
+  await page.unroute("**/api/settings");
+  await save.tap();
+  await shut(page);
+  await expect(li(page, "Перенос незакрытых задач").locator(".r")).toHaveText("02:00");
+
+  await choose(page, "Часовой пояс", "Москва");
+  await expect.poll(() => saved("tz")).toBe("Europe/Moscow");
+  await choose(page, "Часовой пояс", "Екатеринбург");
+  await expect.poll(() => saved("tz")).toBe("Asia/Yekaterinburg");
+
+  // вкладки не копятся в «Назад», выбранная видна целиком
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  await tab("Дайджесты").tap();
+  await expect(page).toHaveURL(/\/settings\/digests$/);
+  const flip = page.getByRole("switch", { name: "Вечерний дайджест" });
+  await expect(flip).toHaveAttribute("aria-checked", "true");
+  await flip.tap();
+  await expect(flip).toHaveAttribute("aria-checked", "false");
+  await expect.poll(() => saved("digest_evening_on")).toBe(false);
+  await li(page, "Тихие часы").tap();
+  await sheet(page).getByLabel("Тихие часы, с").fill("22:30"); // через полночь — можно
+  await save.tap();
+  await shut(page);
+  await expect(li(page, "Тихие часы")).toContainText("22:30 — 08:00");
+
+  await tab("Напоминания").tap();
+  await li(page, "Задача со временем").tap();
+  await sheet(page).locator(".p-li").filter({ hasText: "за 30 минут" }).tap();
+  await expect(li(page, "Задача со временем").locator(".r")).toHaveText("за 30 минут");
+  await li(page, "Оплата").tap();
+  await sheet(page).locator(".p-li").filter({ hasText: "за 3 дня" }).tap();
+  await expect.poll(() => saved("pay_remind_days")).toBe(3);
+
+  await tab("Гермес").tap();
+  await li(page, "Лимит без подтверждения").tap();
+  await sheet(page).locator(".p-li").filter({ hasText: "до 10 объектов" }).tap();
+  await expect.poll(() => saved("hermes_bulk_limit")).toBe(10);
+  await page.getByRole("switch", { name: "Удаление и архив" }).tap();
+  await expect.poll(() => saved("hermes_delete")).toBe("allow");
+  // лимит не из списка мог поставить сам Гермес: показан как есть
+  await request.patch("/api/settings", { data: { hermes_bulk_limit: 25 } });
+  await page.reload();
+  await expect(li(page, "Лимит без подтверждения").locator(".r")).toHaveText("до 25 объектов");
+
+  await tab("Копии базы").tap();
+  await expect.poll(() => tab("Копии базы").evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; }), { message: "вкладка видна целиком" }).toBe(true);
+  await tap(page, "Сделать");
+  await expect(toast(page, "Копия базы сделана")).toBeVisible();
+  await expect(li(page, "Копия каждую ночь").locator("small")).toContainText("последняя сегодня");
+  await tab("Вход").tap();
+  await expect(li(page, "Вход по паролю")).toContainText("открывается без пароля, но только с этого компьютера");
+  await tap(page, "Назад");
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(li(page, "Дайджесты")).toContainText("утром в 08:30");
+  await expect(li(page, "Дайджесты")).not.toContainText("вечером");
+  await tap(page, "Назад");
+  await expect(page).toHaveURL(/\/more$/);
+
+  // ссылки с компьютера и из писем: раздел-якорь, неизвестный раздел
+  await page.goto("/settings#hermes");
+  await expect(page).toHaveURL(/\/settings\/hermes$/);
+  await expect(tab("Гермес")).toHaveAttribute("aria-selected", "true");
+  await page.goto("/settings/nope");
+  await expect(page).toHaveURL(/\/settings$/);
+  // Telegram не подключён: объяснение вместо примеров
+  await page.goto("/settings/telegram");
+  await expect(page.getByRole("heading", { name: "Telegram ещё не связан с Task Hub" })).toBeVisible();
+  await tap(page, "Назад");
+  await expect(page).toHaveURL(/\/settings\/digests$/);
+});
+
+test("«Журнал Гермеса»: пусто, по дням, «Откатить» и вернуть, фильтр держится при «Назад»", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: {} });
+  await page.goto("/more");
+  await page.locator("main").getByRole("link", { name: /Журнал Гермеса/ }).tap();
+  await expect(page.getByRole("heading", { name: "За 7 дней Гермес ничего не менял" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Что ему можно" })).toHaveAttribute("href", "/settings/hermes");
+  await request.post("/api/tasks", { data: { title: "Моя задача" } });
+  await tap(page, "Мои изменения");
+  await expect(page).toHaveURL(/\/journal\?actor=me$/);
+  const row = (text: string | RegExp) => page.locator("main .p-hist").filter({ hasText: text });
+  await expect(row("Создал задачу «Моя задача»")).toContainText("вы");
+  await expect(page.locator(".p-flt")).toContainText("Показаны мои действия");
+
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  await page.goto("/journal");
+  await expect(page.locator(".p-bar small")).toHaveText(/^сегодня \d+ изменени/);
+  await expect(page.locator(".p-gh").first()).toHaveText(/^Сегодня, \d+ [а-я]+$/);
+  const paid = row("Оплачено: «VPS · Ubuntu 24.04»").first();
+  await expect(paid.locator("small")).toContainText("Telegram");
+  await paid.getByRole("button", { name: "Откатить" }).tap();
+  await expect(paid).toHaveClass(/gone/);
+  await expect(paid.locator("small")).toContainText("откачено");
+  await expect(paid.getByRole("button")).toHaveCount(0);
+  await expect(page.locator(".p-bar small")).toContainText("1 откачено");
+
+  // фильтр: слово, чьи действия, срок; строка над списком говорит, что показано
+  const all = await page.locator("main .p-hist").count();
+  await tap(page, "Фильтр");
+  await sheet(page).getByLabel("Найти в журнале").fill("отметил");
+  await sheet(page).getByRole("button", { name: "Telegram" }).tap();
+  await sheet(page).getByRole("button", { name: "30" }).tap();
+  await tap(page, "Показать");
+  await shut(page);
+  await expect(page.locator(".p-flt")).toContainText("Показаны из Telegram, за 30 дней, «отметил»");
+  await expect(page).toHaveURL(/from=telegram/);
+  expect(await page.locator("main .p-hist").count()).toBeLessThan(all);
+  for (const s of await page.locator("main .p-hist .p-x > span").allTextContents()) expect(s.toLowerCase()).toContain("отметил");
+  // ушли на другой экран и вернулись — фильтр на месте
+  await menu(page).getByRole("link", { name: "Мой день" }).tap();
+  await page.goBack();
+  await expect(page.locator(".p-flt")).toContainText("«отметил»");
+  await tap(page, "Фильтр");
+  await expect(sheet(page).getByLabel("Найти в журнале")).toHaveValue("отметил");
+  await sheet(page).getByLabel("Найти в журнале").fill("такого слова нет");
+  await tap(page, "Показать");
+  await expect(page.getByRole("heading", { name: "Ничего не нашлось" })).toBeVisible();
+  await tap(page, "Сбросить");
+  await expect(page).toHaveURL(/\/journal$/);
+  await expect(page.locator("main .p-hist").first()).toBeVisible();
+  await tap(page, "Фильтр");
+  await expect(sheet(page).getByLabel("Найти в журнале")).toHaveValue("");
 });

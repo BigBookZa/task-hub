@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from conftest import make_cfg
 from test_chat import events_of
+from test_mcp import call, events
 
 
 def turn(client, scope, text):
@@ -129,6 +130,18 @@ def test_feed_only_own_conversation(hclient, fake_hermes, happ):
     past = hclient.get("/api/chat", params={"scope": "day", "thread": th.id}).json()["items"]
     assert any(i["kind"] == "act" for i in past)
     db.close()
+
+
+def test_day_feed_has_telegram_and_schedule(hclient, fake_hermes):
+    """О чём попросили в Telegram или что сделано по расписанию — видно и в чате дня, в других разделах — нет."""
+    events(hclient, {"type": "start", "job": "tg", "source": "telegram", "title": "купи прокси"})
+    assert not call(hclient, "create_task", title="Купить прокси").get("isError")
+    events(hclient, {"type": "end", "job": "tg"}, {"type": "start", "job": "cron", "source": "schedule"})
+    assert not call(hclient, "create_task", title="Проверить прокси").get("isError")
+    acts = [i["group"] for i in hclient.get("/api/chat").json()["items"] if i["kind"] == "act"]
+    assert [(g["source"], g["summary"].split("«")[1][:-1]) for g in acts] == [
+        ("telegram", "Купить прокси"), ("schedule", "Проверить прокси")]
+    assert not [i for i in hclient.get("/api/chat", params={"scope": "kb"}).json()["items"] if i["kind"] == "act"]
 
 
 def test_profile_gets_context_only(tmp_path, fake_hermes_url, fake_hermes):

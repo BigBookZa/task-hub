@@ -1,5 +1,6 @@
-"""MCP-сервер для Гермеса. Инструменты вызывают те же сервисы, что и веб, от имени actor=hermes, source=mcp,
-поэтому каждое действие Гермеса попадает в журнал и откатывается."""
+"""MCP-сервер для Гермеса. Инструменты вызывают те же сервисы, что и веб, от имени actor=hermes, поэтому каждое
+действие Гермеса попадает в журнал и откатывается. source — откуда попросили (chat, telegram, schedule) по событиям
+плагина; не видно откуда — mcp."""
 from __future__ import annotations
 
 import hmac
@@ -93,18 +94,29 @@ def run_started(activity) -> datetime:
     return max(since, now - RUN_MAX)
 
 
+# Своё действие Гермеса — сделанное через MCP. source у него любой, кроме web: web — то, что применил пользователь по
+# «Подтвердить». Имя инструмента MCP — без точки (create_task), у действий сервисов и демо-данных — с точкой (tasks.create).
+def is_own(c: Change) -> bool:
+    return c.actor == "hermes" and c.source != "web" and "." not in (c.tool or ".")
+
+
 def hermes_writes(db, since: datetime) -> int:
-    """Сколько своих действий (групп журнала) Гермес сделал через MCP с этого момента; откаты не считаются."""
+    """Сколько своих действий (групп журнала) Гермес сделал с этого момента; откаты не считаются."""
     return db.scalar(select(func.count(distinct(Change.group_id))).where(
-        Change.actor == "hermes", Change.source == "mcp", Change.at >= since, Change.undo_of.is_(None))) or 0
+        Change.actor == "hermes", Change.source != "web", Change.tool.not_like("%.%"), Change.at >= since,
+        Change.undo_of.is_(None))) or 0
 
 
 def build_mcp(SM, cfg, activity=lambda: None):
     mcp = MCPServer(name="taskhub", instructions=INSTRUCTIONS, log_level="WARNING")
 
+    def origin(tool: str) -> str:
+        act = activity()
+        return act.origin(tool) if act is not None else "mcp"
+
     def run(tool: str, fn, write: bool = False):
         log.info("MCP-инструмент %s", tool)
-        who = S.Who("hermes", "mcp", tool)
+        who = S.Who("hermes", origin(tool), tool)
         with SM() as db:
             try:
                 if write is True or (callable(write) and write(db)):
@@ -462,11 +474,11 @@ def build_mcp(SM, cfg, activity=lambda: None):
             rows = db.scalars(select(Change).where(Change.group_id == group_id)).all()
             if not rows:
                 raise ToolError("Нет такого действия")
-            if any(c.actor != "hermes" or c.source != "mcp" for c in rows):
+            if not all(is_own(c) for c in rows):
                 raise ToolError("Откатить можно только своё действие. Это сделал пользователь (или оно применено по "
                                 "«Подтвердить») — откатить его может только он, в «Журнале».")
             try:
-                g = undo_group(db, group_id, "hermes", "mcp", False, tool="undo")
+                g = undo_group(db, group_id, "hermes", origin("undo"), False, tool="undo")
                 db.commit()
                 return {"ok": True, "group_id": g}
             except UndoConflict as e:

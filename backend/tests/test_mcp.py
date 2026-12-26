@@ -24,6 +24,12 @@ def call(client, tool, **args):
     return res
 
 
+def events(client, *evs):
+    """Вести плагина Hermes: началось дело, вызывает инструмент, закончилось."""
+    r = client.post("/api/hermes/events", json={"events": list(evs)}, headers={"Authorization": f"Bearer {TOKEN}"})
+    assert r.status_code == 200, r.text
+
+
 def init(client):
     r = rpc(client, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                    "clientInfo": {"name": "test", "version": "1"}})
@@ -63,6 +69,38 @@ def test_tools_change_data_as_hermes(client, today):
     assert undo["ok"] is True
     assert client.get(f"/api/tasks/{task['id']}").json()["state"] == "planned"
     assert client.get("/api/journal").json()[0]["actor"] == "hermes"
+
+
+def test_source_says_who_asked(client):
+    """Откуда Гермеса попросили — по делу, которое сейчас идёт. Не видно, чьё действие, — «mcp»."""
+    client.patch("/api/settings", json={"hermes_bulk_limit": 50})
+
+    def made(title):
+        assert not call(client, "create_task", title=title).get("isError")
+        g = client.get("/api/journal").json()[0]
+        assert title in g["summary"]
+        return g
+
+    assert made("Плагин молчит")["source"] == "mcp"
+    events(client, {"type": "start", "job": "tg", "source": "telegram", "title": "добавь задачу"})
+    first = made("Одно дело — из Telegram")
+    assert first["source"] == "telegram"
+    events(client, {"type": "start", "job": "cron", "source": "schedule", "title": "Цели"})
+    assert made("Дел два, чьё — не видно")["source"] == "mcp"
+    events(client, {"type": "state", "job": "cron", "state": "work", "tool": "mcp__taskhub__create_task", "args": {}})
+    assert made("Задачу создаёт дело по расписанию")["source"] == "schedule"
+    events(client, {"type": "end", "job": "cron"})
+
+    # фильтр журнала и «последний вызов» в настройках — по настоящей пометке
+    rows = client.get("/api/journal", params={"source": "schedule", "actor": "hermes"}).json()
+    assert ["расписанию" in g["summary"] for g in rows] == [True]
+    assert client.get("/api/meta").json()["mcp"]["last_call"]
+    # своё действие Гермес откатывает, откуда бы его ни попросили
+    assert call(client, "undo", group_id=first["group_id"])["_data"]["ok"] is True
+    back = client.get("/api/journal").json()[0]
+    assert (back["undo_of"], back["source"]) == (first["group_id"], "telegram")
+    events(client, {"type": "end", "job": "tg"})
+    assert made("Дела закончились")["source"] == "mcp"
 
 
 def test_no_token_configured_rejects(tmp_path):

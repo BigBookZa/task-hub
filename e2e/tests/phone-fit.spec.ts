@@ -253,6 +253,52 @@ test("свои экраны: правка статьи — с данными", a
   ], true, "demo");
 });
 
+test("свои экраны: настройки, журнал, Telegram — с данными", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  // чего на пробной службе нет — Гермес на связи, вход по паролю, копии базы — ответом; bad — всё сломалось
+  const h = (n: number) => new Date(Date.now() - n * 36e5).toISOString();
+  let bad = false;
+  const why = "Telegram не принял сообщение: bot was blocked by the user (chat not found)";
+  await page.route("**/api/hermes/info", (r) => r.fulfill({ json: { configured: true, can_notify: true, ok: !bad, version: bad ? null : "1.0.9", pinned: "1.0.8", error: bad ? "нет ответа за 5 секунд, http://127.0.0.1:8642" : null, digests: {
+    morning: { ok: !bad, at: h(9), error: bad ? why : null }, evening: { ok: true, at: h(20), error: null }, goals: { on: true, ok: !bad, at: h(9), error: bad ? "модель не ответила" : null, next: h(-15) } } } }));
+  await page.route("**/api/auth/devices", (r) => r.fulfill({ json: { configured: true, required: true, devices: [["iPhone, Safari", 0], ["Компьютер, Chrome на Windows 10", 5], ["Планшет", 300]].map(([label, n], i) => ({ id: i + 1, label, created_at: h(900), last_seen: h(Number(n)), current: !i })) } }));
+  await page.route("**/api/backup", (r) => r.fulfill({ json: { last: { at: h(bad ? 50 : 6), size: 61000 }, kept: 14, late: bad, error: bad ? { at: h(6), text: "мало места на диске, свободно 300 МБ" } : null, pc: { at: h(bad ? 220 : 8), days: bad ? 9 : 0, late: bad } } }));
+  const { steps } = kit(page);
+  const sec = (s: string, ...names: (string | RegExp)[]) => steps("/settings/" + s, ...names);
+  await run(page, [
+    ["настройки", steps("/settings")],
+    ["настройки: день", sec("day")],
+    ["настройки: часть дня", sec("day", /^Утро/)],
+    ["настройки: начало позже конца", async () => { await page.getByLabel("Утро, до").fill("07:00"); await expect(page.getByRole("alert")).toBeVisible(); }],
+    ["настройки: пояс", sec("day", /^Часовой пояс/)],
+    ["настройки: дайджесты", sec("digests")],
+    ["настройки: время дайджеста", sec("digests", /^Время утреннего/)],
+    ["настройки: напоминания", sec("reminders")],
+    ["настройки: оплата", sec("reminders", /^Оплата/)],
+    ["настройки: гермес", sec("hermes")],
+    ["настройки: настойчивость", sec("hermes", /^Настойчивость/)],
+    ["настройки: вход", sec("login")],
+    ["настройки: пароль", sec("login", "Сменить")],
+    ["настройки: забыть", sec("login", /^Забыть: Компьютер/)],
+    ["настройки: выйти на остальных", sec("login", "Выйти на остальных")],
+    ["настройки: копии", sec("backup")],
+    ["настройки: подключения", sec("conn")],
+    ["telegram", steps("/settings/telegram")],
+    ["журнал", steps("/journal")],
+    ["журнал: фильтр", steps("/journal", "Фильтр")],
+    ["журнал: по фильтру", steps("/journal?actor=&from=telegram&days=30&q=" + encodeURIComponent("отметил"))],
+    ["журнал: мои", steps("/journal?actor=me")],
+    ["журнал: не нашлось", steps("/journal?q=" + encodeURIComponent("такого слова нет"))],
+  ], true, "demo");
+  bad = true;
+  await run(page, [
+    ["настройки: сломалось", steps("/settings")],
+    ["настройки: дайджест не пришёл", sec("digests")],
+    ["настройки: копия не сделана", sec("backup")],
+    ["настройки: гермес молчит", sec("conn")],
+  ], true, "bad");
+});
+
 test("свои экраны: пусто", async ({ page, request }) => {
   await request.post("/api/dev/reset", { data: { demo: false } });
   await request.post("/api/dev/hermes/reset");
@@ -287,6 +333,11 @@ test("свои экраны: пусто", async ({ page, request }) => {
     ["статья: одна версия", steps(`/kb/${art.id}/compare`)],
     ["справочник: комментариев нет", steps("/kb?tab=comments")],
     ["справочник: экспресс-справки нет", steps("/kb?tab=quick")],
+    ["настройки", steps("/settings")],
+    ["настройки: вход не включён", steps("/settings/login")],
+    ["настройки: гермеса нет", steps("/settings/conn")],
+    ["telegram не подключён", steps("/settings/telegram")],
+    ["журнал", steps("/journal")],
   ], true, "empty");
 });
 
@@ -294,7 +345,7 @@ for (const state of ["demo", "empty"] as const) {
   test(`остальные разделы не прокручиваются вбок: ${state}`, async ({ page, request }) => {
     await request.post("/api/dev/reset", { data: { demo: state === "demo" } });
     const { go } = kit(page);
-    const paths = ["/chains", "/templates", "/types", "/journal", "/registries/new", "/settings", "/settings/telegram"];
+    const paths = ["/chains", "/templates", "/types", "/registries/new"];
     if (state === "empty") for (const key of ["accounts", "payments"]) await request.post("/api/registries/template", { data: { key } });
     for (const r of (await get(request, "/api/registries")).items) {
       paths.push(`/r/${r.id}/fields`);

@@ -71,6 +71,9 @@ try {
   const btn = (name) => pg.getByRole('button', { name }).first().click();
   const quiet = () => pg.waitForTimeout(320);
 
+  const seen = (h) => new Date(Date.now() - h * 36e5).toISOString();
+  const AUTH = { configured: true, required: true, devices: [{ id: 1, label: 'iPhone, Safari', created_at: seen(90), last_seen: seen(0), current: true }, { id: 2, label: 'Компьютер, Chrome', created_at: seen(900), last_seen: seen(3), current: false }] };
+
   // [имя, макет, шаги]
   const NEW = [
     ['day', 'day', () => go('/')],
@@ -155,13 +158,25 @@ try {
     ['art-cmp', 'compare', () => go(`/kb/${art.id}/compare`)],
     ['art-cmp-low', '', async () => { await pg.evaluate(() => window.scrollTo(0, 9999)); }],
     ['art-cmp-pick', '', async () => { await go(`/kb/${art.id}/compare`); await btn(/^Было/); }],
+    ['set', 'settings', () => go('/settings')],
+    ['set-day', '', () => go('/settings/day')],
+    ['set-day-time', '', async () => { await btn(/^Утро/); }],
+    ['set-digests', 'settings-sec-tab-digests', () => go('/settings/digests')],
+    ['set-reminders', '', () => go('/settings/reminders')],
+    ['set-hermes', '', () => go('/settings/hermes')],
+    ['set-login', 'settings-sec-tab-login', async () => { await pg.route('**/api/auth/devices', (r) => r.fulfill({ json: AUTH })); await go('/settings/login'); }],
+    ['set-login-pw', '', async () => { await btn('Сменить'); }],
+    ['set-backup', 'settings-sec-tab-backup', () => go('/settings/backup')],
+    ['set-conn', '', () => go('/settings/conn')],
+    ['set-tg', 'telegram', () => go('/settings/telegram')],
+    ['jour', 'journal', () => go('/journal')],
+    ['jour-find', '', async () => { await btn('Фильтр'); }],
     ['offline', 'day-state-offline', async () => { await go('/'); await ctx.setOffline(true); await pg.getByRole('button', { name: /Отметить готовой/ }).first().click(); await pg.getByText('Нет связи', { exact: true }).waitFor(); }, () => ctx.setOffline(false)],
     ['strip', 'status', async () => { await go('/'); await j('/api/hermes/events', { events: [{ type: 'start', job: 'tg1', source: 'telegram', title: 'собери мне день' }] }, HUB, { authorization: 'Bearer e2e' }).catch((e) => console.log(String(e))); await quiet(); }],
   ];
   const OLD = [
-    ['chains', '/chains'], ['chain', '/chains/' + chains[0]?.id], ['templates', '/templates'], ['types', '/types'], ['journal', '/journal'],
+    ['chains', '/chains'], ['chain', '/chains/' + chains[0]?.id], ['templates', '/templates'], ['types', '/types'],
     ['reg-new', '/registries/new'], ['reg-acc', '/r/' + reg('Аккаунты')], ['reg-acc-board', `/r/${reg('Аккаунты')}/board`], ['reg-acc-fields', `/r/${reg('Аккаунты')}/fields`], ['reg-proxy', '/r/' + reg('Прокси')],
-    ['settings', '/settings'], ['telegram', '/settings/telegram'],
   ].map(([n, p]) => [n, '', () => go(p)]);
 
   const list = (part === 'old' ? OLD : NEW).filter(([n]) => n.includes(only));

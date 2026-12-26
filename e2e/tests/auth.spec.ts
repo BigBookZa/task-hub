@@ -1,7 +1,8 @@
 // Вход в браузере (решение пользователя 23.12.2026): одноразовая ссылка настройки → пароль дважды, QR и код →
 // «Мой день»; «Настройки → Вход»: это устройство, смена пароля; новое устройство — пароль и код; «Выйти на остальных»
 // выкидывает второе устройство и забывает его; «Выйти» — на знакомом устройстве хватает пароля. Второе устройство —
-// телефон (1.9.0): форма входа помещается, кнопки под палец, после входа — экран телефона.
+// телефон (1.9.0): форма входа помещается, кнопки под палец, после входа — экран телефона; с 1.9.4 на нём же раздел
+// «Вход»: устройства, смена пароля в шторке, «Выйти».
 import { spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { join, resolve, dirname } from "node:path";
@@ -117,6 +118,47 @@ test("вход: настройка по ссылке, второе устрой�
   await expect(p2.getByRole("heading", { name: "Мой день" })).toBeVisible();
   await expect(p2.getByRole("navigation", { name: "Главное меню" })).toBeVisible();
 
+  // «Вход» на телефоне (1.9.4): оба устройства, «Забыть» переспрашивает, пароль меняется в шторке
+  await p2.goto("/settings/login");
+  const pw = p2.locator(".p-sheet"), press = (name: string | RegExp) => p2.getByRole("button", { name }).tap();
+  await expect(p2.locator("main .p-li").filter({ hasText: "это устройство" })).toHaveCount(1);
+  await expect(p2.getByRole("button", { name: /^Забыть: / })).toHaveCount(1);
+  expect(await fit(p2, "вход: устройства")).toEqual([]);
+  await p2.screenshot({ path: join(SHOTS, "settings-login-phone.png") });
+  await press(/^Забыть: /);
+  await expect(pw).toContainText("Там снова понадобятся пароль и код");
+  await press("Отмена");
+  await expect(pw).toHaveCount(0);
+  await press("Сменить");
+  await pw.getByLabel("Текущий пароль").fill("не тот пароль");
+  await pw.getByLabel("Новый, от 10 знаков").fill("пароль с телефона 3");
+  await pw.getByLabel("Код из приложения").fill("000000");
+  await press("Сменить пароль");
+  await expect(p2.locator(".toast").filter({ hasText: "Неверный текущий пароль или код" })).toBeVisible();
+  await expect(pw.getByLabel("Новый, от 10 знаков")).toHaveValue("пароль с телефона 3"); // набранное на месте
+  await pw.getByLabel("Текущий пароль").fill("новый пароль проверки 2");
+  await pw.getByLabel("Код из приложения").fill(await nextCode(secret));
+  await press("Сменить пароль");
+  await expect(p2.locator(".toast").filter({ hasText: "Пароль сменён" })).toBeVisible();
+  await expect(pw).toHaveCount(0);
+
+  // на компьютере — войти заново, устройство знакомо: без кода
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
+  await login(page, "пароль с телефона 3");
+  await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
+
+  // «Выйти» на телефоне переспрашивает; черновик статьи из памяти телефона стирается; снова войти — по паролю
+  await p2.evaluate(() => localStorage.setItem("th-draft:kb:new", "{}"));
+  await p2.reload();
+  await p2.getByRole("button", { name: "Выйти", exact: true }).tap();
+  await expect(pw).toContainText("Несохранённые статьи в памяти телефона сотрутся");
+  await pw.getByRole("button", { name: "Выйти", exact: true }).tap();
+  await expect(p2.getByRole("heading", { name: "Вход" })).toBeVisible();
+  expect(await p2.evaluate(() => localStorage.getItem("th-draft:kb:new"))).toBeNull();
+  await login(p2, "пароль с телефона 3");
+  await expect(p2.getByRole("heading", { name: "Настройки" })).toBeVisible();
+
   // «Выйти на остальных» с первого — второе выкинуто и забыто: снова нужен код
   await page.reload();
   await expect(page.getByRole("button", { name: "Выйти на остальных" })).toBeVisible();
@@ -132,6 +174,6 @@ test("вход: настройка по ссылке, второе устрой�
   await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
   await expect(page.getByText("Это устройство уже знакомо")).toBeVisible();
   await expect(page.getByLabel("Код из приложения")).toHaveCount(0);
-  await login(page, "новый пароль проверки 2");
+  await login(page, "пароль с телефона 3");
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
 });

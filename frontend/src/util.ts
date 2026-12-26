@@ -89,7 +89,7 @@ export const plural = (n: number, one: string, few: string, many: string) => {
 };
 export const ordinal = (n: number) => `${n}-й`;
 
-export const SOURCE_RU: Record<string, string> = { web: "веб", telegram: "Telegram", schedule: "расписание", mcp: "MCP", api: "скрипт" };
+export const SOURCE_RU: Record<string, string> = { web: "веб", chat: "чат", telegram: "Telegram", schedule: "расписание", mcp: "MCP", api: "скрипт" };
 export const ACTOR_RU: Record<string, string> = { me: "Вы", hermes: "Гермес", system: "Расписание" };
 
 /** Статус-значок строки задачи */
@@ -102,6 +102,9 @@ export const statusClass = (t: TaskBrief, nowId?: number | null) => {
 };
 
 export const chainLabel = (t: TaskBrief) => (t.chain ? `${t.chain.name} · ${t.chain.pos}/${t.chain.total}` : t.tag || t.type?.name || "");
+
+/** Есть ли в памяти телефона несохранённые правки статей. */
+export const hasDrafts = () => { try { return Object.keys(localStorage).some((k) => k.startsWith("th-draft:")); } catch { return false; } };
 
 /** Забыть несохранённые правки в памяти телефона: одну статью — по началу ключа, все — при выходе из Task Hub. */
 export const dropDrafts = (prefix = "th-draft:") => {

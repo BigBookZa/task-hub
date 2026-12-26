@@ -1,27 +1,35 @@
 // «Гермес в Telegram»: что он присылает сам (настоящие дайджесты из данных — как уйдут сегодня) и что можно писать
-// ему. Кнопок под сообщениями нет: уведомления идут через webhook Гермеса без модели — отвечать словами.
+// ему. Кнопок под сообщениями нет: уведомления идут через webhook Гермеса без модели — отвечать словами. Тексты — общие с
+// телефоном (phone/Telegram).
 import { Link } from "react-router-dom";
 import { api, connectStep } from "../api";
 import { Shell } from "../components/Shell";
 import { Empty, useData } from "../components/ui";
 import { longDay } from "../util";
 
-const ASK = ["прокси готовы", "acc-0701 зарегистрирован", "идея: проверить новый SMS-сервис", "что у меня сегодня?",
+export const ASK = ["прокси готовы", "acc-0701 зарегистрирован", "идея: проверить новый SMS-сервис", "что у меня сегодня?",
   "запусти партию на четверг", "разбери переносы", "перенеси «Оплатить VPS» на завтра"];
+
+/** Примеры: в таком виде их пишет сам Task Hub (reminders, notices). */
+export const SAMPLE = { remind: "15:30 — Созвон с провайдером, 20 мин", step: "Можно начинать «Зарегистрировать 20 аккаунтов»: шаг «Подготовить 20 аккаунтов» готов." };
+
+export function useTelegram() {
+  const [info] = useData(api.hermesInfo);
+  const [meta] = useData(api.meta);
+  const [st] = useData(api.settings);
+  const [m] = useData(() => api.digest("morning"));
+  const [e] = useData(() => api.digest("evening"));
+  return { info, meta, st, m, e, lead: Number(st?.remind_min || 0) };
+}
 
 function Bubble({ text, time, me }: { text: string; time: string; me?: boolean }) {
   return <div className={"b" + (me ? " me" : "")}>{text}<time>{time}</time></div>;
 }
 
 export default function Telegram() {
-  const [info] = useData(api.hermesInfo);
-  const [meta] = useData(api.meta);
-  const [st] = useData(api.settings);
-  const [m] = useData(() => api.digest("morning"));
-  const [e] = useData(() => api.digest("evening"));
+  const { info, meta, st, m, e, lead } = useTelegram();
   const ready = info && st && m && e;
   const off = (k: string) => st && st[k] === false;
-  const lead = Number(st?.remind_min || 0);
 
   return (
     <Shell aside="none">
@@ -42,10 +50,10 @@ export default function Telegram() {
               <div className="msgs">
                 <span className="day-l">{longDay(m.day)}</span>
                 {!off("digest_morning_on") && <Bubble text={m.text} time={st.digest_morning} />}
-                {lead > 0 && <Bubble text="15:30 — Созвон с провайдером, 20 мин" time="пример" />}
+                {lead > 0 && <Bubble text={SAMPLE.remind} time="пример" />}
                 <Bubble me text="прокси готовы" time="пример" />
                 <Bubble text="Отметил «Проверить пачку прокси» готовой. Можно начинать «Подготовить 20 аккаунтов» — это следующий шаг цепочки." time="пример" />
-                {st.notify_unblocked !== false && <Bubble text="Можно начинать «Зарегистрировать 20 аккаунтов»: шаг «Подготовить 20 аккаунтов» готов." time="пример" />}
+                {st.notify_unblocked !== false && <Bubble text={SAMPLE.step} time="пример" />}
                 {!off("digest_evening_on") && <Bubble text={e.text} time={st.digest_evening} />}
               </div>
             </div>

@@ -12,14 +12,17 @@ import PhoneChat from "./Chat";
 import PhoneDay from "./Day";
 import PhoneGoalForm from "./GoalForm";
 import PhoneGoals, { PhoneGoal, PhoneMilestone } from "./Goals";
+import PhoneJournal from "./Journal";
 import PhoneKb, { PhoneArticle, PhoneCompare } from "./Kb";
 import PhoneKbEdit from "./KbEdit";
 import PhoneMore, { paintTop } from "./More";
 import { PhoneNewTask } from "./NewTask";
 import PhoneRegistry from "./Payments";
 import PhonePlanned from "./Planned";
+import PhoneSettings, { PhoneSettingsSec } from "./Settings";
 import { HermesStrip, NetStrip } from "./Status";
 import PhoneTask from "./Task";
+import PhoneTelegram from "./Telegram";
 import { PhoneCtx, sheetOpen, useScrollMemory } from "./ui";
 import { trackKeyboard } from "./usePhone";
 
@@ -72,7 +75,7 @@ export function PhoneApp({ sections }: { sections: ReactNode }) {
   // «сегодня» — при показе: на мобильной связи «+» нажимают раньше, чем оно придёт, и задача уходила без даты
   const newDay = !adding || !today ? null : "day" in adding ? adding.day : adding.at && adding.at > today ? adding.at : today;
 
-  const own = /^\/(task|hermes|goals|kb)\//.test(loc.pathname); // у карточки, формы и чата объекта внизу свои кнопки
+  const own = /^\/(task|hermes|goals|kb|settings)\//.test(loc.pathname); // карточка, форма, чат объекта, раздел настроек — без меню внизу
   const chat = /^\/hermes(\/|$)/.test(loc.pathname); // прокручивается только лента, экран стоит
   return (
     <PhoneCtx.Provider value={{ add }}>
@@ -99,6 +102,10 @@ export function PhoneApp({ sections }: { sections: ReactNode }) {
           <Route path="/kb/:id" element={<PhoneArticle />} />
           <Route path="/kb/:id/edit" element={<PhoneKbEdit />} />
           <Route path="/kb/:id/compare" element={<PhoneCompare />} />
+          <Route path="/journal" element={<PhoneJournal />} />
+          <Route path="/settings" element={<PhoneSettings />} />
+          <Route path="/settings/telegram" element={<PhoneTelegram />} />
+          <Route path="/settings/:sec" element={<PhoneSettingsSec />} />
           {sections}
           <Route path="*" element={<PhoneDay />} />
         </Routes>

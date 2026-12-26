@@ -16,7 +16,6 @@ function place(path: string): { up: string; name: string; view: string } {
     return { up: sub ? `/${a}/${id}` : `/${a}`, name: NAME[a], view: "deep" };
   }
   if (a === "r" && sub) return { up: `/r/${id}`, name: "Реестр", view: "" };
-  if (a === "settings" && id) return { up: "/settings", name: "Настройки", view: "" };
   return { up: "/more", name: "Ещё", view: "" };
 }
 

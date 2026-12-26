@@ -292,6 +292,23 @@ button.p-li:active,a.p-li:active{background:var(--sunk)}
 .p-hist.gone .p-x>span{color:var(--muted);text-decoration:line-through}
 .p-task>.p-sec:last-child .p-lt{margin-bottom:0}
 
+/* ---- настройки, журнал, Telegram ---- */
+.p-set .p-li>.p-x~svg.i{margin-right:-8px}
+.p-li small.err,.p-li small .err{color:var(--red-text)}
+.p-li small>.err{display:block}
+.p-zone{padding-top:16px;padding-bottom:12px}
+.p-zone small{display:block;margin-top:6px;font-size:13px;color:var(--muted)}
+.p-exit{padding-top:16px}
+.p-bad{margin-top:10px;font-size:14px;color:var(--red-text)}
+.p-flt{display:flex;align-items:center;gap:8px;margin:0 16px 4px;padding-block:4px}
+.p-flt>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.p-tgs{padding-top:8px}
+.p-tgw{padding:0 16px 18px}
+.p-tgw h2{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;font-size:16px;line-height:1.45}
+.p-tgw h2 small{font-size:13px;font-weight:400;color:var(--muted)}
+.p-tgw:last-child h2{margin-bottom:10px}
+.p-tg{padding:12px 14px;border-radius:14px 14px 14px 4px;background:var(--sunk);font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
+
 /* ---- цели: список, вехи линией сверху вниз, виды цели ---- */
 .p-gl{display:block;padding:14px 16px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
 .p-gl:active{background:var(--sunk)}
@@ -639,7 +656,7 @@ html:has(.p-app.chat){overflow:hidden;overscroll-behavior:none;background:var(--
 .p-old .top .seg button{padding:0 4px;font-size:14px}
 .p-old .lead{padding:0 16px 12px;font-size:15px}
 .p-old .tabs{gap:20px;padding:0 16px;margin-bottom:12px;overflow-x:auto;scrollbar-width:none}
-.p-old :is(.tabs,.toc)::-webkit-scrollbar{display:none}
+.p-old .tabs::-webkit-scrollbar{display:none}
 .p-old :is(.tabs>a,.tabs>button,.vt>button,.vtabs .addf){flex:0 0 auto;min-height:44px;margin:0;padding:0;display:inline-flex;align-items:center;font-size:15px}
 .p-old .vkb{padding:0}
 .p-old .toolbar{padding:0 16px 12px}
@@ -670,7 +687,7 @@ html:has(.p-app.chat){overflow:hidden;overscroll-behavior:none;background:var(--
 .p-old .tcl li{grid-template-columns:auto minmax(0,1fr) auto}
 .p-old .tcl li>:first-child{grid-column:1/-1}
 
-.p-old :is(.sw,.lw,.fw){border-top:0}
+.p-old .fw{border-top:0}
 .p-old .fcols{grid-template-columns:minmax(0,1fr);gap:16px;padding:4px 16px 20px}
 .p-old .field .seg{flex-wrap:wrap}
 
@@ -690,23 +707,5 @@ html:has(.p-app.chat){overflow:hidden;overscroll-behavior:none;background:var(--
 .p-old :is(.tpls,.rnew2){grid-template-columns:minmax(0,1fr)}
 .p-old .rcard .ah{padding:0 16px 12px}
 .p-old .rside{padding:0 16px 16px}
-
-/* настройки, Telegram, журнал */
-.p-old .cols{grid-template-columns:minmax(0,1fr);gap:12px;padding:0 16px 16px}
-.p-old .toc{position:static;flex-direction:row;gap:18px;margin:0 -16px;padding:0 16px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
-.p-old .toc a{flex:0 0 auto;display:flex;align-items:center;min-height:44px;padding:0;font-size:15px;background:none}
-.p-old .sec{scroll-margin-top:72px}
-.p-old .set{grid-template-columns:minmax(0,1fr);gap:10px;padding:14px}
-.p-old .set:has(>.c>.tog:only-child){grid-template-columns:minmax(0,1fr) auto}
-.p-old .set .c{justify-content:flex-start;flex-wrap:wrap}
-.p-old .tw{grid-template-columns:minmax(0,1fr);gap:20px;padding:4px 16px 16px;border-top:0}
-.p-old .kind{grid-template-columns:minmax(0,1fr);gap:4px}
-.p-old .stat{padding:0 16px 12px}
-.p-old .lw{padding:0 16px 16px}
-.p-old .lw .day{top:56px}
-.p-old .ev{grid-template-columns:48px minmax(0,1fr) auto;gap:4px 10px}
-.p-old .ev .w1{grid-column:2/-1;grid-row:2;overflow-wrap:anywhere}
-.p-old .ev .tool{grid-column:2/-1;grid-row:3;white-space:normal}
-.p-old .ev .r{grid-column:3;grid-row:1}
 
 @media(prefers-reduced-motion:reduce){.is-phone *,.is-phone *::before,.is-phone *::after{animation-duration:.01ms!important;transition:none!important}}

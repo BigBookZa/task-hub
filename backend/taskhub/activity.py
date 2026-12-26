@@ -47,6 +47,7 @@ class Job:
     cron_id: str | None = None
     state: str = "think"
     what: str = ""
+    tool: str = ""  # какой инструмент Task Hub вызывает сейчас — по нему видно, чьё действие пришло через MCP
     started: float = field(default_factory=time.time)
     state_at: float = field(default_factory=time.time)
     seen: float = field(default_factory=time.monotonic)
@@ -134,6 +135,7 @@ class Activity:
                     raise ValueError(f"неизвестное состояние {st!r}")
                 what = ev.get("what")
                 if st == "work" and ev.get("tool"):
+                    job.tool = taskhub_tool(str(ev["tool"])) or ""
                     what, tid = self.describe(job, str(ev["tool"]), ev.get("args") if isinstance(ev.get("args"), dict) else {})
                     if tid:
                         job.task_id = tid
@@ -182,6 +184,15 @@ class Activity:
     def get(self, jid: str) -> Job | None:
         with self._lock:
             return self._jobs.get(jid)
+
+    def origin(self, tool: str) -> str:
+        """Откуда попросили о действии, которое Гермес делает сейчас через MCP: chat | telegram | schedule. Плагин молчит
+        или дел несколько и не видно, чьё оно, — «mcp»."""
+        with self._lock:
+            self._gc()
+            live = [j for j in self._jobs.values() if j.ended is None]
+        src = {j.source for j in live if j.state == "work" and j.tool == tool} or {j.source for j in live}
+        return src.pop() if len(src) == 1 and src <= {"chat", "telegram", "schedule"} else "mcp"
 
     # ---------- сводка ----------
 

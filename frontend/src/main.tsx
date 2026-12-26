@@ -76,12 +76,9 @@ const sections = (
     <Route path="/templates/:id" element={<Templates />} />
     <Route path="/types" element={<Types />} />
     <Route path="/types/:id" element={<Types />} />
-    <Route path="/journal" element={<Journal />} />
     <Route path="/registries/new" element={<RegistryNew />} />
     <Route path="/r/:id/board" element={<RegistryPage mode="board" />} />
     <Route path="/r/:id/fields" element={<RegistryPage mode="fields" />} />
-    <Route path="/settings" element={<Settings />} />
-    <Route path="/settings/telegram" element={<Telegram />} />
   </>
 );
 
@@ -91,6 +88,9 @@ function FromChat() {
   const page: Record<string, string> = { task: `/task/${id}`, goal: `/goals/${id}`, article: `/kb/${id}`, registry: `/r/${id}`, goals: "/goals", kb: "/kb", pipeline: "/chains" };
   return <Navigate to={page[kind] || "/"} replace />;
 }
+
+/** Раздел настроек телефона, открытый на компьютере: здесь все разделы на одной странице. */
+const FromSec = () => <Navigate to={`/settings#${useParams().sec}`} replace />;
 
 function App() {
   if (usePhone()) return <PhoneApp sections={sections} />;
@@ -114,6 +114,10 @@ function App() {
         <Route path="/kb/:id" element={<Kb />} />
         <Route path="/kb/:id/edit" element={<KbEdit />} />
         <Route path="/kb/:id/compare" element={<KbCompare />} />
+        <Route path="/journal" element={<Journal />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/settings/telegram" element={<Telegram />} />
+        <Route path="/settings/:sec" element={<FromSec />} />
         {sections}
         <Route path="/more" element={<Navigate to="/" replace />} />
         <Route path="/hermes" element={<Navigate to="/" replace />} />
