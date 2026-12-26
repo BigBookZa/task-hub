@@ -59,10 +59,13 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, DESIGN.md, VERSION, GA
   EXPECT: KIT OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=91b10089b19ba52f9c977fa06a7ce89a55a326f45f6e6d2ba6eca824cb25d34b; output-bytes=146; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G9: на сервере работает 1.9.5: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, Гермес по MCP видит «Оплаты», ночная копия целая и в ней всё, что было к её времени; страница не берётся из старого кэша
+- [x] G9: на сервере работает 1.9.5: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, Гермес по MCP видит «Оплаты», ночная копия целая и в ней всё, что было к её времени; страница не берётся из старого кэша
   CHECK: node build/server-check.mjs
   EXPECT: SERVER OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=ed13f2de72e111a106ebc13ac33f041d793d66498264f10e878b4533dc696696; output-bytes=2406; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
 - [ ] G10: пользователь принял «Цепочки», «Шаблоны» и свои реестры на своём телефоне (его слова и дата)
+  EVIDENCE: pending
+
+- [ ] G11: живой Гермес на сервере знает новые действия create_type и create_template: в журнале профиля taskhub свежая регистрация после 1.9.5, в кэше описаний есть оба действия (сейчас держит описания с 23.12.2026; обновить их — только с «да» пользователя, способ — docs/architecture.md, «Описания инструментов Гермес читает один раз»)
   EVIDENCE: pending
