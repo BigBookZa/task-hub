@@ -109,7 +109,7 @@ export default function Day() {
 
   if (!plan) return <Shell><div className="top"><h1>Мой день</h1></div></Shell>;
 
-  const carry = plan.carry;
+  const carry = plan.carry, late = carry[0]?.carried_from; // первым — самый давний перенос
   const empty = plan.items.length === 0;
   const isToday = plan.day === plan.today;
   const past = plan.day < plan.today;
@@ -193,7 +193,7 @@ export default function Day() {
             </div>
             {carry.length > 0 && (
               <div className="carry">
-                {carry.length === 1 ? "Со вчера не закрыта:" : `Не закрыто: ${carry.length} ·`} <b>{carry[0].title}</b>
+                {carry.length > 1 ? `Не закрыто: ${carry.length} ·` : late && late < addDays(plan.today, -1) ? `Не закрыта с ${shortDay(late)}:` : "Со вчера не закрыта:"} <b>{carry[0].title}</b>
                 <div className="a">
                   <button className="btn sm" onClick={() => move(carry[0], "today")}>Сегодня</button>
                   <button className="btn sm" onClick={() => move(carry[0], "tomorrow")}>Завтра</button>

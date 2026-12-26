@@ -412,6 +412,7 @@ const modes = {
   "balances-e2e": () => { frontendBuild(); playwright("balances", "BALANCES E2E OK"); },
   "planned-tests": () => plannedTests(),
   "bulk-tests": () => suite("BULK TESTS OK", ["test_bulk_tasks.py"], 12),
+  "telegram-tests": () => suite("TELEGRAM TESTS OK", ["test_notify_digest.py", "test_reminders.py"], 24),
   "planned-e2e": () => { frontendBuild(); playwright("planned", "PLANNED E2E OK"); },
   "e2e-all": e2eAll,
   "no-scroll": () => playwright("no-scroll", "NO-SCROLL OK"),

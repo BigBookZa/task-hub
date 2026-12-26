@@ -6,7 +6,7 @@ import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { useData, useUi } from "../components/ui";
 import { REMIND, remindRu } from "../reg";
-import { hm, PART_RU, setTz } from "../util";
+import { hm, localDay, PART_RU, setTz, when } from "../util";
 
 const ZONES = ["Europe/Kaliningrad", "Europe/Moscow", "Europe/Samara", "Asia/Yekaterinburg", "Asia/Omsk", "Asia/Novosibirsk", "Asia/Krasnoyarsk", "Asia/Irkutsk", "Asia/Yakutsk", "Asia/Vladivostok", "Asia/Magadan", "Asia/Kamchatka"];
 const CITY: Record<string, string> = { "Europe/Kaliningrad": "Калининград", "Europe/Moscow": "Москва", "Europe/Samara": "Самара", "Asia/Yekaterinburg": "Екатеринбург", "Asia/Omsk": "Омск", "Asia/Novosibirsk": "Новосибирск", "Asia/Krasnoyarsk": "Красноярск", "Asia/Irkutsk": "Иркутск", "Asia/Yakutsk": "Якутск", "Asia/Vladivostok": "Владивосток", "Asia/Magadan": "Магадан", "Asia/Kamchatka": "Камчатка" };
@@ -16,6 +16,10 @@ const offset = (z: string) => {
 };
 const SECS: [string, string][] = [["day", "День и время"], ["digests", "Дайджесты"], ["reminders", "Напоминания"], ["hermes", "Гермес"], ["login", "Вход"], ["conn", "Подключения"]];
 const seen = (ts: string) => new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** «сегодня, 05:30» — по часам пользователя */
+const ago = (ts: string) => when(ts, localDay(new Date().toISOString()));
+const LEAD: [number, string][] = [[0, "не напоминать"], [5, "за 5 минут"], [10, "за 10 минут"], [15, "за 15 минут"], [30, "за 30 минут"], [60, "за час"]];
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 function Time({ value, label, onSave }: { value: string; label: string; onSave: (v: string) => void }) {
@@ -120,6 +124,13 @@ export default function Settings() {
     <button className={"tog" + (v[k] === on ? " on" : "")} role="switch" aria-checked={v[k] === on} aria-label={k} onClick={() => save({ [k]: v[k] === on ? off : on })} />
   );
   const p = v.parts as Record<Part, [string, string]>;
+  /** Дошёл ли последний дайджест: до 1.8.5 отказ не был виден нигде. */
+  const came = (k: "morning" | "evening") => {
+    const d = info?.digests[k];
+    return d?.ok ? <span className="was">последний пришёл {ago(d.at)}</span>
+      : d?.error ? <span className="err">не пришёл {ago(d.at)}: {d.error}</span> : null;
+  };
+  const goals = info?.digests.goals;
 
   return (
     <Shell fold>
@@ -153,9 +164,9 @@ export default function Settings() {
             <section className="sec" id="digests"><h2>Дайджесты</h2>
               <p>Гермес присылает их в Telegram · <Link to="/settings/telegram">как выглядят сообщения</Link></p>
               <div className="panel">
-                <Row title="Утренний дайджест" sub="задачи на день по частям, переносы со вчера"><div className="tt">{tm("digest_morning")}{tog("digest_morning_on")}</div></Row>
-                <Row title="Вечерний дайджест" sub="что сделано, что уйдёт в переносы, что запланировано на завтра"><div className="tt">{tm("digest_evening")}{tog("digest_evening_on")}</div></Row>
-                <Row title="Тихие часы" sub="Гермес не пишет первым; срочное ждёт утра">
+                <Row title="Утренний дайджест" sub={<>задачи на день по частям, переносы со вчера{came("morning")}</>}><div className="tt">{tm("digest_morning")}{tog("digest_morning_on")}</div></Row>
+                <Row title="Вечерний дайджест" sub={<>что сделано, что уйдёт в переносы, что запланировано на завтра{came("evening")}</>}><div className="tt">{tm("digest_evening")}{tog("digest_evening_on")}</div></Row>
+                <Row title="Тихие часы" sub="Гермес не пишет первым: ждёт утра. Дайджесты и напоминания ко времени приходят в свой час">
                   <div className="pair">
                     <Time value={v.quiet[0]} label="Тихие часы с" onSave={(x) => save({ quiet: [x, v.quiet[1]] })} />
                     <span className="muted">—</span>
@@ -166,6 +177,7 @@ export default function Settings() {
             </section>
             <section className="sec" id="reminders"><h2>Напоминания</h2>
               <div className="panel">
+                <Row title="Задача со временем" sub="сообщение в Telegram перед началом: что, во сколько и на сколько">{sel("remind_min", LEAD)}</Row>
                 <Row title="Задача и напоминание об оплате" sub="для новых платежей: в какой день поставить задачу «Оплатить» в «Мой день» и написать в Telegram; у каждого платежа можно своё">{sel("pay_remind_days", REMIND.map((n) => [n, remindRu(n)] as [number, string]))}</Row>
                 <Row title="Задача, которая ждёт другую" sub="сообщить, когда блокирующий шаг выполнен">{tog("notify_unblocked")}</Row>
                 <Row title="Прогрев" sub="напоминание каждый день прогрева в выбранную часть дня">{sel("warmup_part", [["morning", "утро"], ["day", "день"], ["evening", "вечер"]])}</Row>
@@ -176,7 +188,7 @@ export default function Settings() {
                 <Row title="Лимит действий без подтверждения" sub="больше изменений за один раз сначала покажет списком">{sel("hermes_bulk_limit", [[1, "до 1 объекта"], [3, "до 3 объектов"], [5, "до 5 объектов"], [10, "до 10 объектов"]])}</Row>
                 <Row title="Удаление и архив" sub="всегда спрашивать">{tog("hermes_delete", "ask", "allow")}</Row>
                 <Row title="Правки справочника" sub="только предлагать, не менять сам">{tog("hermes_kb", "propose", "allow")}</Row>
-                <Row title="Настойчивость по целям" sub="мягко — только в дайджесте; раз в день — одно предложение, когда веха отстаёт; жёстко — пока не решите">{sel("goal_push", [["soft", "мягко"], ["daily", "раз в день"], ["hard", "жёстко"]])}</Row>
+                <Row title="Настойчивость по целям" sub="мягко — только строка в дайджесте; раз в день — ещё и предложение, когда веха отстаёт; жёстко — каждое утро, пока не решите">{sel("goal_push", [["soft", "мягко"], ["daily", "раз в день"], ["hard", "жёстко"]])}</Row>
                 <Row title="Тон" sub="как Гермес пишет в чате и Telegram">{sel("tone", [["short", "коротко, по делу"], ["detailed", "подробно"]])}</Row>
               </div>
             </section>
@@ -190,15 +202,16 @@ export default function Settings() {
                   <div className="c"><Link className="btn sm" to="/journal">Журнал</Link></div></div>
                 <div className="set"><div className="conn"><i className="dot" style={{ background: info?.ok ? "var(--teal)" : info?.configured ? "var(--red)" : "var(--line-2)" }} /><div><b>Чат и расписание Гермеса</b>
                   <small>{!info ? "…" : !info.configured ? `API-сервер Гермеса не подключён. ${connectStep(meta?.dev)}`
-                    : info.ok ? `Hermes ${info.version}${info.version !== info.pinned ? ` — ждали ${info.pinned}, проверьте совместимость` : ""} · чат, «Остановить», задания дайджестов`
+                    : info.ok ? `Hermes ${info.version}${info.version !== info.pinned ? ` — ждали ${info.pinned}, проверьте совместимость` : ""} · чат, «Остановить», подсказки по целям`
                     : `не отвечает: ${info.error}`}</small></div></div>
                   <div className="c"><button className="btn sm" onClick={reloadInfo}>Проверить</button></div></div>
-                <div className="set"><div className="conn"><i className="dot" style={{ background: info?.digests.ok ? "var(--teal)" : info?.digests.ok === false ? "var(--amb)" : "var(--line-2)" }} /><div><b>Задания дайджестов</b>
-                  <small>{!info?.digests.at ? "ещё не сверялись" : info.digests.ok ? (info.digests.jobs.length ? info.digests.jobs.map((j) => j.name.replace("Task Hub · ", "")).join(", ") + " — в расписании Гермеса" : "оба выключены — заданий нет")
-                    : `не сверились: ${info.digests.error}`}</small></div></div>
+                <div className="set"><div className="conn"><i className="dot" style={{ background: goals?.ok ? "var(--teal)" : goals?.ok === false ? "var(--amb)" : "var(--line-2)" }} /><div><b>Подсказки по целям</b>
+                  <small>{!goals ? "…" : !goals.on ? (v.goal_push === "soft" ? "выключены: настойчивость по целям — «мягко»" : "целей пока нет — подсказывать нечего")
+                    : goals.ok === false ? `не сработали: ${goals.error}`
+                    : `Гермес готовит их к утреннему дайджесту${goals.at ? ` · последний раз ${ago(goals.at)}` : ""}${goals.next ? ` · следующий ${ago(goals.next)}` : ""}`}</small></div></div>
                   <div className="c"><button className="btn sm" onClick={() => api.digestSync().then(reloadInfo).catch(ui.fail)}>Сверить</button></div></div>
                 <div className="set"><div className="conn"><i className="dot" style={{ background: info?.can_notify ? "var(--teal)" : "var(--line-2)" }} /><div><b>Telegram</b>
-                  <small>{info?.can_notify ? "бот Гермеса: дайджесты и «можно начинать» приходят от него" : `уведомления не настроены. ${connectStep(meta?.dev)}`}</small></div></div>
+                  <small>{info?.can_notify ? "от бота Гермеса приходят дайджесты, напоминания, оплаты и «можно начинать»" : `уведомления не настроены. ${connectStep(meta?.dev)}`}</small></div></div>
                   <div className="c"><Link className="btn sm ghost" to="/settings/telegram">Что приходит</Link><button className="btn sm" disabled={!info?.can_notify || testing} onClick={testNotice}>Отправить пробное</button></div></div>
                 <div className="set"><div className="conn"><i className="dot" style={{ background: "var(--line-2)" }} /><div><b>Доступ</b><small>{meta?.public ? `Task Hub открыт по адресу ${location.host}, вход по паролю и коду` : "Task Hub открывается только с этого компьютера"}{meta ? ` · версия ${meta.version}` : ""}</small></div></div><div className="c"><span className="chip">{meta?.public ? "в интернете" : "на ПК"}</span></div></div>
               </div>

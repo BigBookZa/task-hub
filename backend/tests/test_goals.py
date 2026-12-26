@@ -409,6 +409,28 @@ def test_goal_proposals_in_day_when_hard(client, day):
     assert client.get("/api/day").json()["goal_proposals"][0]["title"] == "Запустить партию"
 
 
+def test_goal_proposal_is_a_line_of_morning_digest(client, day, db):
+    """Предложение по цели — в утреннем дайджесте: сутки, а при «жёстко» — каждое утро, пока не решено."""
+    from taskhub.models import Proposal, utcnow
+
+    g = goal(client, name="Посты", kind="level", target=5)
+    pid = call(client, "propose_changes", title="Запустить партию в четверг", goal_id=g["id"],
+               changes=[{"tool": "create_task", "args": {"title": "Запустить П-08", "day": iso(day)}}])["_data"]["proposal_id"]
+    line = "По цели «Посты» Гермес предлагает: «Запустить партию в четверг» — подтвердите или отклоните в Task Hub."
+
+    def morning():
+        return client.get("/api/digest/morning").json()["text"].split("\n")
+
+    assert line in morning()
+    db.get(Proposal, pid).created_at = utcnow() - timedelta(days=2)
+    db.commit()
+    assert line not in morning()  # раз в день: вчера уже показали
+    client.patch("/api/settings", json={"goal_push": "hard"})
+    assert line in morning()
+    assert client.post(f"/api/proposals/{pid}/reject").status_code == 200
+    assert line not in morning()
+
+
 def test_goals_job_follows_push(hclient, happ, fake_hermes):
     from taskhub.digest import PREFIX
 
@@ -420,11 +442,12 @@ def test_goals_job_follows_push(hclient, happ, fake_hermes):
     hclient.post("/api/digest/sync")
     jobs = {j["name"]: j for j in fake_hermes.STATE["jobs"].values()}
     job = jobs[PREFIX + "Цели"]
-    assert job["schedule"]["expr"] == "45 8 * * *" and "[SILENT]" in job["prompt"] and "list_goals" in job["prompt"]
+    # за 15 минут до утреннего дайджеста (08:30), без Telegram: предложение покажет сам дайджест
+    assert job["schedule"]["expr"] == "15 8 * * *" and job["deliver"] == "local"
+    assert "[SILENT]" in job["prompt"] and "list_goals" in job["prompt"]
     hclient.patch("/api/settings", json={"goal_push": "hard"})
     hclient.post("/api/digest/sync")
-    job = {j["name"]: j for j in fake_hermes.STATE["jobs"].values()}[PREFIX + "Цели"]
-    assert "напомни о нём" in job["prompt"]
+    assert PREFIX + "Цели" in {j["name"] for j in fake_hermes.STATE["jobs"].values()}
     hclient.patch("/api/settings", json={"goal_push": "soft"})
     hclient.post("/api/digest/sync")
     assert PREFIX + "Цели" not in {j["name"] for j in fake_hermes.STATE["jobs"].values()}

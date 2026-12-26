@@ -72,6 +72,19 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         except Exception:
             log.exception("goals tick")
 
+    def notices_tick() -> None:
+        """Дайджесты и напоминания, которым пора, — в очередь; потом отправить всё, чему пришло время."""
+        if not app.state.hermes.can_notify:
+            return
+        for due in (digest_due, reminders_due):
+            try:
+                with SM() as db:
+                    due(db)
+                    db.commit()
+            except Exception:  # не собралось одно — остальные сообщения всё равно уходят
+                log.exception("notices: %s", due.__module__)
+        send_due(SM, app.state.hermes)
+
     def balance_tick() -> None:
         from .balances import tick as balances_tick
 
@@ -99,8 +112,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
             scheduler_box["s"] = BackgroundScheduler()
             schedule()
-            scheduler_box["s"].add_job(lambda: send_due(SM, app.state.hermes), "interval", seconds=30, id="notices",
-                                       max_instances=1, coalesce=True)
+            scheduler_box["s"].add_job(notices_tick, "interval", seconds=30, id="notices", max_instances=1,
+                                       coalesce=True, next_run_time=datetime.now())
             scheduler_box["s"].add_job(pay_tick, "interval", minutes=10, id="payments", max_instances=1,
                                        coalesce=True, next_run_time=datetime.now())
             scheduler_box["s"].add_job(balance_tick, "interval", hours=1, id="balances", max_instances=1,
@@ -215,9 +228,10 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     from . import proposals as P
     from .chat import register as register_chat
-    from .digest import DigestSync, compose
+    from .digest import KINDS, DigestSync, compose, last as last_digest, tick as digest_due
     from .hermes_client import HermesError, PINNED_VERSION
     from .notices import add as add_notice, send as send_notice, send_due
+    from .reminders import tick as reminders_due
 
     register_chat(app, SM, cfg)
 
@@ -239,16 +253,17 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     app.state.digests = DigestSync(SM, app.state.hermes, cfg.hermes_tz)
 
     @app.get("/api/hermes/info")
-    def hermes_info():
+    def hermes_info(db: Session = Db):
         h = app.state.hermes
         out = {"configured": h.configured, "can_notify": h.can_notify, "ok": False, "version": None,
-               "pinned": PINNED_VERSION, "error": None, "digests": app.state.digests.state}
+               "pinned": PINNED_VERSION, "error": None}
         if h.configured:
             try:
                 out["version"] = h.health().get("version")
                 out["ok"] = True
             except HermesError as e:
                 out["error"] = e.message
+        out["digests"] = {**{k: last_digest(db, k) for k in KINDS}, "goals": app.state.digests.goals(out["error"])}
         return out
 
     @app.get("/api/proposals")
@@ -590,7 +605,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         db.commit()
         if {"tz", "carry_at"} & set(body):
             schedule()
-        if {"tz", "digest_morning", "digest_evening", "digest_morning_on", "digest_evening_on", "goal_push"} & set(body):
+        if {"tz", "digest_morning", "goal_push"} & set(body):  # от них зависит задание Гермеса «Цели»
             app.state.digests.run_async()
         return st
 
@@ -613,6 +628,12 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             r = tick(db)
             db.commit()
             return r
+
+        @app.post("/api/dev/notices")
+        def dev_notices():
+            """Только в разработке: проход дайджестов и напоминаний сейчас."""
+            notices_tick()
+            return {"ok": True}
 
         @app.post("/api/dev/reset")
         def dev_reset(body: dict = Body(default={}), db: Session = Db):

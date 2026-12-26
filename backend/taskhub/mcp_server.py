@@ -181,7 +181,8 @@ def build_mcp(SM, cfg, activity=lambda: None):
     # ---------- изменения (тела — в ops.py, их же применяет «Подтвердить») ----------
 
     @mcp.tool(description="Создать задачу (или идею: kind=idea). Без day — в беклог. type_id подставит подсказку, "
-                          "чек-лист и оценку типа.")
+                          "чек-лист и оценку типа. «Напомни в 15:30» — задача с day и time: перед началом Task Hub "
+                          "сам напишет в Telegram (за сколько минут — remind_min в настройках).")
     def create_task(title: str = "", day: str | None = None, part: str | None = None, time: str | None = None,
                     estimate_min: int | None = None, type_id: int | None = None, kind: str = "task",
                     tag: str | None = None, until_day: str | None = None) -> dict:

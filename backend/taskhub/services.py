@@ -131,6 +131,7 @@ DEFAULTS: dict = {
     "digest_evening_on": True,
     "quiet": ["23:00", "08:00"],
     "pay_remind_days": 0,  # задача и напоминание об оплате — в день платежа
+    "remind_min": 10,  # за сколько минут до времени задачи написать в Telegram; 0 — не напоминать
     "notify_unblocked": True,
     "warmup_part": "morning",
     "hermes_bulk_limit": 5,
@@ -145,7 +146,7 @@ _HHMM = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 CHOICES = {"warmup_part": PARTS, "hermes_delete": ("ask", "allow"), "hermes_kb": ("propose", "allow"),
            "goal_push": ("soft", "daily", "hard"), "tone": ("short", "detailed")}
 BOOLS = ("digest_morning_on", "digest_evening_on", "notify_unblocked")
-INTS = {"pay_remind_days": (0, 60), "hermes_bulk_limit": (1, 100)}
+INTS = {"pay_remind_days": (0, 60), "remind_min": (0, 120), "hermes_bulk_limit": (1, 100)}
 
 
 def _hhmm(v) -> bool:

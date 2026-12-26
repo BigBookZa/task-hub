@@ -1,26 +1,37 @@
-"""Дайджесты: текст собирает Task Hub из данных (инструмент MCP digest), присылает Гермес заданием по расписанию.
+"""Дайджесты: текст Task Hub собирает из данных (инструмент MCP digest) и в час из настроек отправляет сам — тем же
+путём, что «можно начинать»: webhook Гермеса без модели (notices.py).
 
-Задания Hermes («Task Hub · Утренний дайджест», «Task Hub · Вечерний дайджест») Task Hub заводит, меняет и убирает
-сам по настройкам — через API-сервер Hermes (/api/jobs). Своих заданий пользователя не трогает: только с этим
-префиксом имени.
+До 1.8.5 их слали задания Гермеса по расписанию; на сервере у его профиля taskhub нет Telegram, и ни один не дошёл.
+Гермесу осталось одно задание — «Task Hub · Цели»: там нужна модель. Оно готовит предложение до утреннего дайджеста,
+а дайджест показывает его строкой, поэтому Telegram заданию не нужен. Task Hub заводит, меняет и убирает его сам через
+API-сервер Hermes (/api/jobs), прежние задания дайджестов удаляет. Чужих заданий не трогает: только с этим префиксом.
 """
 from __future__ import annotations
 
+import logging
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import clock
 from . import services as S
 from .hermes_client import Hermes, HermesError
-from .models import DONE
+from .models import DONE, Notice
+from .notices import add, known, utc
 
+log = logging.getLogger("taskhub")
 PREFIX = "Task Hub · "
 KINDS = {"morning": "Утренний дайджест", "evening": "Вечерний дайджест"}
 GOALS_JOB = "Цели"
 SILENT = "[SILENT]"
+LIMIT = 3900  # сообщение Telegram — до 4096 знаков
+# в свой час не вышло — догоняем, но не дольше: план нужен до обеда, а итог дня ночью ни к чему
+LATE = {"morning": timedelta(hours=6), "evening": timedelta(hours=2)}
+GOALS_BEFORE = 15  # минут до утреннего дайджеста: Гермес успевает предложить шаг по цели
 WEEKDAY = ["понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье"]
 MONTH = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября",
          "декабря"]
@@ -39,9 +50,21 @@ def _tasks(k: int) -> str:
     return _n(k, "задача", "задачи", "задач")
 
 
-def _q(items: list[dict], n: int = 4) -> str:
-    out = ", ".join(f"«{i['title']}»" for i in items[:n])
+def _q(items: list[dict], n: int = 4, note=lambda i: "") -> str:
+    out = ", ".join(f"«{i['title']}»{note(i)}" for i in items[:n])
     return out + (f" и ещё {len(items) - n}" if len(items) > n else "")
+
+
+def _carried(items: list[dict], today: date) -> str:
+    """«Со вчера» — только о вчерашнем; что застряло раньше — с датой, когда было в плане."""
+    yesterday = (today - timedelta(days=1)).isoformat()
+
+    def since(i: dict) -> str:
+        day = i["carried_from"]
+        return f" (с {day[8:]}.{day[5:7]})" if day and day < yesterday else ""
+
+    head = "Не закрыт" if any(since(i) for i in items) else "Со вчера не закрыт"
+    return f"{head}{'а' if len(items) == 1 else 'ы'}: {_q(items, note=since)}"
 
 
 def _line(i: dict) -> str:
@@ -69,7 +92,7 @@ def compose(db: Session, kind: str) -> dict:
                 lines.append(f"· {PART[part].lower()}: " + "; ".join(_line(i) for i in got[:6])
                              + (f"; ещё {len(got) - 6}" if len(got) > 6 else ""))
         if plan["carry"]:
-            lines.append(f"Со вчера не закрыты: {_q(plan['carry'])} — решите в «Переносах»: сегодня, завтра или в беклог.")
+            lines.append(f"{_carried(plan['carry'], d)} — решите в «Переносах»: сегодня, завтра или в беклог.")
         from .registries import digest_line  # здесь: registries сам зовёт services
 
         pay = digest_line(db, d)
@@ -100,30 +123,52 @@ def compose(db: Session, kind: str) -> dict:
     return {"kind": kind, "day": d.isoformat(), "text": "\n".join(lines)}
 
 
-def prompt(kind: str) -> str:
-    return (f"Это задание Task Hub: {KINDS[kind].lower()} для пользователя. Вызови инструмент Task Hub digest с "
-            f"kind=\"{kind}\" и пришли его поле text как есть — без своих добавлений, заголовков и вопросов. "
-            "Ничего не меняй в задачах. Если инструмент недоступен — пришли одну строку: «Task Hub не отвечает, "
-            "дайджест не собран».")
+def trim(text: str, limit: int = LIMIT) -> str:
+    if len(text) <= limit:
+        return text
+    tail = "\n… остальное — в Task Hub."
+    head = text[:limit - len(tail)]
+    nl = head.rfind("\n")
+    return (head[:nl] if nl > limit // 2 else head.rstrip()) + tail
 
 
-def goals_prompt(push: str) -> str:
-    """Настойчивость по целям: раз в день — одно предложение, когда веха отстаёт; жёстко — ещё и напоминание о
-    неразобранном предложении каждый день, пока пользователь не решит."""
-    base = ("Это задание Task Hub: подталкивание по целям. Вызови list_goals. Если ни одна цель не отстаёт (signal.level "
-            "не behind и не red) и нет ждущих предложений по целям — ответь ровно " + SILENT + " и больше ничего. "
-            "Иначе для самой отстающей вехи главной цели (или другой отстающей цели) возьми get_goal, посчитай по темпу "
-            "привязанных цепочек, когда веха закроется, и предложи одно действие, которое возвращает в план (запустить "
-            "цепочку из шаблона, поставить задачу на ближайший день, сдвинуть веху) — одним propose_changes с goal_id. "
-            "Если по этой цели уже есть ждущее предложение (get_goal → proposals), нового не делай. "
-            "Пришли пользователю две строки: прогноз («по темпу веха закроется 10.02 — на 9 дней позже») и что "
-            "предлагаешь; кнопка «Подтвердить» — в Task Hub.")
-    if push == "hard":
-        base += (" Если ждущее предложение по цели уже есть — напомни о нём одной строкой: что предлагается и что "
-                 "будет, если не решить сегодня.")
-    else:
-        base += " Если ждущее предложение уже есть и нового сказать нечего — ответь " + SILENT + "."
-    return base
+def tick(db: Session) -> list[str]:
+    """Раз в полминуты: час дайджеста наступил, а за сегодня его ещё не было — собрать и поставить в очередь. Отправит и
+    при отказе повторит notices.send_due. Не работал сервис в этот час — догоняем не дольше LATE."""
+    st, now = S.get_settings(db), clock.now(S.tzinfo(db))
+    out = []
+    for kind, title in KINDS.items():
+        hh, mm = (int(x) for x in st[f"digest_{kind}"].split(":"))
+        due = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        key = f"digest_{kind}:{now.date()}"
+        if not st[f"digest_{kind}_on"] or not due <= now < due + LATE[kind] or known(db, key):
+            continue
+        try:
+            text = compose(db, kind)["text"]
+        except Exception:  # ошибка в данных не должна снова оставить без дайджеста молча
+            log.exception("digest %s", kind)
+            text = f"{title} не собрался: ошибка в данных. План — в Task Hub."
+        add(db, f"digest_{kind}", trim(text), now=True, limit=LIMIT, key=key, until=utc(due + LATE[kind]))
+        out.append(kind)
+    return out
+
+
+def last(db: Session, kind: str) -> dict | None:
+    """Последний дайджест этого вида — дошёл ли и если нет, то почему."""
+    n = db.scalar(select(Notice).where(Notice.kind == f"digest_{kind}").order_by(Notice.id.desc()).limit(1))
+    return n and {"at": S._dt(n.sent_at or n.created_at), "ok": n.sent_at is not None, "error": n.error}
+
+
+def goals_prompt() -> str:
+    """Предложение по цели видно в утреннем дайджесте; повторять ли его каждый день, решает «Настойчивость» (goals.py)."""
+    return ("Это задание Task Hub: подталкивание по целям. Вызови list_goals. Если ни одна цель не отстаёт (signal.level "
+            "не behind и не red) — ответь ровно " + SILENT + " и больше ничего. "
+            "Иначе для самой отстающей вехи главной цели (или другой отстающей цели) возьми get_goal. Если по этой цели "
+            "уже есть ждущее предложение (proposals) — ответь ровно " + SILENT + ". Нет — посчитай по темпу привязанных "
+            "цепочек, когда веха закроется, и предложи одно действие, которое возвращает в план (запустить цепочку из "
+            "шаблона, поставить задачу на ближайший день, сдвинуть веху) — одним propose_changes с goal_id. title — одна "
+            "фраза для утреннего дайджеста: что сделать и что это даст («Запустить партию в четверг: веха закроется 1.02, "
+            "а не 10.02»). Пользователю отдельно не пиши: предложение покажет дайджест, кнопка «Подтвердить» — в Task Hub.")
 
 
 def at(hh: int, mm: int, tz: str, hermes_tz: str = "") -> tuple[int, int]:
@@ -136,39 +181,44 @@ def at(hh: int, mm: int, tz: str, hermes_tz: str = "") -> tuple[int, int]:
 
 
 def wanted(db: Session, hermes_tz: str = "") -> dict[str, dict]:
-    st = S.get_settings(db)
-    out = {}
-    jtz = hermes_tz or st["tz"]
-    push = st.get("goal_push", "daily")
+    """Задания, которые должны быть у Гермеса: только «Цели», пока есть цели и настойчивость не «мягко»."""
     from .goals import active_goals
 
-    if push in ("daily", "hard") and active_goals(db):
-        hh, mm = (int(x) for x in st["digest_morning"].split(":"))
-        mm += 15
-        hh, mm = at((hh + mm // 60) % 24, mm % 60, st["tz"], hermes_tz)
-        out[PREFIX + GOALS_JOB] = {"name": PREFIX + GOALS_JOB, "schedule": f"{mm} {hh} * * *", "timezone": jtz,
-                                   "deliver": "telegram", "prompt": goals_prompt(push)}
-    for kind, title in KINDS.items():
-        if not st.get(f"digest_{kind}_on", True):
-            continue
-        hh, mm = at(*(int(x) for x in st[f"digest_{kind}"].split(":")), st["tz"], hermes_tz)
-        out[PREFIX + title] = {"name": PREFIX + title, "schedule": f"{mm} {hh} * * *", "timezone": jtz,
-                               "deliver": "telegram", "prompt": prompt(kind)}
-    return out
+    st = S.get_settings(db)
+    if st["goal_push"] == "soft" or not active_goals(db):
+        return {}
+    hh, mm = (int(x) for x in st["digest_morning"].split(":"))
+    m = (hh * 60 + mm - GOALS_BEFORE) % (24 * 60)
+    hh, mm = at(m // 60, m % 60, st["tz"], hermes_tz)
+    name = PREFIX + GOALS_JOB
+    return {name: {"name": name, "schedule": f"{mm} {hh} * * *", "timezone": hermes_tz or st["tz"], "deliver": "local",
+                   "prompt": goals_prompt()}}
+
+
+def job_result(job: dict) -> tuple[bool | None, str | None]:
+    """Чем кончился последний запуск задания Гермеса: (прошёл ли, почему нет). Пусто — ещё не запускалось."""
+    s = job.get("last_status")
+    if s == "ok":
+        return True, None
+    why = str(job.get("last_error") or job.get("last_delivery_error") or s or "")
+    # до 1.8.5 задание требовало Telegram и поэтому не запускалось: эта причина уже ни о чём
+    if s in (None, "running", "delivery_queued") or (s == "blocked_config" and "telegram" in why.lower()):
+        return None, None
+    return False, why[:200]
 
 
 class DigestSync:
-    """Сверка заданий Hermes с настройками. Состояние последней сверки — для экрана настроек."""
+    """Сверка задания «Цели» у Гермеса с настройками."""
 
     def __init__(self, SM, hermes: Hermes, hermes_tz: str = ""):
         self.SM, self.hermes, self.hermes_tz = SM, hermes, hermes_tz
-        self.state: dict = {"ok": None, "at": None, "error": None, "jobs": []}
+        self.state: dict = {"ok": None, "at": None, "error": None}
         self._lock = threading.Lock()
 
     def run(self) -> dict:
         with self._lock:
             if not self.hermes.configured:
-                self.state = {"ok": False, "at": time.time(), "error": "Гермес не подключён", "jobs": []}
+                self.state = {"ok": False, "at": time.time(), "error": "Гермес не подключён"}
                 return self.state
             try:
                 with self.SM() as db:
@@ -186,15 +236,33 @@ class DigestSync:
                             and j.get("deliver") == body["deliver"] and j.get("enabled", True))
                     if not same:
                         self.hermes.call("PATCH", f"/api/jobs/{j['id']}", {**body, "enabled": True})
-                for j in have.values():  # выключено в настройках — убрать
+                for j in have.values():  # выключено в настройках или осталось от прежних версий — убрать
                     self.hermes.call("DELETE", f"/api/jobs/{j['id']}")
-                jobs = [{"name": j.get("name"), "id": j.get("id"), "next_run_at": j.get("next_run_at"),
-                         "schedule": j.get("schedule_display") or j.get("schedule")}
-                        for j in self.hermes.jobs() if str(j.get("name", "")).startswith(PREFIX)]
-                self.state = {"ok": True, "at": time.time(), "error": None, "jobs": jobs}
+                self.state = {"ok": True, "at": time.time(), "error": None}
             except HermesError as e:
-                self.state = {"ok": False, "at": time.time(), "error": e.message, "jobs": []}
+                self.state = {"ok": False, "at": time.time(), "error": e.message}
             return self.state
+
+    def goals(self, down: str | None = None) -> dict:
+        """Задание «Цели» для «Настроек»: включено ли, чем кончился последний запуск, когда следующий. Спрашивает Гермеса
+        каждый раз: удачная сверка списка заданий ничего не говорит о том, выполняются ли они. down — почему Гермес
+        недоступен: тогда второй раз его не ждём."""
+        with self.SM() as db:
+            on = bool(wanted(db, self.hermes_tz))
+        out = {"on": on, "ok": None, "at": None, "error": None, "next": None}
+        if not on:
+            return out
+        if down:
+            return {**out, "ok": False, "error": down}
+        try:
+            job = next((j for j in self.hermes.jobs() if j.get("name") == PREFIX + GOALS_JOB), None)
+        except HermesError as e:
+            return {**out, "ok": False, "error": e.message}
+        if job is None:
+            return {**out, "ok": False, "error": self.state["error"] or "задания нет в расписании Гермеса"}
+        ok, why = job_result(job)
+        return {**out, "ok": ok, "error": why, "at": job.get("last_run_at") if ok is not None else None,
+                "next": job.get("next_run_at")}
 
     def run_async(self) -> None:
         threading.Thread(target=self.run, name="digest-sync", daemon=True).start()

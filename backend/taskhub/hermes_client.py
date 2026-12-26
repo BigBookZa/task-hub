@@ -101,7 +101,7 @@ class Hermes:
     def jobs(self) -> list[dict]:
         return self.call("GET", "/api/jobs?include_disabled=true").get("jobs", [])
 
-    def notify(self, text: str) -> dict:
+    def notify(self, text: str) -> None:
         """Сообщение в Telegram без модели: webhook Hermes с deliver_only, подпись HMAC-SHA256 «<ts>.<тело>»."""
         if not self.can_notify:
             raise HermesError("Уведомления не настроены: нет TASKHUB_HERMES_WEBHOOK_URL или секрета")
@@ -116,7 +116,6 @@ class Hermes:
             raise HermesError(f"Webhook Гермеса не отвечает ({type(e).__name__})") from e
         if r.status_code >= 400:
             raise _err(r)
-        return r.json() if r.content else {}
 
     # ---------- асинхронно: поток ответа ----------
 

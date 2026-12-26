@@ -232,9 +232,15 @@ export type RunEvent =
   | { t: "tool_done"; id: string | null; ok: boolean; text?: string }
   | { t: "approval"; text: string; command?: string; choices: string[] } | { t: "approved"; choice: string }
   | { t: "done"; ok: boolean; error?: string; stopped?: boolean };
+/** Последний дайджест: дошёл ли в Telegram и если нет — почему. */
+export interface DigestLast { at: string; ok: boolean; error: string | null }
 export interface HermesInfo {
   configured: boolean; can_notify: boolean; ok: boolean; version: string | null; pinned: string; error: string | null;
-  digests: { ok: boolean | null; at: number | null; error: string | null; jobs: { name: string; id: string; next_run_at: string | null }[] };
+  /** goals — задание Гермеса «Цели»; ok: null — ещё не запускалось. */
+  digests: {
+    morning: DigestLast | null; evening: DigestLast | null;
+    goals: { on: boolean; ok: boolean | null; at: string | null; error: string | null; next: string | null };
+  };
 }
 export interface ChainInfo {
   id: number; name: string; template: { id: number; name: string } | null; params: Record<string, unknown>;
@@ -408,7 +414,7 @@ export const api = {
   reject: (id: number) => req<Proposal>("POST", `/api/proposals/${id}/reject`, {}),
   toHermes: (itemId: number) => req<{ ok: true }>("POST", `/api/items/${itemId}/to-hermes`, {}),
   digest: (kind: "morning" | "evening") => get<{ kind: string; day: string; text: string }>(`/api/digest/${kind}`),
-  digestSync: () => req<HermesInfo["digests"]>("POST", "/api/digest/sync", {}),
+  digestSync: () => req<{ ok: boolean; error: string | null }>("POST", "/api/digest/sync", {}),
   noticeTest: () => req<{ ok: true; sent_at: string }>("POST", "/api/notices/test", {}),
   counts: () => get<Counts>("/api/counts"),
   meta: () => get<Meta>("/api/meta"),

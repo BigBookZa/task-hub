@@ -773,6 +773,13 @@ def digest_lines(db: Session, today: date) -> list[str]:
         e = evaluate(db, g, today, ctx, full=False)
         if g.is_main or e["signal"]["level"] in ("behind", "red", "low"):
             lines.append(("Главная цель " if g.is_main else "Цель ") + e["digest"])
+    # предложение, сделанное за последние сутки; «жёстко» — каждое утро, пока пользователь не решит
+    q = select(Proposal, Goal.name).join(Goal, Goal.id == Proposal.goal_id).where(Proposal.state == "pending",
+                                                                                  Goal.state == "active")
+    if S.get_settings(db)["goal_push"] != "hard":
+        q = q.where(Proposal.created_at > utcnow() - timedelta(days=1))
+    for p, name in db.execute(q.order_by(Proposal.id.desc()).limit(3)):
+        lines.append(f"По цели «{name}» Гермес предлагает: «{p.title}» — подтвердите или отклоните в Task Hub.")
     return lines
 
 

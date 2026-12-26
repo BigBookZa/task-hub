@@ -30,11 +30,12 @@ from starlette.routing import Mount, Route
 KEY = os.environ.get("FAKE_HERMES_KEY", "fake-key")
 HOOK_SECRET = os.environ.get("FAKE_HOOK_SECRET", "fake-hook-secret")
 
-STATE: dict = {"sessions": {}, "runs": {}, "jobs": {}, "webhooks": [], "calls": []}
+# hook_error — текст отказа webhook (Hermes отвечает 502, когда Telegram не принял сообщение); пусто — доставляет
+STATE: dict = {"sessions": {}, "runs": {}, "jobs": {}, "webhooks": [], "calls": [], "hook_error": ""}
 
 
 def reset() -> None:
-    STATE.update(sessions={}, runs={}, jobs={}, webhooks=[], calls=[])
+    STATE.update(sessions={}, runs={}, jobs={}, webhooks=[], calls=[], hook_error="")
 
 
 def _auth(req: Request):
@@ -293,13 +294,23 @@ async def webhook(req: Request):
     good = hmac.new(HOOK_SECRET.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
     if not ts or not hmac.compare_digest(sig, good) or abs(time.time() - int(ts)) > 300:
         return JSONResponse({"error": "Invalid signature"}, status_code=401)
+    if STATE["hook_error"]:
+        return JSONResponse({"status": "error", "error": STATE["hook_error"]}, status_code=502)
     STATE["webhooks"].append(json.loads(body)["text"])
     return JSONResponse({"status": "delivered", "route": req.path_params["route"], "target": "telegram"})
 
 
 async def test_state(req: Request):
     if req.method == "POST":
-        reset()
+        # без тела — всё с начала; с телом — поправить: {"hook_error": "…"}, {"jobs": {"<имя>": {"last_status": …}}}
+        body = await req.body()
+        if not body:
+            reset()
+            return JSONResponse({"ok": True})
+        b = json.loads(body)
+        STATE["hook_error"] = b.get("hook_error", STATE["hook_error"])
+        for j in STATE["jobs"].values():
+            j.update((b.get("jobs") or {}).get(j["name"], {}))
         return JSONResponse({"ok": True})
     return JSONResponse({"webhooks": STATE["webhooks"], "jobs": list(STATE["jobs"].values()), "calls": STATE["calls"],
                          "sessions": list(STATE["sessions"])})

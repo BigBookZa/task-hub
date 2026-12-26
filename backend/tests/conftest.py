@@ -59,6 +59,22 @@ def today(client) -> date:
     return date.fromisoformat(client.get("/api/counts").json()["today"])
 
 
+@pytest.fixture
+def at(monkeypatch):
+    """Поставить часы приложения: at("05:30") — в этот час, at("05:30", 1) — завтра. Возвращает день; он всегда один."""
+    from datetime import datetime, time, timedelta
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Asia/Yekaterinburg")
+
+    def put(hhmm: str, days: int = 0) -> date:
+        d = date(2027, 3, 10) + timedelta(days=days)
+        monkeypatch.setattr(clock, "_shift", datetime.combine(d, time.fromisoformat(hhmm), tzinfo=tz) - datetime.now(tz))
+        return d
+
+    return put
+
+
 # ---------- поддельный Hermes (tests/fake_hermes.py) на настоящем порту ----------
 
 @pytest.fixture(scope="session")

@@ -40,7 +40,11 @@ echo "mcp_ok=$(echo "$R" | grep -c '"result"')"
 echo "mcp_pay=$(echo "$R" | grep -c 'Оплаты')"
 echo "mcp_old=$(echo "$R" | grep -c 'Балансы')"
 echo "systems=$(/usr/bin/python3 -c 'import sqlite3,sys,json; c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True); print(",".join(sorted(str((json.loads(o or "{}") or {}).get("system")) for (o,) in c.execute("select opts from registry") if (json.loads(o or "{}") or {}).get("system"))))' "$DB")"
-unset ADMIN MCPT
+HU=$(val TASKHUB_HERMES_URL); HK=$(val TASKHUB_HERMES_KEY)
+export PYTHONIOENCODING=utf-8
+echo "jobs=$(curl -s -m 10 -H "Authorization: Bearer $HK" "$HU/api/jobs?include_disabled=true" | /usr/bin/python3 -c 'import json,sys; print(",".join(sorted(j["name"][11:]+":"+str(j.get("deliver")) for j in json.load(sys.stdin)["jobs"] if str(j.get("name","")).startswith("Task Hub · "))))' 2>/dev/null || echo "нет ответа")"
+echo "digest=$(/usr/bin/python3 -c 'import sqlite3,sys; c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True); r=c.execute("select key,sent_at is not null,coalesce(error,char(45)) from notice where kind like ? order by id desc limit 1",("digest%",)).fetchone(); print("|".join(map(str,r)) if r else "")' "$DB")"
+unset ADMIN MCPT HK
 `;
 
 const r = spawnSync("ssh", SSH, { input: remote, encoding: "utf8", timeout: 180000 });
@@ -69,6 +73,9 @@ ok(/HTTPS OK/.test(v.https || ""), `https на 4443: ${v.https}`);
 ok(v.mcp_ok === "1", "Гермес по MCP: list_registries отвечает");
 ok(v.systems === "payments", `«Оплаты» с отметкой, реестра «Балансы» нет (отметки реестров: ${v.systems || "нет"})`);
 ok(v.mcp_pay === "1" && v.mcp_old === "0", "Гермес по MCP видит «Оплаты», реестра «Балансы» в списке нет");
+ok(/^(Цели:local)?$/.test(v.jobs ?? "?"), `заданий дайджестов у Гермеса нет, «Цели» — без Telegram (задания Task Hub: ${v.jobs || "нет"})`);
+const [dKey, dSent, dErr] = (v.digest || "").split("|");
+ok(dSent === "1", dKey ? `последний дайджест ${dKey}: ${dSent === "1" ? "ушёл в Telegram" : "не ушёл — " + dErr}` : "дайджестов ещё не было");
 if (failed) {
   console.log(`не прошло: ${failed}`);
   process.exit(1);

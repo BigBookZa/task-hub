@@ -229,7 +229,8 @@ class Notice(Base):
 
     __tablename__ = "notice"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    kind: Mapped[str] = mapped_column(String(20))  # unblocked | test
+    # unblocked | reminder | digest_morning | digest_evening | payment | balance | test
+    kind: Mapped[str] = mapped_column(String(20))
     task_id: Mapped[int | None] = mapped_column(ForeignKey("task.id", ondelete="CASCADE"), nullable=True, index=True)
     text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
@@ -237,6 +238,8 @@ class Notice(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    key: Mapped[str | None] = mapped_column(String(80), nullable=True)  # о чём: дайджест за день, задача в её время
+    until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # позже отправлять незачем
 
 
 # ---------- свои реестры (этап 3) ----------

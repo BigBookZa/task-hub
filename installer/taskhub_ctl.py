@@ -841,7 +841,7 @@ def connect_hermes() -> None:
     else:
         die("профиль taskhub не отвечает на 127.0.0.1:8642/p/taskhub — запустите «Task Hub — проверка» через пару минут")
     st, _ = http("POST", base() + "/api/digest/sync", {})
-    log("задания дайджестов сверены" if st == 200 else f"задания дайджестов не сверились ({st}) — «Настройки → Сверить»")
+    log("задание «Цели» сверено" if st == 200 else f"задание «Цели» не сверилось ({st}) — «Настройки → Сверить»")
     log("Проверяю связку…")
     cmd_check(argparse.Namespace(pause=False))
 

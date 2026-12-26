@@ -21,6 +21,7 @@ export default function Telegram() {
   const [e] = useData(() => api.digest("evening"));
   const ready = info && st && m && e;
   const off = (k: string) => st && st[k] === false;
+  const lead = Number(st?.remind_min || 0);
 
   return (
     <Shell aside="none">
@@ -41,6 +42,7 @@ export default function Telegram() {
               <div className="msgs">
                 <span className="day-l">{longDay(m.day)}</span>
                 {!off("digest_morning_on") && <Bubble text={m.text} time={st.digest_morning} />}
+                {lead > 0 && <Bubble text="15:30 — Созвон с провайдером, 20 мин" time="пример" />}
                 <Bubble me text="прокси готовы" time="пример" />
                 <Bubble text="Отметил «Проверить пачку прокси» готовой. Можно начинать «Подготовить 20 аккаунтов» — это следующий шаг цепочки." time="пример" />
                 {st.notify_unblocked !== false && <Bubble text="Можно начинать «Зарегистрировать 20 аккаунтов»: шаг «Подготовить 20 аккаунтов» готов." time="пример" />}
@@ -51,13 +53,15 @@ export default function Telegram() {
               <h2>Что Гермес пишет сам</h2>
               <div className="kind"><b>Утро, {st.digest_morning}</b><p>{off("digest_morning_on") ? "Утренний дайджест выключен." : "Дайджест: задачи по частям дня, переносы со вчера."}
                 <small>Ответ словами: «разбери переносы», «что важнее всего?»</small></p></div>
+              <div className="kind"><b>{lead === 60 ? "За час" : lead ? `За ${lead} минут` : "Перед делом"}</b><p>{lead ? "У задачи стоит время — перед началом придёт напоминание: что, во сколько и на сколько." : "Выключено в настройках: «Задача со временем»."}
+                <small>Дайджесты и напоминания приходят и в тихие часы</small></p></div>
               <div className="kind"><b>После действия</b><p>Что сделал по вашему сообщению и что это разблокировало. Каждое действие — в журнале Task Hub с кнопкой «Откатить».
                 <small>Ответ словами: «откати последнее»</small></p></div>
               <div className="kind"><b>Шаг цепочки</b><p>{st.notify_unblocked === false ? "Выключено в настройках: «Задача, которая ждёт другую»." : "Блокирующий шаг выполнен — «можно начинать» следующий. То же сообщение остаётся в чате задачи."}
                 <small>В тихие часы {st.quiet[0]}–{st.quiet[1]} ждёт утра</small></p></div>
               <div className="kind"><b>Вечер, {st.digest_evening}</b><p>{off("digest_evening_on") ? "Вечерний дайджест выключен." : `Итог дня: что сделано, что уйдёт в переносы в ${st.carry_at}, что завтра.`}
                 <small>Ответ словами: «перенеси всё на завтра»</small></p></div>
-              <div className="kind"><b>Оплата</b><p>Напоминания об оплате появятся вместе с реестрами.<small>Этап 3</small></p></div>
+              <div className="kind"><b>Оплата</b><p>Что оплатить и сколько: в день платежа или заранее, как задано у платежа. Просрочен — напомнит ещё раз.<small>Ответ словами: «оплатил»</small></p></div>
               <div className="say-ex"><h2>Что можно писать ему</h2>
                 <div>{ASK.map((a) => <span key={a} className="chip">{a}</span>)}</div></div>
             </div>

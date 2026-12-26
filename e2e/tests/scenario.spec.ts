@@ -159,6 +159,19 @@ for (const v of [{ name: "с годом, курсор ещё в поле", year:
   });
 }
 
+test("«Мой день»: «со вчера» — только о вчерашнем, застрявшее раньше — с датой", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: {} });
+  const today = (await (await request.get("/api/counts")).json()).today as string;
+  await request.post("/api/tasks", { data: { title: "Продлить домен", day: today } });
+  for (const [days, text] of [[1, "Со вчера не закрыта: Продлить домен"],
+    [5, `Не закрыта с ${ruDay(today).slice(0, 5)}: Продлить домен`]] as [number, string][]) {
+    await request.post("/api/dev/today", { data: { day: plus(today, days) } });
+    await page.goto("/");
+    await expect(page.locator(".carry")).toContainText(text);
+  }
+  await request.post("/api/dev/today", { data: { day: null } });
+});
+
 test("поле даты: Escape отменяет, непонятная дата не принимается, Enter принимает", async ({ page, request }) => {
   await request.post("/api/dev/reset", { data: {} });
   const today = (await (await request.get("/api/counts")).json()).today as string;

@@ -10,7 +10,7 @@
      AGENTS.md, MCP Task Hub на 127.0.0.1:<порт>, плагин строки состояния; модель — та же, что у default
      (вход Codex профиль берёт у default сам, файл входа не копируется);
   4. уведомления Task Hub в Telegram — через бота default (маршрут webhook «taskhub», без модели);
-  5. Task Hub смотрит в профиль taskhub; перезапуск шлюза и Task Hub; сверка заданий дайджестов; проверка.
+  5. Task Hub смотрит в профиль taskhub; перезапуск шлюза и Task Hub; сверка задания «Цели»; проверка.
 """
 import datetime as dt
 import json
@@ -261,7 +261,7 @@ def main() -> None:
             break
         time.sleep(1)
     st, body = http("POST", base + "/api/digest/sync", auth, {})
-    log("задания дайджестов сверены" if st == 200 else f"задания дайджестов не сверились: {st} {body[:200]}")
+    log("задание «Цели» сверено" if st == 200 else f"задание «Цели» не сверилось: {st} {body[:200]}")
     st, body = http("GET", base + "/api/hermes/info", auth)
     info = json.loads(body) if st == 200 else {}
     hermes_ok = bool(info.get("configured") and info.get("ok"))

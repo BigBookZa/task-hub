@@ -163,26 +163,88 @@ test("«Гермесу» у пункта: подтверждение → Гер�
   await expect(row.locator(".done-n")).toContainText("Сделал сам");
 });
 
+const hooks = async (api: APIRequestContext) => (await (await api.get(`${FAKE}/_test/state`)).json()).webhooks as string[];
+/** Часы Екатеринбурга через min минут: день и ЧЧ:ММ */
+const ekb = (min = 0) => {
+  const s = new Date(Date.now() + min * 60_000 + 5 * 3600_000).toISOString();
+  return { day: s.slice(0, 10), hhmm: s.slice(11, 16) };
+};
+
+test("дайджест и напоминание приходят сами, отказ виден в «Настройках»", async ({ page, request }) => {
+  await fresh(request);
+  const soon = ekb(8), text = `${soon.hhmm} — Созвон с провайдером, 20 мин`;
+  await request.patch("/api/settings", { data: { digest_morning: ekb().hhmm, digest_evening_on: false } });
+  const t = await (await request.post("/api/tasks", { data: { title: "Созвон с провайдером", day: soon.day, time: soon.hhmm, estimate_min: 20 } })).json();
+  await request.post("/api/dev/notices");
+  const got = await hooks(request);
+  expect(got).toHaveLength(2);
+  expect(got[0]).toMatch(/^Доброе утро\./);
+  expect(got[1]).toBe(text);
+  await request.post("/api/dev/notices"); // следующий проход ничего не повторяет
+  expect(await hooks(request)).toHaveLength(2);
+
+  // напоминание осталось в чате задачи
+  await page.goto(`/task/${t.id}`);
+  await expect(panel(page).locator(".say.first")).toContainText(text);
+  await expect(panel(page).locator(".say.first")).toContainText(/написал первым · в Telegram \d\d:\d\d/);
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.screenshot({ path: "test-results/shots/task-reminder-1366.png" });
+
+  // «Настройки»: дошёл ли дайджест; за сколько напоминать
+  await page.goto("/settings");
+  const dig = page.locator("section#digests"), lead = page.locator("section#reminders").getByLabel("remind_min");
+  await expect(dig).toContainText(/последний пришёл сегодня, \d\d:\d\d/);
+  await expect(dig.locator(".err")).toHaveCount(0);
+  await expect(lead).toHaveValue("10");
+  const saved = async () => (await (await request.get("/api/settings")).json()).remind_min;
+  await lead.selectOption({ label: "за час" });
+  await expect.poll(saved).toBe(60);
+  await lead.selectOption({ label: "не напоминать" });
+  await expect.poll(saved).toBe(0);
+
+  // Telegram не принял вечерний — причина на месте, а не «всё в порядке»
+  await request.post(`${FAKE}/_test/state`, { data: { hook_error: "bot was blocked by the user" } });
+  await request.patch("/api/settings", { data: { digest_evening: ekb().hhmm, digest_evening_on: true } });
+  await request.post("/api/dev/notices");
+  await page.reload();
+  await expect(dig.locator(".err")).toContainText(/не пришёл сегодня, \d\d:\d\d: .*bot was blocked by the user/);
+  await expect(dig).toContainText("последний пришёл сегодня"); // утренний
+  const bad: string[] = [];
+  for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(200);
+    bad.push(...(await measure(page)).map((m) => `${size.width}: ${m}`));
+    for (const id of ["digests", "reminders"]) {
+      await page.locator(`section#${id}`).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/shots/settings-${id}-${size.width}.png` });
+    }
+  }
+  expect(bad, bad.join("\n")).toEqual([]);
+});
+
 test("подключения, пробное уведомление, «Гермес в Telegram»", async ({ page, request }) => {
   await fresh(request);
   await page.goto("/settings");
   const conn = page.locator("section#conn");
   await expect(conn).toContainText("Hermes 1.0.8");
+  await expect(conn).toContainText("целей пока нет — подсказывать нечего");
+  // цель есть — у Гермеса одно задание: дайджесты Task Hub отправляет сам
+  await request.post("/api/goals", { data: { name: "Посты", kind: "level", target: 3 } });
   await conn.getByRole("button", { name: "Сверить" }).click();
-  await expect(conn).toContainText("Утренний дайджест, Вечерний дайджест — в расписании Гермеса");
-  const jobs = (await (await request.get(`${FAKE}/_test/state`)).json()).jobs as { name: string; schedule_display: string }[];
-  expect(jobs.map((j) => j.name).sort()).toEqual(["Task Hub · Вечерний дайджест", "Task Hub · Утренний дайджест"]);
-
-  // утренний дайджест выключен — задание у Гермеса удаляется
-  const off = await request.patch("/api/settings", { data: { digest_morning_on: false } });
-  expect(off.ok()).toBeTruthy();
-  await expect.poll(async () => ((await (await request.get(`${FAKE}/_test/state`)).json()).jobs as unknown[]).length,
-    { timeout: 10_000 }).toBe(1);
+  await expect(conn).toContainText("Гермес готовит их к утреннему дайджесту");
+  const jobs = (await (await request.get(`${FAKE}/_test/state`)).json()).jobs as { name: string; deliver: string }[];
+  expect(jobs.map((j) => [j.name, j.deliver])).toEqual([["Task Hub · Цели", "local"]]);
+  await request.post(`${FAKE}/_test/state`, { data: { jobs: { "Task Hub · Цели": { last_status: "error", last_error: "модель не ответила" } } } });
+  await conn.getByRole("button", { name: "Проверить" }).click();
+  await expect(conn).toContainText("не сработали: модель не ответила");
+  await conn.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/shots/settings-conn-1440.png" });
+  expect((await request.patch("/api/settings", { data: { digest_morning_on: false } })).ok()).toBeTruthy();
 
   await conn.getByRole("button", { name: "Отправить пробное" }).click();
   await expect(page.locator(".toast").last()).toContainText("Пробное сообщение ушло в Telegram");
-  const hooks = (await (await request.get(`${FAKE}/_test/state`)).json()).webhooks as string[];
-  expect(hooks.at(-1)).toContain("Task Hub на связи");
+  expect((await hooks(request)).at(-1)).toContain("Task Hub на связи");
 
   await conn.getByRole("link", { name: "Что приходит" }).click();
   await expect(page).toHaveURL(/\/settings\/telegram$/);
@@ -191,7 +253,15 @@ test("подключения, пробное уведомление, «Герм�
   const phone = page.getByLabel("Пример переписки с ботом");
   await expect(phone).toContainText("Итог дня");
   await expect(phone).not.toContainText("Доброе утро");
+  await expect(phone).toContainText("15:30 — Созвон с провайдером, 20 мин");
+  await expect(page.locator(".scr-tg")).toContainText("За 10 минут");
   await expect(page.locator(".scr-tg")).toContainText("Что можно писать ему");
+  for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(200);
+    expect(await measure(page), `«Гермес в Telegram» ${size.width}`).toEqual([]);
+    await page.screenshot({ path: `test-results/shots/telegram-${size.width}.png` });
+  }
 });
 
 test("без прокрутки: экран задачи с длинным чатом", async ({ page, request }) => {

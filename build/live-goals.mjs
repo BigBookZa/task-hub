@@ -69,8 +69,8 @@ try {
   // 1. задание дайджеста целей в Hermes
   await sleep(1500);
   const sync = await j("/api/digest/sync", { method: "POST", body: "{}" });
-  const job = (sync.jobs || []).find((x) => x.name === "Task Hub · Цели");
-  check(sync.ok && !!job, `задание «Task Hub · Цели» в Hermes: ${job ? JSON.stringify(job.schedule) + " · следующий запуск " + job.next_run_at : sync.error || "нет"}`);
+  const job = (await j("/api/hermes/info")).digests.goals;
+  check(sync.ok && job.on && job.ok !== false, `задание «Task Hub · Цели» в Hermes: ${job.error || sync.error || "следующий запуск " + job.next}`);
 
   // 2. значение фразой
   let t0 = Date.now();
@@ -114,8 +114,9 @@ try {
   check(!touched.length, `Гермес не трогал ваши цели${touched.length ? ": " + touched.map((x) => x.summary).join(" | ") : ""}`);
   await j(`/api/goals/${g.id}`, { method: "DELETE" }).then(() => console.log("тестовая цель удалена")).catch((e) => console.log("не удалить:", e.message));
   await sleep(1500);
-  const s2 = await j("/api/digest/sync", { method: "POST", body: "{}" }).catch(() => ({}));
-  console.log("задание «Task Hub · Цели» после удаления:", (s2.jobs || []).some((x) => x.name === "Task Hub · Цели") ? "осталось" : "убрано");
+  await j("/api/digest/sync", { method: "POST", body: "{}" }).catch(() => ({}));
+  const s2 = await j("/api/hermes/info").catch(() => ({}));
+  console.log("задание «Task Hub · Цели» после удаления:", s2.digests?.goals.on ? "осталось (есть другие цели)" : "убрано");
   console.log(fail ? `LIVE GOALS FAIL (${pass} ok, ${fail} fail)` : `LIVE GOALS OK (${pass})`);
   process.exitCode = fail ? 1 : 0;
 }

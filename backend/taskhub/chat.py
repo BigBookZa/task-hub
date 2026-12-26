@@ -554,6 +554,7 @@ def register(app: FastAPI, SM, cfg) -> None:
         # Гермес написал первым: у задачи — её сообщения, у дня — общие
         if kind == "task" or scope == "day":
             nq = select(Notice).where(Notice.task_id == n if kind == "task" else Notice.task_id.is_(None),
+                                      Notice.kind.not_like("digest%"),  # план дня и так на экране
                                       Notice.created_at >= lo, Notice.created_at <= hi).order_by(Notice.id.desc()).limit(20)
             for x in db.scalars(nq):
                 items.append({"kind": "notice", "at": S._dt(x.created_at), "text": x.text,
