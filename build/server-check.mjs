@@ -1,7 +1,7 @@
 // G9: Task Hub на сервере 203.0.113.10 (версия — из VERSION) — проверка по ssh, ничего не меняет. Секреты читаются на сервере
 // в переменные и не печатаются. Задач и статей не меньше, чем до обновления (/root/th-counts-before.txt пишет шаг
 // выкладки). Ночная копия базы (с 1.8.6) — свежая, целая, закрыта от чужих. Печатает SERVER OK.
-// node build/server-check.mjs
+// node build/server-check.mjs — по одной: вторую одновременную пробу продления сертификата certbot не пускает
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -51,7 +51,7 @@ echo "digest=$(/usr/bin/python3 -c 'import sqlite3,sys; c=sqlite3.connect("file:
 echo "backup=$(curl -s -m 10 -H "Authorization: Bearer $ADMIN" http://127.0.0.1:$PORT/api/backup | /usr/bin/python3 -c 'import json,sys; b=json.load(sys.stdin); print((b["last"] or {}).get("at",""), b["kept"], b["late"], (b["error"] or {}).get("text","-"), (b["pc"] or {}).get("at","-"), sep="|")' 2>/dev/null)"
 COPY=$(taskhub-ctl backup-latest 2>/dev/null | cut -d' ' -f1)
 echo "copy_mode=$(stat -c '%U %a' /var/lib/taskhub/backups "/var/lib/taskhub/backups/$COPY" 2>/dev/null | tr '\n' ',')"
-echo "copy_test=$(/usr/bin/python3 -I -c 'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); m=json.loads(z.read("manifest.json")); print(z.testzip() is None and hashlib.sha256(z.read("taskhub.sqlite3")).hexdigest()==m["sha256"], ",".join(str(m["counts"][t]) for t in ("task","kb_article","record")), m["version"], sep="|")' "/var/lib/taskhub/backups/$COPY" 2>/dev/null)"
+echo "copy_test=$(/usr/bin/python3 -I -c 'import datetime as d,hashlib,json,sqlite3,sys,zipfile; T=("task","kb_article","record"); z=zipfile.ZipFile(sys.argv[1]); m=json.loads(z.read("manifest.json")); at=d.datetime.fromisoformat(m["exported_at"]).astimezone(d.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"); c=sqlite3.connect("file:"+sys.argv[2]+"?mode=ro",uri=True); print(z.testzip() is None and hashlib.sha256(z.read("taskhub.sqlite3")).hexdigest()==m["sha256"], ",".join(str(m["counts"][t]) for t in T), m["version"], ",".join(str(c.execute("select count(*) from "+t+" where created_at<=?",(at,)).fetchone()[0]) for t in T), sep="|")' "/var/lib/taskhub/backups/$COPY" "$DB" 2>/dev/null)"
 unset ADMIN MCPT HK
 `;
 
@@ -89,8 +89,9 @@ const [dKey, dSent, dErr] = (v.digest || "").split("|");
 ok(dSent === "1", dKey ? `последний дайджест ${dKey}: ${dSent === "1" ? "ушёл в Telegram" : "не ушёл — " + dErr}` : "дайджестов ещё не было");
 const [bAt, bKept, bLate, bErr, bPc] = (v.backup || "").split("|");
 ok(!!bAt && bLate === "False" && bErr === "-", `ночная копия: последняя ${bAt || "—"} (UTC), всего ${bKept}, ошибка ${bErr}; на ПК — от ${bPc}`);
-const [cOk, cCounts, cVer] = (v.copy_test || "").split("|");
-ok(cOk === "True" && cCounts.split(",").every((n, i) => Number(n) >= was[i]), `копия целая: задач, статей, записей в ней ${cCounts}, версия ${cVer}`);
+// сравнивать с тем, что уже было, когда копию делали: добавленного позже в ней нет и быть не должно
+const [cOk, cCounts, cVer, cDue] = (v.copy_test || "").split("|"), due = (cDue || "").split(",").map(Number);
+ok(cOk === "True" && due.length === 3 && cCounts.split(",").every((n, i) => Number(n) >= due[i]), `копия целая: задач, статей, записей в ней ${cCounts}, из нынешних к её времени было ${cDue || "—"}, версия ${cVer}`);
 ok(v.copy_mode === "taskhub 700,taskhub 600,", `папку и копию читает только служба: ${v.copy_mode}`);
 if (failed) {
   console.log(`не прошло: ${failed}`);
