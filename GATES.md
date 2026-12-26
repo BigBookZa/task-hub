@@ -58,10 +58,10 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, DESIGN.md, VERSION, GA
   EXPECT: KIT OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=6f87e8256254541e72afb4d93d18565de57bf3726150de20bae7071f9ca97697; output-bytes=146; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G9: на сервере работает 1.9.3: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, Гермес по MCP видит «Оплаты», ночная копия целая и в ней всё, что было к её времени; страница не берётся из старого кэша
+- [x] G9: на сервере работает 1.9.3: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, Гермес по MCP видит «Оплаты», ночная копия целая и в ней всё, что было к её времени; страница не берётся из старого кэша
   CHECK: node build/server-check.mjs
   EXPECT: SERVER OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=7745745b1e63a1053c64a3dae0c562ef2fefc0f18106e7848405233beba68a93; output-bytes=2406; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
 - [ ] G10: пользователь принял «Справочник» на своём телефоне (его слова и дата)
   EVIDENCE: pending
