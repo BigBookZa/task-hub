@@ -8,12 +8,21 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import ssl
 import time
 from collections.abc import AsyncIterator
+from functools import lru_cache
 
 import httpx
 
 PINNED_VERSION = "1.0.8"
+
+
+@lru_cache(maxsize=1)
+def tls() -> ssl.SSLContext:
+    """Корневые сертификаты — один раз на процесс. Сам httpx читает их на каждый вызов, даже для адреса без шифрования:
+    0,1–0,3 с процессора, а в stream() на это время останавливался весь Task Hub."""
+    return httpx.create_ssl_context()
 
 
 class HermesError(Exception):
@@ -61,7 +70,8 @@ class Hermes:
     def call(self, method: str, path: str, body: dict | None = None, timeout: float = 10) -> dict:
         self._need()
         try:
-            r = httpx.request(method, self.url + path, headers=self._h(), json=body, timeout=timeout)
+            r = httpx.request(method, self.url + path, headers=self._h(), json=body, timeout=timeout,
+                              verify=tls())
         except httpx.HTTPError as e:
             raise HermesError(f"Гермес не отвечает ({type(e).__name__})") from e
         if r.status_code >= 400:
@@ -78,7 +88,7 @@ class Hermes:
         self._need()
         try:
             r = httpx.post(self.url + "/api/sessions", headers=self._h(), json={"id": session_id, "title": title[:120]},
-                           timeout=10)
+                           timeout=10, verify=tls())
         except httpx.HTTPError as e:
             raise HermesError(f"Гермес не отвечает ({type(e).__name__})") from e
         if r.status_code not in (200, 201, 409):
@@ -109,7 +119,7 @@ class Hermes:
         ts = str(int(time.time()))
         sig = hmac.new(self.webhook_secret.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
         try:
-            r = httpx.post(self.webhook_url, content=body, timeout=15, headers={
+            r = httpx.post(self.webhook_url, content=body, timeout=15, verify=tls(), headers={
                 "Content-Type": "application/json", "X-Webhook-Timestamp": ts, "X-Webhook-Signature-V2": sig,
                 "X-Request-ID": f"taskhub-{ts}-{hashlib.sha1(body).hexdigest()[:10]}"})
         except httpx.HTTPError as e:
@@ -124,7 +134,7 @@ class Hermes:
         tool.started/completed/failed, approval.request, assistant.completed, run.completed/failed/cancelled, error, done."""
         self._need()
         timeout = httpx.Timeout(connect=10, read=600, write=30, pool=10)
-        async with httpx.AsyncClient(timeout=timeout) as c:
+        async with httpx.AsyncClient(timeout=timeout, verify=tls()) as c:
             async with c.stream("POST", f"{self.url}/api/sessions/{session_id}/chat/stream", headers=self._h(),
                                 json={"message": message, "system_message": system_message}) as r:
                 if r.status_code >= 400:

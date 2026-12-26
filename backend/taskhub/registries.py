@@ -839,6 +839,38 @@ def payments_history(db: Session, rec_id: int, limit: int = 12) -> list[dict]:
     return out
 
 
+def payments_log(db: Session, rid: int, limit: int = 200) -> tuple[list[dict], bool]:
+    """«История оплат» всего реестра, свежие сверху: «Оплачено» у каждой записи, в том числе уже удалённой (record_id —
+    None). Второе значение — есть ли что-то старше показанного."""
+    fields = fields_of(db, rid)
+    money, rem = pay_fields(fields)
+    if rem is None:
+        return [], False
+    live = {str(r.id): rec_title(fields, r) for r in _rows(db, rid)}
+    names = dict(live)
+    for c in db.scalars(select(Change).where(Change.entity == "record", Change.op == "delete", Change.undone_by.is_(None),
+                                             func.json_extract(Change.before, "$.registry_id") == rid)):
+        names.setdefault(c.entity_id, rec_title(fields, Record(id=int(c.entity_id), data=(c.before or {}).get("data"))))
+    rows = list(db.scalars(select(Change).where(
+        Change.entity == "record", Change.op == "update", Change.undone_by.is_(None), Change.entity_id.in_(names),
+        or_(Change.tool.like("%mark_paid"), Change.tool.like("%complete%"))).order_by(Change.id.desc()).limit(limit + 1)))
+    out = []
+    for c in rows[:limit]:
+        # сумма — какой она была в момент оплаты; без даты и повтора меняется только время записи, тогда — из подписи
+        v = ((c.before or {}).get("data") or {}).get(str(money.id)) if money else None
+        amount = money_str(v) or (c.detail if (c.tool or "").endswith("mark_paid") else None)
+        out.append({"record_id": int(c.entity_id) if c.entity_id in live else None, "title": names[c.entity_id],
+                    "at": S._dt(c.at), "actor": c.actor, "source": c.source, "amount": amount or None,
+                    "sum": _rub(amount)})
+    return out, len(rows) > limit
+
+
+def _rub(s: str | None) -> float:
+    """«1 290,50 ₽» → 1290.5; пусто — 0."""
+    n = re.sub(r"[^0-9.,]", "", s or "").replace(",", ".")
+    return float(n) if n else 0.0
+
+
 def record_history(db: Session, rec_id: int, limit: int = 20) -> list[dict]:
     rows = db.scalars(select(Change).where(Change.entity == "record", Change.entity_id == str(rec_id))
                       .order_by(Change.id.desc()).limit(limit))

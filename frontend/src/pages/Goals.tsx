@@ -11,13 +11,28 @@ import { Dialog, Empty, useData, useUi } from "../components/ui";
 import { addDays, diffDays, shortDay } from "../util";
 
 const MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
-const ruDate = (iso: string | null | undefined, year = true) =>
+export const ruDate = (iso: string | null | undefined, year = true) =>
   iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}${year ? "." + iso.slice(0, 4) : ""}` : "";
-const num = (v: number | null | undefined) =>
+export const num = (v: number | null | undefined) =>
   v === null || v === undefined ? "—" : new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(v);
 
 export function sigChip(s: GoalSignal) {
   return s.level === "red" ? "chip red" : s.level === "behind" ? "chip amb" : s.level === "done" ? "chip teal" : "chip";
+}
+
+/** Действия с целью и вехой: одни и те же на компьютере и на телефоне, с сообщением и «Отменить». true — получилось. */
+export function useGoalActs() {
+  const ui = useUi();
+  const run = (f: Promise<unknown>, msg: string, undoLast = true) => f.then(() => { ui.toast(msg, { undoLast }); return true; }, (e) => { ui.fail(e); return false; });
+  return {
+    replan: (g: Goal) => run(api.goalReplan(g.id), "Гермес пересчитывает вехи — карточка «Подтвердить» появится на этой странице", false),
+    main: (g: Goal) => run(api.goalMain(g.id), `«${g.name}» — главная цель`),
+    close: (g: Goal, reached: boolean) => run(api.goalClose(g.id, reached), reached ? `«${g.name}» — достигнута, в архиве` : `«${g.name}» закрыта`),
+    reopen: (g: { id: number; name: string }) => run(api.goalReopen(g.id), `«${g.name}» снова в работе`),
+    remove: (g: { id: number; name: string }) => run(api.deleteGoal(g.id), `Цель «${g.name}» удалена`),
+    rules: (g: Goal, rules: string) => run(api.patchGoal(g.id, { rules }), "Правила сохранены"),
+    tick: (m: Milestone) => run(api.patchMilestone(m.id, { done: !m.manual_done }), m.manual_done ? `Веха «${m.name}»: отметка снята` : `Веха «${m.name}» пройдена`),
+  };
 }
 
 export default function Goals() {
@@ -117,7 +132,7 @@ function GoalMain({ g, today, selMs, onMs }: { g: Goal; today: string; selMs: nu
   );
 }
 
-function sigLine(g: Goal, today: string) {
+export function sigLine(g: Goal, today: string) {
   const parts: string[] = [];
   const fromMs = !!g.milestone_signal && g.signal.text === g.milestone_signal.text;
   if (g.kind === "rate") parts.push(`по плану к ${shortDay(today)} — ${g.plan_text}`);
@@ -129,12 +144,8 @@ function sigLine(g: Goal, today: string) {
 }
 
 function MsRow({ m, sel, onClick, check, next, last }: { m: Milestone; sel: boolean; onClick: () => void; check?: boolean; next?: boolean; last?: boolean }) {
-  const ui = useUi();
-  const tick = (e: { stopPropagation: () => void }) => {
-    e.stopPropagation();
-    api.patchMilestone(m.id, { done: !m.manual_done })
-      .then(() => ui.toast(m.manual_done ? `Веха «${m.name}»: отметка снята` : `Веха «${m.name}» пройдена`, { undoLast: true })).catch(ui.fail);
-  };
+  const acts = useGoalActs();
+  const tick = (e: { stopPropagation: () => void }) => { e.stopPropagation(); void acts.tick(m); };
   return (
     <div className={"veh" + (check ? " chk" : "") + (sel ? " sel" : "") + (m.done ? " done" : "")} onClick={onClick} data-ms={m.id}
       role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onClick()}>
@@ -241,6 +252,20 @@ const nextMonth = (iso: string) => {
   return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
 };
 
+/** Столбики периодов без подробностей: предпросмотр цели и карточка на телефоне. */
+export function MiniBars({ g, H = 88, fmt = num }: { g: Goal; H?: number; fmt?: (v: number) => string }) {
+  const bars = g.bars!;
+  const max = Math.max(g.target * 1.2, ...bars.map((b) => b.value || 0)) || 1;
+  const behind = g.signal.level === "behind" || g.signal.level === "red";
+  return (
+    <>
+      <div className="bars sm" style={{ height: H + 18 }}><div className="goal" style={{ bottom: (g.target / max) * H }}><span>{fmt(g.target)}</span></div>
+        {bars.map((b) => <div key={b.start} className={"bar" + (b.current ? " cur" + (behind ? "" : " ok") : b.met ? "" : " miss")}><i style={{ height: ((b.value || 0) / max) * H }} /><b>{b.value === null ? "—" : fmt(b.value)}</b></div>)}</div>
+      <div className="blab sm">{bars.map((b) => <span key={b.start} className={b.current ? "cur" : ""}>{b.label}</span>)}</div>
+    </>
+  );
+}
+
 function Bars({ g }: { g: Goal }) {
   const bars = g.bars!;
   const max = Math.max(g.target * 1.2, ...bars.map((b) => b.value || 0)) || 1;
@@ -280,21 +305,27 @@ function Bars({ g }: { g: Goal }) {
   );
 }
 
-function ValueEntry({ g }: { g: Goal }) {
+/** Новое значение цели: записать или прибавить. saved — после удачной записи. */
+export function useGoalValue(g: Goal, saved?: () => void) {
   const ui = useUi();
   const [v, setV] = useState("");
   const [busy, setBusy] = useState(false);
-  const label = g.kind === "rate" ? `${g.period_title ? g.period_title[0].toUpperCase() + g.period_title.slice(1) : "За период"}:` : "Сейчас:";
+  const label = g.kind === "rate" ? (g.period_title ? g.period_title[0].toUpperCase() + g.period_title.slice(1) : "За период") : "Сейчас";
   const save = (add: boolean) => {
     if (!v.trim()) return;
     setBusy(true);
     api.goalValue(g.id, { value: v.replace(/\s/g, "").replace(",", "."), add })
-      .then(() => { setV(""); ui.toast(add ? `Прибавил ${v}` : `Записал: ${v}`, { undoLast: true }); })
+      .then(() => { setV(""); ui.toast(add ? `Прибавил ${v}` : `Записал: ${v}`, { undoLast: true }); saved?.(); })
       .catch(ui.fail).finally(() => setBusy(false));
   };
+  return { v, setV, busy, label, save };
+}
+
+function ValueEntry({ g }: { g: Goal }) {
+  const { v, setV, busy, label, save } = useGoalValue(g);
   return (
     <div className="addv">
-      <span>{label}</span>
+      <span>{label}:</span>
       <input className="inp num" inputMode="decimal" value={v} placeholder={g.value !== null ? num(g.value) : "0"} aria-label="Новое значение"
         onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save(false)} />
       <button className="btn" disabled={busy || !v.trim()} onClick={() => save(false)}>Записать</button>
@@ -307,7 +338,7 @@ function ValueEntry({ g }: { g: Goal }) {
 // ---------------- правая колонка ----------------
 
 function GoalList({ list, current }: { list: { goals: Goal[]; archive: { id: number; name: string; state: string; target_text: string }[] }; current?: number }) {
-  const ui = useUi();
+  const acts = useGoalActs();
   const [arch, setArch] = useState(false);
   return (
     <div className="goals2" data-testid="goal-list">
@@ -324,7 +355,7 @@ function GoalList({ list, current }: { list: { goals: Goal[]; archive: { id: num
       {arch && list.archive.map((a) => (
         <div key={a.id} className="gi arch"><div>{a.name}<small>{a.state === "reached" ? "достигнута" : "не достигнута"} · {a.target_text}</small></div>
           <span className="r" style={{ display: "flex", gap: 4 }}>
-            <button className="btn sm ghost" onClick={() => api.goalReopen(a.id).then(() => ui.toast(`«${a.name}» снова в работе`, { undoLast: true })).catch(ui.fail)}>Вернуть</button>
+            <button className="btn sm ghost" onClick={() => void acts.reopen(a)}>Вернуть</button>
             <DeleteGoal id={a.id} name={a.name} /></span></div>
       ))}
     </div>
@@ -333,7 +364,7 @@ function GoalList({ list, current }: { list: { goals: Goal[]; archive: { id: num
 
 // Удалить цель: с подтверждением; «Отменить» и журнал возвращают цель с вехами и значениями
 function DeleteGoal({ id, name, after }: { id: number; name: string; after?: () => void }) {
-  const ui = useUi();
+  const acts = useGoalActs();
   const [ask, setAsk] = useState(false);
   return (
     <>
@@ -341,9 +372,7 @@ function DeleteGoal({ id, name, after }: { id: number; name: string; after?: () 
       {ask && (
         <Dialog title={`Удалить цель «${name}»?`} onClose={() => setAsk(false)}
           foot={<><button className="btn" onClick={() => setAsk(false)}>Не удалять</button>
-            <button className="btn pri" onClick={async () => {
-              try { await api.deleteGoal(id); setAsk(false); ui.toast(`Цель «${name}» удалена`, { undoLast: true }); after?.(); } catch (e) { ui.fail(e); }
-            }}>Удалить</button></>}>
+            <button className="btn pri" onClick={async () => { if (await acts.remove({ id, name })) { setAsk(false); after?.(); } }}>Удалить</button></>}>
           <p>Удалятся вехи и все записанные значения, несогласованные карточки Гермеса по цели будут отклонены. Если цель просто
             больше не нужна, но её историю стоит сохранить, — «Закрыть: не достигнута», она уйдёт в архив. «Отменить» или журнал вернут цель с вехами и значениями.</p>
         </Dialog>
@@ -353,18 +382,16 @@ function DeleteGoal({ id, name, after }: { id: number; name: string; after?: () 
 }
 
 function GoalSide({ g }: { g: Goal }) {
-  const ui = useUi();
+  const acts = useGoalActs();
   const nav = useNavigate();
   const [rules, setRules] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const lines = (g.rules || "").split("\n").map((s) => s.trim()).filter(Boolean);
   const replan = () => {
     setBusy(true);
-    api.goalReplan(g.id).then(() => ui.toast("Гермес пересчитывает вехи — карточка «Подтвердить» появится на этой странице"))
-      .catch(ui.fail).finally(() => setBusy(false));
+    void acts.replan(g).then(() => setBusy(false));
   };
-  const close = (reached: boolean) => api.goalClose(g.id, reached)
-    .then(() => { ui.toast(reached ? `«${g.name}» — достигнута, в архиве` : `«${g.name}» закрыта`, { undoLast: true }); nav("/goals"); }).catch(ui.fail);
+  const close = async (reached: boolean) => { if (await acts.close(g, reached)) nav("/goals"); };
   return (
     <>
       {g.kind !== "result" && (
@@ -379,7 +406,7 @@ function GoalSide({ g }: { g: Goal }) {
               <textarea className="inp" rows={4} value={rules} aria-label="Правила расчёта, по строке" autoFocus
                 placeholder={"Раскачка от первого поста до дохода: не меньше 6 месяцев\nЗапас к каждой вехе: не меньше месяца"}
                 onChange={(e) => setRules(e.target.value)} />
-              <div className="pacts"><button className="btn pri sm" onClick={() => api.patchGoal(g.id, { rules }).then(() => { setRules(null); ui.toast("Правила сохранены", { undoLast: true }); }).catch(ui.fail)}>Сохранить</button>
+              <div className="pacts"><button className="btn pri sm" onClick={async () => { if (await acts.rules(g, rules)) setRules(null); }}>Сохранить</button>
                 <button className="btn sm" onClick={() => setRules(null)}>Отмена</button></div>
             </div>
           ) : lines.length ? (
@@ -388,7 +415,7 @@ function GoalSide({ g }: { g: Goal }) {
         </div>
         <div className="pb pacts" style={{ borderTop: "1px solid var(--line)" }}>
           <button className="btn" disabled={busy} onClick={replan}>Пересчитать вехи</button>
-          {!g.is_main && <button className="btn" onClick={() => api.goalMain(g.id).then(() => ui.toast(`«${g.name}» — главная цель`, { undoLast: true })).catch(ui.fail)}>Сделать главной</button>}
+          {!g.is_main && <button className="btn" onClick={() => void acts.main(g)}>Сделать главной</button>}
         </div>
       </section>
       {(g.milestones || []).some((m) => m.why) && (
@@ -410,10 +437,11 @@ function GoalSide({ g }: { g: Goal }) {
 // ---------------- правка вехи ----------------
 
 type MeasureMode = "none" | "reg" | "manual";
+export type MsLinkDraft = { type: MsLink["type"]; id: number; name: string; done: number; total: number; planned?: boolean; label?: string };
 
-function MilestoneEditor({ g, mid, today, onClose, onSaved }: { g: Goal; mid: number | null; today: string; onClose: () => void; onSaved: () => void }) {
+/** Поля вехи и сохранение — общие для колонки на компьютере и экрана на телефоне. closed — веху сохранили или удалили. */
+export function useMilestone(g: Goal, mid: number | null, today: string, closed: () => void) {
   const ui = useUi();
-  const nav = useNavigate();
   const [src] = useData(api.goalSources);
   const m = mid ? (g.milestones || []).find((x) => x.id === mid) : undefined;
   const [name, setName] = useState(m?.name || "");
@@ -425,7 +453,7 @@ function MilestoneEditor({ g, mid, today, onClose, onSaved }: { g: Goal; mid: nu
   const [regId, setRegId] = useState<number | undefined>(m?.measure?.source.registry_id);
   const [viewId, setViewId] = useState<number | null | undefined>(m?.measure?.source.view_id);
   const [cur, setCur] = useState("");
-  const [links, setLinks] = useState<{ type: MsLink["type"]; id: number; name: string; done: number; total: number; planned?: boolean; label?: string }[]>(m?.links || []);
+  const [links, setLinks] = useState<MsLinkDraft[]>(m?.links || []);
   const [done, setDone] = useState(!!m?.manual_done);
   const [busy, setBusy] = useState(false);
 
@@ -434,14 +462,10 @@ function MilestoneEditor({ g, mid, today, onClose, onSaved }: { g: Goal; mid: nu
   }, [mode, regId, src]);
 
   const reg = src?.registries.find((r) => r.id === regId);
-  const addLink = (v: string) => {
-    if (!v || !src) return;
-    const [t, i] = v.split(":");
-    const id = Number(i);
-    if (links.some((l) => l.type === t && l.id === id)) return;
-    const name = t === "chain" ? src.chains.find((c) => c.id === id)?.name : t === "task" ? src.tasks.find((x) => x.id === id)?.title : src.templates.find((x) => x.id === id)?.name;
-    setLinks([...links, { type: t as MsLink["type"], id, name: name || "", done: 0, total: 1, planned: t === "template" }]);
+  const addLink = (type: MsLink["type"], id: number, name: string) => {
+    if (!links.some((l) => l.type === type && l.id === id)) setLinks([...links, { type, id, name, done: 0, total: 1, planned: type === "template" }]);
   };
+  const pickReg = (rid: number) => { setRegId(rid); setViewId(null); };
   const save = async () => {
     const measure = mode === "none" ? null : {
       target: target.replace(/\s/g, "").replace(",", "."), direction: dir,
@@ -456,8 +480,7 @@ function MilestoneEditor({ g, mid, today, onClose, onSaved }: { g: Goal; mid: nu
       const saved = mid ? (res.milestones || []).find((x) => x.id === mid) : (res.milestones || []).find((x) => x.name === name.trim() && x.day === day);
       if (mode === "manual" && cur.trim() && saved) await api.goalValue(g.id, { value: cur.replace(/\s/g, "").replace(",", "."), milestone_id: saved.id });
       ui.toast(mid ? `Веха «${name}» сохранена` : `Веха «${name}» добавлена`, { undoLast: true });
-      onSaved();
-      onClose();
+      closed();
     } catch (e) {
       ui.fail(e);
     } finally {
@@ -466,7 +489,20 @@ function MilestoneEditor({ g, mid, today, onClose, onSaved }: { g: Goal; mid: nu
   };
   const remove = () => {
     if (!mid) return;
-    api.deleteMilestone(mid).then(() => { ui.toast(`Веха «${m?.name}» удалена`, { undoLast: true }); nav(`/goals/${g.id}`); }).catch(ui.fail);
+    api.deleteMilestone(mid).then(() => { ui.toast(`Веха «${m?.name}» удалена`, { undoLast: true }); closed(); }).catch(ui.fail);
+  };
+  const ready = !busy && !!name.trim() && !!day && (mode === "none" || !!target.trim());
+  return { src, reg, m, name, setName, day, setDay, note, setNote, mode, setMode, target, setTarget, dir, setDir, regId, pickReg, viewId, setViewId, cur, setCur,
+    links, setLinks, addLink, done, setDone, ready, save, remove };
+}
+
+function MilestoneEditor({ g, mid, today, onClose, onSaved }: { g: Goal; mid: number | null; today: string; onClose: () => void; onSaved: () => void }) {
+  const { src, reg, m, name, setName, day, setDay, note, setNote, mode, setMode, target, setTarget, dir, setDir, regId, pickReg, viewId, setViewId, cur, setCur,
+    links, setLinks, addLink, done, setDone, ready, save, remove } = useMilestone(g, mid, today, () => { onSaved(); onClose(); });
+  const pickLink = (v: string) => {
+    const [t, i] = v.split(":"), id = Number(i);
+    if (!v || !src) return;
+    addLink(t as MsLink["type"], id, (t === "task" ? src.tasks.find((x) => x.id === id)?.title : (t === "chain" ? src.chains : src.templates).find((x) => x.id === id)?.name) || "");
   };
   const optVal = (l: { type: string; id: number; label?: string }) => `${l.type}:${l.id}${l.label ? ":" + l.label : ""}`;
   return (
@@ -493,7 +529,7 @@ function MilestoneEditor({ g, mid, today, onClose, onSaved }: { g: Goal; mid: nu
         {mode === "reg" && reg && (
           <div className="frow c2">
             <div className="field"><label htmlFor="ms-reg">Реестр</label>
-              <select id="ms-reg" className="inp" value={regId} onChange={(e) => { setRegId(Number(e.target.value)); setViewId(null); }}>
+              <select id="ms-reg" className="inp" value={regId} onChange={(e) => pickReg(Number(e.target.value))}>
                 {src!.registries.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
             <div className="field"><label htmlFor="ms-view">Вкладка</label>
               <select id="ms-view" className="inp" value={viewId ?? ""} onChange={(e) => setViewId(e.target.value ? Number(e.target.value) : null)}>
@@ -528,7 +564,7 @@ function MilestoneEditor({ g, mid, today, onClose, onSaved }: { g: Goal; mid: nu
             ))}
           </div>
         )}
-        <select className="inp" value="" aria-label="Привязать цепочку, задачу или шаблон" onChange={(e) => addLink(e.target.value)}>
+        <select className="inp" value="" aria-label="Привязать цепочку, задачу или шаблон" onChange={(e) => pickLink(e.target.value)}>
           <option value="">Привязать цепочку, задачу или шаблон</option>
           {src && <LinkOptions src={src} />}
         </select>
@@ -539,7 +575,7 @@ function MilestoneEditor({ g, mid, today, onClose, onSaved }: { g: Goal; mid: nu
             <button type="button" className={"tog" + (done ? " on" : "")} role="switch" aria-checked={done} aria-label="Выполнена" onClick={() => setDone(!done)} /></label>
         )}
         <div className="foot2">
-          <button className="btn pri" disabled={busy || !name.trim() || !day || (mode !== "none" && !target.trim())} onClick={save}>{mid ? "Сохранить" : "Добавить веху"}</button>
+          <button className="btn pri" disabled={!ready} onClick={save}>{mid ? "Сохранить" : "Добавить веху"}</button>
           <button className="btn" onClick={onClose}>Отмена</button>
           <span className="sp" />
           {mid && <button className="btn ghost" onClick={remove}>Удалить веху</button>}

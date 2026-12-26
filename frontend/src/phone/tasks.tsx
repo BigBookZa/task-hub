@@ -5,15 +5,13 @@ import { api, ApiError, type TaskBrief } from "../api";
 import { Icon } from "../components/Icon";
 import { weekStart } from "../components/Month";
 import { useUi } from "../components/ui";
-import { addDays, diffDays, hm, longDay, parseDay, range, relDay, shortDay, statusClass, wdShort } from "../util";
+import { addDays, diffDays, hm, longDay, range, relDay, shortDay, statusClass, wdFull, wdShort } from "../util";
 import { DaySheet, Sheet } from "./ui";
 
 const WD = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
-const WD_FULL = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
 const MON_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 export const dayNum = (iso: string) => Number(iso.slice(8));
 export const monGen = (iso: string) => MON_GEN[Number(iso.slice(5, 7)) - 1];
-export const wdFull = (iso: string) => WD_FULL[parseDay(iso).getUTCDay()];
 /** «понедельник, 21 декабря» */
 export const fullDay = (iso: string) => `${wdFull(iso)}, ${dayNum(iso)} ${monGen(iso)}`;
 

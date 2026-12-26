@@ -184,6 +184,8 @@ export interface RecordList {
 export interface PayRow { at: string; actor: string; source: string; amount: string | null; for: string | null; group_id: string | null;
   /** «topup» — баланс заметно вырос: «пополнено: было → стало». */
   kind?: "topup"; text?: string }
+/** Строка общей «Истории оплат»; record_id: null — запись с тех пор удалили, sum — рубли для итога месяца. */
+export interface PayLogRow { record_id: number | null; title: string; at: string; actor: string; source: string; amount: string | null; sum: number; kind?: "topup"; text?: string }
 export interface RecordCard extends Omit<RecordRow, "back"> {
   registry: RegBrief; titles: Record<string, string>; back: Backlinks;
   tasks: { id: number; title: string; state: State; day: string | null; why: string }[];
@@ -536,6 +538,7 @@ export const api = {
   bulkRecords: (rid: number, ids: number[], values: Record<string, unknown>) => req<{ updated: number }>("POST", `/api/registries/${rid}/records/bulk`, { ids, values }),
   deleteRecords: (ids: number[]) => req<{ deleted: number }>("POST", "/api/records/delete", { ids }),
   paid: (id: number) => req<RecordCard>("POST", `/api/records/${id}/paid`, {}),
+  payLog: (rid: number) => get<{ items: PayLogRow[]; more: boolean }>(`/api/registries/${rid}/payments`),
   createView: (rid: number, name: string, filters: FilterCond[]) => req<RegView>("POST", `/api/registries/${rid}/views`, { name, filters }),
   deleteView: (id: number) => req<{ ok: true }>("DELETE", `/api/views/${id}`),
   importPreview: (rid: number, text: string, header?: boolean) => req<ImportPreview>("POST", `/api/registries/${rid}/import/preview`, { text, header }),

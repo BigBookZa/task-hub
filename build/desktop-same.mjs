@@ -1,7 +1,9 @@
 // Компьютерная версия не изменилась: снимки экранов 1440×900 прежней сборки сайта и новой совпадают точка в точку.
 // node build/desktop-same.mjs [папка прежней сборки, по умолчанию frontend/dist-186] [часть адреса]
 // Служба и база одни и те же (демо-данные, поддельный Hermes с перепиской), разные только файлы сайта: их подставляет сам
-// браузер. Исключение — дни соседних месяцев в календаре: в 1.9.0 они нарочно темнее (замазываются перед сравнением).
+// браузер. Исключения: дни соседних месяцев в календаре — в 1.9.0 они нарочно темнее (замазываются перед сравнением);
+// полоска цели «по плану» — до 1.9.2 общее правило .ok рисовало вместо неё кружок с галочкой, прежней сборке подставляется
+// исправленное правило (саму полоску меряет goals.spec.ts). Страница входа здесь не снимается: её смотрит auth.spec.ts.
 // Сглаживание углов дрожит само (та же сборка с собой: до 40 точек, на 1–6 из 255), поэтому считаются точки, где цвет
 // отличается заметно (больше 8 из 255), и до 12 таких точек на экран — шум. SAME_SELF=1 — сравнить новую сборку с собой.
 // Положительный контроль: сдвиг текста на долю точки и чуть другой цвет линии сравнение обязано поймать.
@@ -34,13 +36,16 @@ const j = async (p, body, h = {}) => { const r = await fetch(HUB + p, body === u
 const up = async (u) => { for (let i = 0; i < 150; i++) { try { if ((await fetch(u)).ok) return; } catch {} await new Promise((r) => setTimeout(r, 150)); } throw new Error('не поднялся ' + u); };
 
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+/** Прежние стили с исправлением полоски цели: .ok — только у значка <i>. */
+const mend = (css) => { const s = css.replace(/(^|\})\.ok(:after)?\{/g, '$1i.ok$2{'); if (s === css) throw new Error('в прежних стилях нет правила .ok'); return s; };
 /** Файлы сайта — из папки сборки, всё остальное (данные) — от той же службы. */
 const site = (dist) => async (route) => {
   const p = new URL(route.request().url()).pathname;
   if (/^\/(api|files)\//.test(p)) return route.continue();
   const f = path.join(dist, p);
   const file = p !== '/' && fs.existsSync(f) && fs.statSync(f).isFile() ? f : path.join(dist, 'index.html');
-  return route.fulfill({ body: fs.readFileSync(file), contentType: TYPE[path.extname(file)] || 'application/octet-stream' });
+  const body = dist === old && path.extname(file) === '.css' ? mend(fs.readFileSync(file, 'utf8')) : fs.readFileSync(file);
+  return route.fulfill({ body, contentType: TYPE[path.extname(file)] || 'application/octet-stream' });
 };
 
 let br, code = 1;

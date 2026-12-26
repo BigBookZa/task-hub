@@ -6,15 +6,14 @@ import { Link, useLocation } from "react-router-dom";
 import type { ShellProps } from "../components/Shell";
 import { Bar } from "./ui";
 
-const NAME: Record<string, string> = { goals: "Цели", chains: "Цепочки", templates: "Шаблоны", types: "Типы задач", kb: "Справочник" };
+const NAME: Record<string, string> = { chains: "Цепочки", templates: "Шаблоны", types: "Типы задач", kb: "Справочник" };
 
 /** Что написано у стрелки, куда она ведёт, если открыли по ссылке, и что показывать: список или запись. */
 function place(path: string): { up: string; name: string; view: string } {
   const [, a, id, sub] = path.split("/");
   if (NAME[a]) {
     if (!id) return { up: "/more", name: "Ещё", view: "root" };
-    // у новой цели и её правки кнопки «Сохранить» — в шапке, её оставляем
-    return { up: sub ? `/${a}/${id}` : `/${a}`, name: NAME[a], view: a === "goals" && (id === "new" || sub === "edit") ? "" : "deep" };
+    return { up: sub ? `/${a}/${id}` : `/${a}`, name: NAME[a], view: "deep" };
   }
   if (a === "r" && sub) return { up: `/r/${id}`, name: "Реестр", view: "" };
   if (a === "settings" && id) return { up: "/settings", name: "Настройки", view: "" };

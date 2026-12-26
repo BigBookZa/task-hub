@@ -199,6 +199,28 @@ def test_mark_paid_shifts_date_and_writes_history(client):
     assert client.post(f"/api/records/{rec['id']}/paid").json()["data"][rem]["date"] is None
 
 
+def test_payments_log_of_registry(client, db):
+    reg, vps = payments(client, date_="2027-01-31")
+    url = f"/api/registries/{reg['id']}/payments"
+    assert client.get(url).json() == {"items": [], "more": False}
+    sms = add(client, reg["id"], **{"Сервис": "SMS", "Сумма": "1500,5", "Следующий платёж": {"date": None, "repeat": "none"}})
+    client.post(f"/api/records/{vps['id']}/paid")
+    patch(client, vps["id"], **{"Сумма": 1490})  # подорожало после оплаты — в истории прежняя сумма
+    db.get(Record, sms["id"]).updated_at = utcnow() - timedelta(minutes=1)
+    db.commit()
+    client.post(f"/api/records/{sms['id']}/paid")  # без даты и повтора: сдвигать нечего, оплата всё равно в истории
+    log = client.get(url).json()["items"]
+    assert [(x["title"], x["sum"], x["record_id"]) for x in log] == [("SMS", 1500.5, sms["id"]), ("VPS", 1290, vps["id"])]
+    assert log[1]["amount"] == "1\u00a0290\u00a0₽" and log[1]["actor"] == "me"
+    # откатили — из истории ушло; удалили сервис — потраченное осталось, но без ссылки на запись
+    assert undo(client, last_group(client)["group_id"]).status_code == 200
+    client.post("/api/records/delete", json={"ids": [vps["id"]]})
+    log = client.get(url).json()["items"]
+    assert [(x["title"], x["record_id"]) for x in log] == [("VPS", None)]
+    # чужой реестр: в нём оплат нет
+    assert client.get(f"/api/registries/{mk(client, 'Прочее', [{'name': 'Имя', 'kind': 'text'}])['id']}/payments").json()["items"] == []
+
+
 def test_summary_of_payments(client, today):
     reg, _ = payments(client, date_=(today + timedelta(days=2)).isoformat())
     add(client, reg["id"], **{"Сервис": "Прокси", "Сумма": 3490,

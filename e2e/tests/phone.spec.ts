@@ -2,6 +2,7 @@
 // «Мой день», новая задача и список разом, карточка с шторками, «Запланированные», переносы, беклог и идеи, «Ещё» и
 // остальные разделы в одну колонку, «Нет связи», полоса Гермеса, значок на экране, телефон ↔ окно компьютера.
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { menu, sheet, tap, toast, undo } from "./touch";
 
 const TODAY = "2026-12-24";
 let errs: string[] = [];
@@ -9,11 +10,6 @@ test.use({ actionTimeout: 10_000 });
 test.beforeEach(({ page }) => { errs = []; page.on("pageerror", (e) => errs.push(e.message)); });
 test.afterEach(() => expect(errs, errs.join("\n")).toEqual([]));
 
-const sheet = (page: Page) => page.locator(".p-sheet").last();
-const menu = (page: Page) => page.getByRole("navigation", { name: "Главное меню" });
-const tap = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).tap();
-const toast = (page: Page, text: string | RegExp) => page.locator(".toast").filter({ hasText: text });
-const undo = (page: Page, text: string | RegExp) => toast(page, text).last().getByRole("button", { name: "Отменить" }).tap();
 const row = (page: Page, title: string) => page.locator(".p-row").filter({ hasText: title });
 const y = (page: Page) => page.evaluate(() => window.scrollY);
 /** Потянуть шторку вниз за верх пальцем. */
@@ -476,7 +472,7 @@ test("«Ещё»: тема и все разделы открываются, «Н
   await expect(page.getByText("acc-0703", { exact: true })).toBeVisible();
   await tap(page, "Назад");
 
-  // справочник: сначала список, статья — на весь экран; цель — так же
+  // справочник: сначала список, статья — на весь экран
   await page.getByRole("link", { name: /Справочник/ }).tap();
   await expect(page).toHaveURL(/\/kb$/);
   await page.locator(".kbl a").filter({ hasText: "Регистрация через SIM" }).first().tap();
@@ -484,12 +480,6 @@ test("«Ещё»: тема и все разделы открываются, «Н
   await expect(page.locator(".kbl")).toBeHidden();
   await tap(page, "Назад");
   await expect(page.locator(".kbl").first()).toBeVisible();
-  await page.goto("/goals");
-  await page.locator(".gi").first().tap();
-  await expect(page).toHaveURL(/\/goals\/\d+$/);
-  await expect(page.locator(".gi").first()).toBeHidden();
-  await tap(page, "Назад");
-  await expect(page.locator(".gi").first()).toBeVisible();
 });
 
 test("нет связи: полоса, ничего не потеряно, связь вернулась — экран сам оживает", async ({ page, context, request }) => {

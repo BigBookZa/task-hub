@@ -6,18 +6,17 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, type Goal, type GoalKind } from "../api";
 import { Shell } from "../components/Shell";
 import { useData, useUi } from "../components/ui";
-import { sigChip } from "./Goals";
+import { MiniBars, sigChip } from "./Goals";
 
 type Src = "manual" | "reg" | "ratio";
 const num = (v: number | null | undefined) =>
   v === null || v === undefined ? "—" : new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(v);
 const clean = (s: string) => s.replace(/\s/g, "").replace(",", ".");
 
-export default function GoalForm() {
-  const { id } = useParams();
-  const editId = id ? Number(id) : null;
+/** Поля формы цели, предпросмотр и сохранение — общие для компьютера и телефона. done — куда идти после сохранения,
+    text — как показать число цели в поле. */
+export function useGoalForm(editId: number | null, done: (id: number) => void, text: (v: number) => string = String) {
   const ui = useUi();
-  const nav = useNavigate();
   const [src] = useData(api.goalSources);
   const [list] = useData(api.goals);
   const [goal] = useData(() => (editId ? api.goal(editId) : Promise.resolve(undefined)), [editId], { fresh: true });
@@ -52,8 +51,8 @@ export default function GoalForm() {
   useEffect(() => {
     if (!goal || loaded.current) return;
     loaded.current = true;
-    setName(goal.name); setKind(goal.kind); setTarget(String(goal.target)); setUnit(goal.unit);
-    setDeadline(goal.deadline || ""); setDir(goal.direction); setStartValue(goal.start_value === null ? "" : String(goal.start_value));
+    setName(goal.name); setKind(goal.kind); setTarget(text(goal.target)); setUnit(goal.unit);
+    setDeadline(goal.deadline || ""); setDir(goal.direction); setStartValue(goal.start_value === null ? "" : text(goal.start_value));
     setPeriod(goal.period || "month"); setSince(goal.since || ""); setMain(goal.is_main); setRules(goal.rules || "");
     const s = goal.source;
     setSrcType(s.type);
@@ -62,6 +61,7 @@ export default function GoalForm() {
     setViewId(s.view_id ? String(s.view_id) : ""); setDateField(s.date_field_id ? String(s.date_field_id) : "");
     setNumView(s.num_view_id ? String(s.num_view_id) : ""); setDenView(s.den_view_id ? String(s.den_view_id) : "");
     setMinDen(String(s.min_den ?? 10));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goal]);
 
   const regs = src?.registries || [];
@@ -120,12 +120,12 @@ export default function GoalForm() {
         if (main && !goal?.is_main) b.is_main = true;
         await api.patchGoal(editId, b);
         ui.toast(`Цель «${name}» сохранена`, { undoLast: true });
-        nav(`/goals/${editId}`);
+        done(editId);
       } else {
         const g = await api.createGoal({ ...body, is_main: main || first, ...(srcType === "manual" && value.trim() ? { value: clean(value) } : {}) });
         ui.toast(`Цель «${g.name}» создана`, { undoLast: true });
         if (replan && (rules.trim() || (kind === "result" && !filled.length))) api.goalReplan(g.id).then(() => ui.toast("Гермес раскладывает цель на вехи — карточка «Подтвердить» появится на странице цели")).catch(() => undefined);
-        nav(`/goals/${g.id}`);
+        done(g.id);
       }
     } catch (e) {
       ui.fail(e);
@@ -138,6 +138,27 @@ export default function GoalForm() {
   const ready = kind === "result"
     ? name.trim() && rowsOk && (!!editId || filled.length > 0 || replan)
     : name.trim() && target.trim() && (kind !== "accum" || deadline) && (srcType === "manual" || regId) && (srcType !== "ratio" || numView);
+  const views = reg?.views || [];
+  /** Другой реестр: вкладки и поля прежнего к нему не подходят. */
+  const pickReg = (rid: number) => { setRegId(rid); setViewId(""); setDateField(""); setMeasure("count"); setNumView(""); setDenView(""); };
+  return {
+    goal, list, first, busy, ready, submit, preview, noRegs, regs, reg, views, pickReg, rows, setRows, rowsOk,
+    name, setName, kind, setKind, target, setTarget, unit, setUnit, deadline, setDeadline, dir, setDir, startValue, setStartValue, period, setPeriod,
+    since, setSince, main, setMain, srcType, setSrcType, regId, measure, setMeasure, viewId, setViewId, dateField, setDateField,
+    numView, setNumView, denView, setDenView, minDen, setMinDen, value, setValue, rules, setRules, replan, setReplan,
+  };
+}
+
+export default function GoalForm() {
+  const { id } = useParams();
+  const editId = id ? Number(id) : null;
+  const nav = useNavigate();
+  const {
+    goal, list, first, busy, ready, submit, preview, noRegs, regs, reg, views, pickReg, rows, setRows, rowsOk,
+    name, setName, kind, setKind, target, setTarget, unit, setUnit, deadline, setDeadline, dir, setDir, startValue, setStartValue, period, setPeriod,
+    since, setSince, main, setMain, srcType, setSrcType, regId, measure, setMeasure, viewId, setViewId, dateField, setDateField,
+    numView, setNumView, denView, setDenView, minDen, setMinDen, value, setValue, rules, setRules, replan, setReplan,
+  } = useGoalForm(editId, (gid) => nav(`/goals/${gid}`));
   const kindOpt = (k: GoalKind, t: string, d: string) => (
     <button type="button" className={"opt" + (kind === k ? " on" : "")} role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>
       <b><i />{t}</b><span>{d}</span></button>
@@ -154,7 +175,6 @@ export default function GoalForm() {
       <button type="button" className={dir === "ge" ? "on" : ""} onClick={() => setDir("ge")}>не меньше</button>
       <button type="button" className={dir === "le" ? "on" : ""} onClick={() => setDir("le")}>не больше</button></span></div>
   );
-  const views = reg?.views || [];
 
   return (
     <Shell aside="none">
@@ -236,7 +256,7 @@ export default function GoalForm() {
             {srcType === "reg" && reg && (
               <div className="srcbox">
                 <div className="frow c2">
-                  <div className="field"><label htmlFor="s-reg">Реестр</label><select id="s-reg" className="inp" value={regId} onChange={(e) => { setRegId(Number(e.target.value)); setViewId(""); setDateField(""); setMeasure("count"); }}>
+                  <div className="field"><label htmlFor="s-reg">Реестр</label><select id="s-reg" className="inp" value={regId} onChange={(e) => pickReg(Number(e.target.value))}>
                     {regs.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
                   <div className="field"><label htmlFor="s-what">Что считать</label><select id="s-what" className="inp" value={measure} onChange={(e) => setMeasure(e.target.value)}>
                     <option value="count">Число записей</option>{reg.numbers.map((f) => <option key={f.id} value={`sum:${f.id}`}>Сумма поля «{f.name}»</option>)}</select></div>
@@ -253,7 +273,7 @@ export default function GoalForm() {
             {srcType === "ratio" && reg && (
               <div className="srcbox">
                 <div className="frow c3">
-                  <div className="field"><label htmlFor="q-reg">Реестр</label><select id="q-reg" className="inp" value={regId} onChange={(e) => { setRegId(Number(e.target.value)); setNumView(""); setDenView(""); }}>
+                  <div className="field"><label htmlFor="q-reg">Реестр</label><select id="q-reg" className="inp" value={regId} onChange={(e) => pickReg(Number(e.target.value))}>
                     {regs.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
                   <div className="field"><label htmlFor="q-num">Часть: вкладка</label><select id="q-num" className="inp" value={numView} onChange={(e) => setNumView(e.target.value)}>
                     <option value="">Выберите вкладку</option>{views.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></div>
@@ -321,9 +341,6 @@ export default function GoalForm() {
 }
 
 function Preview({ p }: { p: Goal }) {
-  const bars = p.bars;
-  const max = bars ? Math.max(p.target * 1.2, ...bars.map((b) => b.value || 0)) || 1 : 1;
-  const H = 88;
   const behind = p.signal.level === "behind" || p.signal.level === "red";
   return (
     <div className="pb">
@@ -336,11 +353,9 @@ function Preview({ p }: { p: Goal }) {
           : <><span>сейчас {p.value_text}</span><span>{p.kind === "level" ? `порог ${num(p.target)}` : `по плану к сегодня — ${p.plan_text}`}</span></>}</div>
       </div>
       <div><span className={sigChip(p.signal)}>{p.signal.text}</span></div>
-      {bars && (
+      {p.bars && (
         <div>
-          <div className="bars sm" style={{ height: H + 18 }}><div className="goal" style={{ bottom: (p.target / max) * H }}><span>{num(p.target)}</span></div>
-            {bars.map((b) => <div key={b.start} className={"bar" + (b.current ? " cur" + (behind ? "" : " ok") : b.met ? "" : " miss")}><i style={{ height: ((b.value || 0) / max) * H }} /><b>{b.value === null ? "—" : num(b.value)}</b></div>)}</div>
-          <div className="blab sm">{bars.map((b) => <span key={b.start} className={b.current ? "cur" : ""}>{b.label}</span>)}</div>
+          <MiniBars g={p} />
           {p.kind === "rate" && <p className="help" style={{ marginTop: 8 }}>Выполнено {p.done_k} из {p.done_m}{p.streak ? ` · серия: ${p.streak} подряд` : ""}.</p>}
         </div>
       )}

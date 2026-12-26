@@ -109,6 +109,9 @@ API-сервер Hermes (127.0.0.1:8642) и webhook (127.0.0.1:8644), завод
   webhook (`X-Webhook-Signature-V2`) в Telegram без модели. В тихие часы ждёт их конца; отказ повторяет всё реже (1,
   2, 5, 15, 30, 60, 120 минут). В настройках — «Отправить пробное».
 - **Дайджесты** (`digest.py`, инструмент `digest`) и напоминания ко времени — см. «Дайджесты и напоминания (1.8.5)».
+- **Корневые сертификаты читаются один раз на процесс** (`hermes_client.tls()`, 1.9.2): httpx без готового `verify` читает их
+  на каждый вызов, даже для адреса без шифрования, — 0,1–0,4 с процессора, а в потоке ответа на это время вставал весь
+  Task Hub. Любой новый вызов Гермеса — с `verify=tls()`; следит `test_chat.py::test_certificates_read_once`.
 - **Проверки:** `backend/tests/fake_hermes.py` — поддельный Hermes с тем же API (поток, остановка, разрешение,
   задания, webhook, MCP-вызовы обратно); тесты `test_chat`, `test_proposals`, `test_notify_digest`; браузер —
   `node build/run.mjs chat` (`e2e/playwright.chat.config.ts`).
@@ -155,7 +158,7 @@ API-сервер Hermes (127.0.0.1:8642) и webhook (127.0.0.1:8644), завод
   `avatars`, `empty` (тексты пустого состояния, подписи кнопок, вставка списка, заглушка карточки).
 
 API реестров (`registry_routes.py`): `/api/registries` (список, заготовки, типы полей), `/api/registries/template`,
-`/api/registries/{id}` (+ `/fields`, `/records`, `/records/bulk`, `/views`, `/import/preview`, `/import`),
+`/api/registries/{id}` (+ `/fields`, `/records`, `/payments` — «История оплат» всех записей, `/records/bulk`, `/views`, `/import/preview`, `/import`),
 `/api/fields/{id}` (+ `/kind-preview?kind=`), `/api/records/{id}` (+ `/paid`), `/api/records/delete`,
 `/api/views/{id}`. Записи — `GET …/records?view=&q=&sort=&desc=&filters=[{field_id, op, value}]`.
 
@@ -585,8 +588,14 @@ settings.html (настойчивость); форма «+ Цель» и пра�
   низкое сенсорное) и ставит на `<html>` класс `is-phone`; `main.tsx` показывает `PhoneApp` вместо экранов компьютера.
   Узкое окно на компьютере тоже получает вид телефона; сменилась ширина — вид меняется сразу, адрес тот же.
 - **Свои экраны** (`frontend/src/phone`): «Мой день», карточка задачи, «Новая задача», «Запланированные», «Переносы»,
-  «Беклог и идеи», Гермес, «Ещё». Данные, разбор даты в названии (`when.ts`), разговор (`components/Chat`) и месяц
-  (`components/Month`) общие с компьютером.
+  «Беклог и идеи», Гермес, «Ещё», с 1.9.2 — «Оплаты» с балансами (`Payments.tsx`) и «Цели» с вехами (`Goals.tsx`,
+  `GoalForm.tsx`). Данные, разбор даты в названии (`when.ts`), разговор (`components/Chat`) и месяц (`components/Month`)
+  общие с компьютером.
+- **Правила и сохранение — в одном месте:** экраны телефона рисуют своё, а поля, проверки, запросы и тексты сообщений берут у
+  компьютерных страниц: `useGoalActs`, `useGoalValue`, `useMilestone` (`pages/Goals`), `useGoalForm` (`pages/GoalForm`),
+  `useFollow` (`components/Balances`). Меняется правило — меняется в обоих видах.
+- **Реестр на телефоне** (`/r/<id>`): у реестра с платежами и значками сервисов («Оплаты») — `Payments.tsx`, у остальных пока
+  таблица компьютера в одну колонку.
 - **Остальные разделы** — экран компьютера в одну колонку: `components/Shell` на телефоне рисует `phone/Shell.tsx`
   (`root` — виден список, `deep` — открытая запись, `card` — карточка записи реестра), правила — `.p-old` в `phone.css`.
 - **Адреса только телефона:** `/more`, `/hermes`, `/hermes/<о чём>` (`task:12`, `goal:3`, `article:5`, `registry:2`, `kb`…).
@@ -603,7 +612,7 @@ settings.html (настойчивость); форма «+ Цель» и пра�
 - **Чат стоит, прокручивается лента** (`.p-app.chat`, `useFeed` в `phone/Chat.tsx`): экран занимает ровно видимую часть, поле
   ввода — его нижняя строка. Лента держится конца разговора, пока её не пролистали вверх; под пальцем сама не едет. Поле ввода
   нельзя возвращать на прокручиваемую страницу: его пришлось бы двигать скриптом вслед за пальцем.
-- **Проверки:** `node build/run.mjs e2e-all` (в нём `phone`, `phone-chat`, `phone-keys` и `phone-safari`), `node build/run.mjs phone-fit` — прокрутка
+- **Проверки:** `node build/run.mjs e2e-all` (в нём `phone`, `phone-more` — разделы из «Ещё», `phone-chat`, `phone-keys` и `phone-safari`), `node build/run.mjs phone-fit` — прокрутка
   вбок, касание, размер текста, обрезка и контраст на 360, 390 и 430px в обеих темах; `node build/desktop-same.mjs` — экраны
   компьютера совпадают с прежней сборкой. `phone-keys` — сценарии клавиатуры и пальца на модели Safari (`e2e/tests/iphone.ts`:
   чем iPhone отличается от Chrome), `phone-safari` — они же без касаний в движке WebKit (`npx playwright install webkit`).

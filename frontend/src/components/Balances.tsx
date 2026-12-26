@@ -17,13 +17,13 @@ export function bmoney(v: number | null | undefined, unit: string): string {
   if (unit === "кредиты") return `${nf.format(v)}\u00a0кр.`;
   return `${nf.format(v)}${unit ? "\u00a0" + unit : ""}`;
 }
-const days = (n: number) => `${n} ${plural(n, "день", "дня", "дней")}`;
+export const days = (n: number) => `${n} ${plural(n, "день", "дня", "дней")}`;
 export const CHIPC: Record<string, string> = { "в норме": "teal", "ниже порога": "red", "ошибка проверки": "red", "нет ключа": "", "давно не обновляли": "amb" };
 const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(/\s/g, "").replace(",", ".")));
-const canCheck = (x: BalanceService) => x.provider !== "manual" && x.key_set;
+export const canCheck = (x: BalanceService) => x.provider !== "manual" && x.key_set;
 
 /** «сегодня, 08:00» / «23.12, 08:00» из «24.12.2026 08:00»; коротко — «в 08:00» / «23.12». */
-function checkedRu(s: string | null, today: string, short = false): string | null {
+export function checkedRu(s: string | null, today: string, short = false): string | null {
   if (!s) return null;
   const [d, t] = s.split(" ");
   const iso = d ? `${d.slice(6, 10)}-${d.slice(3, 5)}-${d.slice(0, 2)}` : "";
@@ -32,7 +32,7 @@ function checkedRu(s: string | null, today: string, short = false): string | nul
 }
 
 /** Подпись под балансом в списке «Все»: почему красное или сколько хватит. */
-function sub(x: BalanceService): { text: string; err?: boolean } {
+export function balSub(x: BalanceService): { text: string; err?: boolean } {
   if (x.state === "ошибка проверки") return { text: "ошибка проверки", err: true };
   if (x.state === "нет ключа") return { text: "ключ не задан" };
   if (x.state === "давно не обновляли") return { text: "давно не обновляли" };
@@ -46,7 +46,7 @@ function sub(x: BalanceService): { text: string; err?: boolean } {
 /** Ячейка «Баланс» в списке «Оплат». */
 export function BalCell({ x }: { x?: BalanceService }) {
   if (!x) return <span className="dash">—</span>;
-  const s = sub(x);
+  const s = balSub(x);
   return <span className={"bl" + (x.low ? " low" : "") + (s.err ? " err" : "")}><b>{bmoney(x.balance, x.unit)}</b><small>{s.text}</small></span>;
 }
 
@@ -92,7 +92,7 @@ export function BalanceRows({ items, sel, onSel, today, initials }: {
 }
 
 /** Столбики последних 14 показаний; ниже порога — красные. */
-function Spark({ items, threshold }: { items: { at: string; value: number }[]; threshold: number | null }) {
+export function Spark({ items, threshold }: { items: { at: string; value: number }[]; threshold: number | null }) {
   const pts = [...items].reverse().slice(-14);
   if (pts.length < 2) return null;
   const max = Math.max(...pts.map((p) => p.value), threshold ?? 0) || 1;
@@ -146,24 +146,23 @@ export function FollowPanel({ card }: { card: RecordCard }) {
 
 type Form = { provider: Provider; key: string; url: string; header: string; prefix: string; path: string; unit: string;
   threshold: string; days_threshold: string; topup: string; balance: string };
-const OPT_RU: Record<Provider, string> = { aitunnel: "AITUNNEL — баланс в ₽", kie: "KIE — баланс в кредитах", elysium: "ElysiumAI — баланс в $",
+export const OPT_RU: Record<Provider, string> = { aitunnel: "AITUNNEL — баланс в ₽", kie: "KIE — баланс в кредитах", elysium: "ElysiumAI — баланс в $",
   custom: "Свой сервис — по адресу проверки", manual: "Вручную — баланс вписываете сами" };
 const str = (v: number | null | undefined) => (v == null ? "" : String(v).replace(".", ","));
 
-/** «Следить за балансом»: подключение, ключ, порог, «Где пополнить». С ключом — сохранить и сразу проверить. */
-export function FollowForm({ card, cur, onDone }: { card: RecordCard; cur?: BalanceService; onDone: () => void }) {
+/** Поля «Следить за балансом» и сохранение — общие для карточки на компьютере и шторки на телефоне. */
+export function useFollow(card: RecordCard, cur: BalanceService | undefined, onDone: () => void) {
   const ui = useUi();
   const [d] = useData(api.balances);
   const [f, setF] = useState<Form>(() => ({ provider: cur?.provider || "aitunnel", key: "", url: cur?.url || "", header: cur?.header || "Authorization",
     prefix: cur?.prefix ?? "Bearer ", path: cur?.path || "balance", unit: cur?.unit || "", threshold: str(cur?.threshold),
     days_threshold: str(cur?.days_threshold), topup: cur?.topup || "", balance: str(cur?.balance) }));
   const [busy, setBusy] = useState(false);
-  if (!d) return <section className="panel" aria-label="Следить за балансом"><div className="pb"><div className="st" /></div></section>;
-  const prov = d.providers.find((p) => p.key === f.provider)!;
+  const prov = d?.providers.find((p) => p.key === f.provider);
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const pick = (p: Provider) => {
-    const np = d.providers.find((x) => x.key === p)!;
-    const oldTop = d.providers.find((x) => x.key === f.provider)?.topup || "";
+    const np = d!.providers.find((x) => x.key === p)!;
+    const oldTop = prov?.topup || "";
     setF({ ...f, provider: p, unit: cur && cur.provider === p ? cur.unit : np.unit, topup: !f.topup || f.topup === oldTop ? np.topup || "" : f.topup });
   };
   const custom = f.provider === "custom", manual = f.provider === "manual";
@@ -192,7 +191,16 @@ export function FollowForm({ card, cur, onDone }: { card: RecordCard; cur?: Bala
   const unfollow = async () => {
     try { await api.balanceUnfollow(card.id); ui.toast(`«${card.title}»: баланс больше не проверяется`, { undoLast: true }); onDone(); } catch (e) { ui.fail(e); }
   };
-  const where = custom ? "по адресу проверки" : `в ${prov.ru}`;
+  const safe = manual ? "Баланс вписываете сами — здесь или полем «Баланс». Через 30 дней без обновления — «давно не обновляли». Гермес видит баланс и порог."
+    : `Ключ хранится зашифрованным и уходит только ${custom ? "по адресу проверки" : `в ${prov?.ru}`}. Гермес видит баланс и порог, ключ — нет.`;
+  const keyHint = cur?.key_set && cur.provider === f.provider ? `задан …${cur.key_hint} — пусто, чтобы не менять` : "";
+  return { d, f, set, pick, custom, manual, busy, save, dropKey, unfollow, safe, keyHint };
+}
+
+/** «Следить за балансом»: подключение, ключ, порог, «Где пополнить». С ключом — сохранить и сразу проверить. */
+export function FollowForm({ card, cur, onDone }: { card: RecordCard; cur?: BalanceService; onDone: () => void }) {
+  const { d, f, set, pick, custom, manual, busy, save, dropKey, unfollow, safe, keyHint } = useFollow(card, cur, onDone);
+  if (!d) return <section className="panel" aria-label="Следить за балансом"><div className="pb"><div className="st" /></div></section>;
   return (
     <section className="panel" aria-label="Следить за балансом"><div className="ph"><b>{cur ? (manual ? "Баланс и порог" : "Ключ и подключение") : "Следить за балансом"}</b></div>
       <div className="pb balf">
@@ -211,7 +219,7 @@ export function FollowForm({ card, cur, onDone }: { card: RecordCard; cur?: Bala
         </>}
         {!manual && <div className="field"><label htmlFor="bf-key">Ключ API</label>
           <input id="bf-key" className="inp" type="password" autoComplete="off" spellCheck={false} value={f.key}
-            placeholder={cur?.key_set && cur.provider === f.provider ? `задан …${cur.key_hint} — пусто, чтобы не менять` : "вставьте ключ — он не будет виден после сохранения"} onChange={set("key")} /></div>}
+            placeholder={keyHint || "вставьте ключ — он не будет виден после сохранения"} onChange={set("key")} /></div>}
         {manual && <div className="fg">
           <div className="field"><label htmlFor="bf-bal">Баланс сейчас</label><input id="bf-bal" className="inp num" inputMode="decimal" value={f.balance} onChange={set("balance")} /></div>
           <div className="field"><label htmlFor="bf-unit">Единица</label><input id="bf-unit" className="inp" value={f.unit} maxLength={20} placeholder="₽, $, кредиты" onChange={set("unit")} /></div>
@@ -221,8 +229,7 @@ export function FollowForm({ card, cur, onDone }: { card: RecordCard; cur?: Bala
           <div className="field"><label htmlFor="bf-days">Порог, дней</label><input id="bf-days" className="inp num" inputMode="numeric" value={f.days_threshold} placeholder="не задан" onChange={set("days_threshold")} /></div>
         </div>
         <div className="field"><label htmlFor="bf-top">Где пополнить</label><input id="bf-top" className="inp" value={f.topup} placeholder="https://…" onChange={set("topup")} /></div>
-        <div className="safe"><Icon n="lock" />{manual ? "Баланс вписываете сами — здесь или полем «Баланс». Через 30 дней без обновления — «давно не обновляли». Гермес видит баланс и порог."
-          : `Ключ хранится зашифрованным и уходит только ${where}. Гермес видит баланс и порог, ключ — нет.`}</div>
+        <div className="safe"><Icon n="lock" />{safe}</div>
         <div className="btns">
           <button className="btn sm pri" disabled={busy} onClick={save}>{!manual && f.key.trim() ? "Сохранить и проверить" : "Сохранить"}</button>
           <button className="btn sm" onClick={onDone}>Отмена</button>

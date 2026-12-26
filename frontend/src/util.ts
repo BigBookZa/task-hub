@@ -40,6 +40,8 @@ export const longDay = (iso: string) => {
 export const shortDay = (iso: string) => iso.slice(8, 10) + "." + iso.slice(5, 7);
 /** «пт, 25.12» */
 export const wdShort = (iso: string) => `${WD[parseDay(iso).getUTCDay()].replace(/^./, (c) => c.toUpperCase())}, ${shortDay(iso)}`;
+const WD_FULL = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
+export const wdFull = (iso: string) => WD_FULL[parseDay(iso).getUTCDay()];
 /** «22–26.12» или «21.12» */
 export const range = (a: string | null, b: string | null) => {
   if (!a) return "";

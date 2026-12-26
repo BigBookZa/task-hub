@@ -29,6 +29,7 @@ from starlette.routing import Mount, Route
 
 KEY = os.environ.get("FAKE_HERMES_KEY", "fake-key")
 HOOK_SECRET = os.environ.get("FAKE_HOOK_SECRET", "fake-hook-secret")
+TLS = httpx.create_ssl_context()  # один на процесс: иначе httpx читает сертификаты на каждый вызов
 
 # hook_error — текст отказа webhook (Hermes отвечает 502, когда Telegram не принял сообщение); пусто — доставляет
 STATE: dict = {"sessions": {}, "runs": {}, "jobs": {}, "webhooks": [], "calls": [], "hook_error": ""}
@@ -83,10 +84,10 @@ def _mcp(name: str, args: dict) -> dict:
         return {"skipped": True}
     h = {"authorization": f"Bearer {token}", "accept": "application/json, text/event-stream",
          "content-type": "application/json"}
-    httpx.post(url + "/mcp", headers=h, json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+    httpx.post(url + "/mcp", headers=h, timeout=20, verify=TLS, json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "fake-hermes", "version": "1"}}})
     r = httpx.post(url + "/mcp", headers=h, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call",
-                                                  "params": {"name": name, "arguments": args}}, timeout=20)
+                                                  "params": {"name": name, "arguments": args}}, timeout=20, verify=TLS)
     return r.json()
 
 
@@ -95,7 +96,7 @@ def _plugin(events: list[dict]) -> None:
     if url:
         try:
             httpx.post(url + "/api/hermes/events", headers={"authorization": f"Bearer {token}"},
-                       json={"events": events}, timeout=5)
+                       json={"events": events}, timeout=5, verify=TLS)
         except httpx.HTTPError:
             pass
 

@@ -484,6 +484,24 @@ def topups(rec: Record) -> list[dict]:
     return out
 
 
+def topup_log(db: Session, rid: int) -> list[dict]:
+    """Пополнения для общей «Истории оплат». Только сервисы без суммы и даты платежа: у остальных те же деньги уже
+    записаны отметкой «Оплачено»."""
+    fields = R.fields_of(db, rid)
+    money, rem = R.pay_fields(fields)
+    ids = followed_ids(db, rid)
+    out = []
+    for rec in db.scalars(select(Record).where(Record.id.in_(ids))):
+        d = rec.data or {}
+        if (money and d.get(str(money.id))) or (rem and (d.get(str(rem.id)) or {}).get("date")):
+            continue
+        raw = (rec.meta or {}).get("topups") or []
+        for x, t in zip(raw, topups(rec)):
+            out.append({**t, "record_id": rec.id, "title": R.rec_title(fields, rec),
+                        "sum": round(x["to"] - x["from"], 2) if x.get("unit") == "₽" else 0.0})
+    return out
+
+
 def evaluate(db: Session, rec: Record, fm: dict, src: ServiceSource | None) -> str:
     """Пороги по текущему балансу записи: задача и сообщение на срабатывание, автозакрытие при восстановлении."""
     from .notices import add as add_notice

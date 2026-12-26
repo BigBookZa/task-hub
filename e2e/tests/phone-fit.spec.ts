@@ -4,6 +4,7 @@
 // Отдельный гейт: node build/run.mjs phone-fit (части идут одновременно).
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { fit } from "./fit";
+import { get, wallet } from "./touch";
 
 type Screen = [string, () => Promise<unknown>];
 const SHOTS = "test-results/shots-phone";
@@ -26,8 +27,8 @@ const at = (iso: string, n: number) => new Date(Date.parse(iso + "T00:00:00Z") +
 function kit(page: Page) {
   const go = async (path: string) => {
     await page.goto(path);
-    // открытая запись реестра занимает весь экран, список под ней спрятан
-    await page.locator(/[?&](rec|new)=/.test(path) ? ".p-app .rcard" : ".p-app main").first().waitFor();
+    // у реестров без своего экрана открытая запись занимает весь экран, список под ней спрятан
+    await page.locator(/[?&](rec|new)=/.test(path) ? ".p-app .rcard,.p-app main.p-serv,.p-app .p-empty,.p-sheet" : ".p-app main").first().waitFor();
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   };
   const tap = (name: string | RegExp) => page.getByRole("button", { name }).first().tap();
@@ -113,11 +114,102 @@ test("свои экраны: карточка задачи и Гермес — �
   ], true, "demo");
 });
 
+test("положительный контроль: замер ловит нарочные ошибки", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  await kit(page).go("/");
+  expect(await fit(page, "день")).toEqual([]);
+  await page.evaluate(() => {
+    document.querySelector("main")!.insertAdjacentHTML("afterbegin", '<div style="width:900px;height:4px"></div><button style="height:20px;font-size:10px">мелкая</button><p style="color:#ccc">бледная строка</p><p style="width:60px;overflow:hidden;white-space:nowrap">обрезанная длинная строка</p>');
+  });
+  const found = (await fit(page, "день")).join("\n");
+  for (const re of [/за краем экрана/, /касание меньше 44/, /текст 10px/, /обрезано: .*обрезанная/, /light: бледный текст .*бледная/]) expect(found).toMatch(re);
+});
+
+test("свои экраны: оплаты и балансы — с данными", async ({ page, request }) => {
+  await request.post("/api/dev/reset", { data: { demo: true } });
+  const id = (await get(request, "/api/registries")).items.find((r: { name: string }) => r.name === "Оплаты").id;
+  const p = `/r/${id}`, w = await wallet();
+  try {
+    const add = async (data: object) => (await (await request.post("/api/balances", { data })).json()).record_id as number;
+    const ai = await add({ name: "AITUNNEL, модели для Гермеса и конвейера", provider: "custom", url: w.url, path: "wallet.rub", unit: "₽", key: "sk-fit-0000wxyz", threshold: 500, days_threshold: 7, topup: "https://example.com/topup" });
+    const kie = await add({ name: "KIE", provider: "manual", unit: "кредиты", balance: 1234860, threshold: 1000 });
+    const { rows } = await get(request, `/api/registries/${id}/records`);
+    const vps = rows.find((r: { title: string }) => r.title.startsWith("VPS")).id;
+    // у VPS и платёж, и баланс; ответ сервиса — ошибка
+    const bad = await request.post(`/api/records/${vps}/balance`, { data: { provider: "custom", url: w.url, path: "wallet.none", unit: "₽", key: "sk-fit-0001wxyz", threshold: 100 } });
+    expect(bad.status(), await bad.text()).toBe(200);
+    const { tap, steps } = kit(page);
+    const edit = "Сумма, дата и напоминание";
+    await run(page, [
+      ["оплаты", steps(p)],
+      ["балансы", steps(p + "?tab=bal")],
+      ["история оплат", steps(p + "?tab=log")],
+      ["новая оплата", steps(p, "Запись")],
+      ["новая оплата: период", steps(p, "Запись", /^Период/)],
+      ["новая оплата: другой срок", steps(p, "Запись", "другой срок")],
+      ["оплата и баланс", steps(`${p}?rec=${vps}`)],
+      ["оплата: история изменений", steps(`${p}?rec=${vps}`, "История изменений")],
+      ["оплата: ещё", steps(`${p}?rec=${vps}`, "Ещё действия")],
+      ["оплата: сумма", steps(`${p}?rec=${vps}`, edit)],
+      ["оплата: название", steps(`${p}?rec=${vps}`, "Ещё действия", "Название и описание")],
+      ["баланс", steps(`${p}?rec=${ai}`)],
+      ["баланс: ключ", steps(`${p}?rec=${ai}`, "Ключ, порог и подключение")],
+      ["баланс: подключение", async () => { await steps(`${p}?rec=${ai}`, "Ключ, порог и подключение")(); await tap(/^Подключение/); }],
+      ["баланс вручную", steps(`${p}?rec=${kie}`)],
+      ["баланс вручную: вписать", steps(`${p}?rec=${kie}`, "Вписать баланс")],
+      ["нет записи", steps(p + "?rec=999999")],
+    ], true, "demo");
+  } finally { await w.close(); }
+});
+
+/** Адреса целей демо-данных по виду. */
+async function goalPaths(r: APIRequestContext) {
+  await r.post("/api/dev/reset", { data: { demo: true } });
+  const goals = (await get(r, "/api/goals")).goals as { id: number; kind: string }[];
+  return (kind: string) => `/goals/${goals.find((x) => x.kind === kind)!.id}`;
+}
+
+test("свои экраны: цели — с данными", async ({ page, request }) => {
+  const g = await goalPaths(request);
+  const { steps } = kit(page);
+  await run(page, [
+    ["цели", steps("/goals")],
+    ["цель: накопить", steps(g("accum"), "Откуда значение", /^Правила расчёта/, "Откуда даты", "Строка в утреннем дайджесте")],
+    ["цель: темп", steps(g("rate"))],
+    ["цель: уровень", steps(g("level"))],
+    ["цель: результат", steps(g("result"))],
+    ["цель: значение", steps(g("accum"), "Внести значение")],
+    ["цель: ещё", steps(g("rate"), "Ещё действия")],
+    ["цель: удалить", steps(g("accum"), "Ещё действия", "Удалить цель")],
+    ["нет цели", steps("/goals/999999")],
+  ], true, "demo");
+});
+
+test("свои экраны: веха и форма цели — с данными", async ({ page, request }) => {
+  const g = await goalPaths(request);
+  const ms = (await get(request, `/api${g("accum")}`)).milestones[0].id;
+  const { steps } = kit(page);
+  const kind = (re: RegExp, ...then: (string | RegExp)[]) => async () => { await steps("/goals/new")(); await page.getByRole("radio", { name: re }).tap(); for (const n of then) await kit(page).tap(n); };
+  await run(page, [
+    ["веха", steps(`${g("accum")}/m/${ms}`)],
+    ["веха: привязать", steps(`${g("accum")}/m/${ms}`, "Привязать")],
+    ["новая веха по реестру", async () => { await steps(`${g("accum")}/m/new`)(); await page.getByRole("group", { name: "Чем меряем" }).getByRole("button", { name: "По реестру" }).tap(); }],
+    ["новая цель", steps("/goals/new", "Направление и начало", "Откуда значение")],
+    ["новая цель: темп по реестру", async () => { await kind(/Держать темп/, /^Откуда значение/, /^Как считать/)(); await page.locator(".p-sheet .p-li").nth(1).tap(); await page.getByLabel("Название").fill("Посты"); await page.getByLabel("Сколько").fill("30"); await page.getByTestId("goal-preview").waitFor(); }],
+    ["новая цель: доля в реестре", async () => { await kind(/Держать уровень/, /^Откуда значение/, /^Как считать/)(); await page.locator(".p-sheet .p-li").nth(2).tap(); }],
+    ["новая цель: вехи", kind(/Результат по вехам/)],
+    ["правка цели", steps(g("level") + "/edit", /^Откуда значение/)],
+  ], true, "demo");
+});
+
 test("свои экраны: пусто", async ({ page, request }) => {
   await request.post("/api/dev/reset", { data: { demo: false } });
   await request.post("/api/dev/hermes/reset");
   const t = await (await request.post("/api/tasks", { data: { title: "Голая задача без ничего с длинным названием, которое переносится на две строки", day: null } })).json();
   await request.post(`/api/tasks/${t.id}/archive`);
+  const pay = (await (await request.post("/api/registries/template", { data: { key: "payments" } })).json()).id as number;
+  const one = await (await request.post("/api/goals", { data: { name: "Закрытая цель с длинным названием, которое переносится", kind: "level", target: 80 } })).json();
+  await request.post(`/api/goals/${one.id}/close`, { data: { reached: false } });
   const { steps } = kit(page);
   await run(page, [
     ["день", steps("/")],
@@ -133,6 +225,10 @@ test("свои экраны: пусто", async ({ page, request }) => {
     ["нет задачи", steps("/task/999999")],
     ["чат", steps("/hermes")],
     ["ещё", steps("/more")],
+    ["оплаты", steps(`/r/${pay}`)],
+    ["цели", steps("/goals", "Закрытые цели, 1")],
+    ["закрытая цель", steps(`/goals/${one.id}`)],
+    ["новая цель", steps("/goals/new", /^Откуда значение/)],
   ], true, "empty");
 });
 
@@ -140,32 +236,20 @@ for (const state of ["demo", "empty"] as const) {
   test(`остальные разделы не прокручиваются вбок: ${state}`, async ({ page, request }) => {
     await request.post("/api/dev/reset", { data: { demo: state === "demo" } });
     const { go } = kit(page);
-    const paths = ["/goals", "/goals/new", "/chains", "/templates", "/types", "/journal", "/kb", "/kb?tab=quick", "/kb?tab=comments", "/kb/new", "/registries/new", "/settings", "/settings/telegram"];
+    const paths = ["/chains", "/templates", "/types", "/journal", "/kb", "/kb?tab=quick", "/kb?tab=comments", "/kb/new", "/registries/new", "/settings", "/settings/telegram"];
     if (state === "empty") for (const key of ["accounts", "payments"]) await request.post("/api/registries/template", { data: { key } });
-    const get = async (p: string) => (await request.get(p)).json();
-    for (const g of (await get("/api/goals")).goals) paths.push(`/goals/${g.id}`, `/goals/${g.id}/edit`);
-    const kb = await get("/api/kb");
+    const kb = await get(request, "/api/kb");
     const art = [...kb.guide, ...kb.quick].find((x: { title: string }) => x.title.includes("SIM"));
     if (art) paths.push(`/kb/${art.id}`, `/kb/${art.id}/edit`, `/kb/${art.id}/compare`);
-    for (const r of (await get("/api/registries")).items) {
-      paths.push(`/r/${r.id}`, `/r/${r.id}/fields`, `/r/${r.id}?new=1`);
-      const rec = (await get(`/api/registries/${r.id}/records`)).rows[0];
+    for (const r of (await get(request, "/api/registries")).items) {
+      paths.push(`/r/${r.id}/fields`);
+      if (r.name === "Оплаты") continue; // свой экран — в проверке «оплаты и балансы»
+      paths.push(`/r/${r.id}`, `/r/${r.id}?new=1`);
+      const rec = (await get(request, `/api/registries/${r.id}/records`)).rows[0];
       if (rec) paths.push(`/r/${r.id}/board`, `/r/${r.id}?rec=${rec.id}`);
     }
-    const one = async (kind: string) => (await get(`/api/${kind}`));
-    const chains = await one("chains"), chain = (chains.items || chains)[0];
+    const chains = await get(request, "/api/chains"), chain = (chains.items || chains)[0];
     if (chain) paths.push(`/chains/${chain.id}`);
     await run(page, paths.map((p): Screen => [p, () => go(p)]), false, state);
   });
 }
-
-test("положительный контроль: замер ловит нарочные ошибки", async ({ page, request }) => {
-  await request.post("/api/dev/reset", { data: { demo: true } });
-  await kit(page).go("/");
-  expect(await fit(page, "день")).toEqual([]);
-  await page.evaluate(() => {
-    document.querySelector("main")!.insertAdjacentHTML("afterbegin", '<div style="width:900px;height:4px"></div><button style="height:20px;font-size:10px">мелкая</button><p style="color:#ccc">бледная строка</p><p style="width:60px;overflow:hidden;white-space:nowrap">обрезанная длинная строка</p>');
-  });
-  const found = (await fit(page, "день")).join("\n");
-  for (const re of [/за краем экрана/, /касание меньше 44/, /текст 10px/, /обрезано: .*обрезанная/, /light: бледный текст .*бледная/]) expect(found).toMatch(re);
-});

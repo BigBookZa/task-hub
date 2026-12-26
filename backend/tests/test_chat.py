@@ -168,3 +168,19 @@ def test_same_titles_and_reused_id(hclient, fake_hermes):
     # новая задача на месте удалённой не видит её историю: в чате одно своё сообщение
     items = hclient.get("/api/chat", params={"task_id": c["id"]}).json()["items"]
     assert [i["text"] for i in items if i.get("kind") == "msg" and i["role"] == "me"] == ["привет"]
+
+
+def test_certificates_read_once(hclient, monkeypatch):
+    """Сертификаты читаются с диска один раз на процесс, а не на каждый вызов Гермеса: это 0,1–0,3 с процессора,
+    и под нагрузкой чат отвечал по нескольку секунд (26.12.2026)."""
+    import ssl
+
+    reads = []
+    real = ssl.create_default_context
+    monkeypatch.setattr(ssl, "create_default_context", lambda *a, **k: reads.append(1) or real(*a, **k))
+    t = task(hclient)
+    hclient.post("/api/chat", json={"task_id": t["id"], "text": "что тут осталось?"})
+    hclient.get("/api/chat/stream", params={"task_id": t["id"]})
+    for _ in range(3):
+        assert hclient.get("/api/chat", params={"task_id": t["id"]}).json()["error"] is None
+    assert len(reads) <= 1

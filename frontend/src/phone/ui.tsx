@@ -8,7 +8,7 @@ import { api, net, notify, type Calendar } from "../api";
 import { Icon } from "../components/Icon";
 import { gridDays, monthOf, MonthGrid, MonthHead, shiftMonth, type DayMark } from "../components/Month";
 import { useData } from "../components/ui";
-import { addDays, wdShort } from "../util";
+import { addDays, wdFull, wdShort } from "../util";
 import { IPHONE } from "./usePhone";
 
 /** Что умеет оболочка: открыть «Новую задачу» — на день, без даты (null) или на день экрана (без аргумента). */
@@ -158,7 +158,76 @@ export function PickSheet<T extends string | number | null>({ title, sub, items,
   );
 }
 
+/** Поле формы с выбором из списка: значение на виду, по касанию — шторка. */
+export function Choice<T extends string | number | null>({ label, items, value, onPick, empty = "Выберите", off }: {
+  label: string; items: { v: T; label: string; note?: string }[]; value: T; onPick: (v: T) => void; empty?: string; off?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const cur = items.find((i) => i.v === value);
+  return (
+    <div className="field"><span aria-hidden="true">{label}</span>
+      <button type="button" className="inp p-slc" aria-haspopup="dialog" aria-label={`${label}: ${cur?.label || "не выбрано"}`} disabled={off} onClick={() => setOpen(true)}><span className={cur ? "" : "muted"}>{cur?.label || empty}</span><Icon n="chev" /></button>
+      {open && <PickSheet title={label} items={items} value={value} onPick={onPick} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+/** Строка с выключателем. */
+export function Toggle({ label, note, on, off, onFlip }: { label: string; note?: ReactNode; on: boolean; off?: boolean; onFlip: () => void }) {
+  return (
+    <div className="p-kv"><span>{label}{note && <small>{note}</small>}</span>
+      <button type="button" className={"tog" + (on ? " on" : "")} role="switch" aria-checked={on} aria-label={label} disabled={off} onClick={onFlip} /></div>
+  );
+}
+
+/** Переключатель в одну строку: «день · неделю · месяц». */
+export function Seg<T extends string>({ label, items, value, onPick }: { label: string; items: [T, string, boolean?][]; value: T; onPick: (v: T) => void }) {
+  return (
+    <div className="field"><span aria-hidden="true">{label}</span>
+      <div className="seg" role="group" aria-label={label}>{items.map(([v, t, off]) => <button key={v} type="button" className={v === value ? "on" : ""} aria-pressed={v === value} disabled={off} onClick={() => onPick(v)}>{t}</button>)}</div></div>
+  );
+}
+
+/** Строка, которая раскрывается под собой. */
+export function Fold({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="p-li p-fold" aria-expanded={open} onClick={() => setOpen(!open)}><span className="p-x"><b>{title}</b>{sub && <small>{sub}</small>}</span><Icon n="chev" /></button>
+      {open && <div className="p-pad p-in">{children}</div>}
+    </>
+  );
+}
+
+/** Шторка с одним полем и «Сохранить». Не сохранилось — остаётся открытой, набранное на месте. */
+export function TextSheet({ title, sub, value, rows, placeholder, button = "Сохранить", empty = !!value, onSave, onClose }: {
+  title: string; sub?: string; value: string; rows: number; placeholder: string; button?: string; /** можно сохранить пустым */ empty?: boolean;
+  onSave: (v: string) => Promise<boolean>; onClose: () => void;
+}) {
+  const [text, setText] = useState(value);
+  const [busy, setBusy] = useState(false);
+  const save = async () => { setBusy(true); if (await onSave(text.trim())) onClose(); else setBusy(false); };
+  return (
+    <Sheet title={title} sub={sub} onClose={onClose}>
+      <div className="p-pad">
+        <Grow className="inp" autoFocus rows={rows} max={300} value={text} placeholder={placeholder} aria-label={title} onChange={(e) => setText(e.target.value)} />
+        <button className="btn pri wide p-go" disabled={busy || (!text.trim() && !empty)} onClick={save}>{button}</button>
+      </div>
+    </Sheet>
+  );
+}
+
 // ---------- дни ----------
+
+/** Дата формы: «вторник, 01.06.2027», по касанию — выбор даты самого телефона: до срока через год в нём ближе, чем листать месяцы. */
+export function DateField({ id, value, label, empty = "не задана", short, onPick }: { id: string; value: string | null; label: string; empty?: string; /** без дня недели */ short?: boolean; onPick: (iso: string | null) => void }) {
+  return (
+    <span className="p-date">
+      <span className="inp p-slc" aria-hidden="true"><span className={value ? "num" : "muted"}>{value ? `${short ? "" : `${wdFull(value)}, `}${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}` : empty}</span><Icon n="planned" /></span>
+      <input id={id} type="date" value={value || ""} aria-label={label} onChange={(e) => onPick(e.target.value || null)} />
+    </span>
+  );
+}
 
 /** Точки дня: открытые (красная — ждёт другую), сделанные, платёж. */
 export function markOf(cal: Calendar | undefined, iso: string): DayMark | undefined {

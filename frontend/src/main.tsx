@@ -70,11 +70,6 @@ async function boot() {
 // Разделы, у которых на телефоне пока тот же экран, что на компьютере, — в одну колонку.
 const sections = (
   <>
-    <Route path="/goals" element={<Goals />} />
-    <Route path="/goals/new" element={<GoalForm />} />
-    <Route path="/goals/:id" element={<Goals />} />
-    <Route path="/goals/:id/edit" element={<GoalForm />} />
-    <Route path="/goals/:id/m/:mid" element={<Goals />} />
     <Route path="/chains" element={<Chains />} />
     <Route path="/chains/:id" element={<Chains />} />
     <Route path="/templates" element={<Templates />} />
@@ -88,7 +83,6 @@ const sections = (
     <Route path="/kb/:id/edit" element={<KbEdit />} />
     <Route path="/kb/:id/compare" element={<KbCompare />} />
     <Route path="/registries/new" element={<RegistryNew />} />
-    <Route path="/r/:id" element={<RegistryPage mode="table" />} />
     <Route path="/r/:id/board" element={<RegistryPage mode="board" />} />
     <Route path="/r/:id/fields" element={<RegistryPage mode="fields" />} />
     <Route path="/settings" element={<Settings />} />
@@ -114,6 +108,12 @@ function App() {
         <Route path="/planned" element={<Planned />} />
         <Route path="/carry" element={<Carry />} />
         <Route path="/backlog" element={<Backlog />} />
+        <Route path="/goals" element={<Goals />} />
+        <Route path="/goals/new" element={<GoalForm />} />
+        <Route path="/goals/:id" element={<Goals />} />
+        <Route path="/goals/:id/edit" element={<GoalForm />} />
+        <Route path="/goals/:id/m/:mid" element={<Goals />} />
+        <Route path="/r/:id" element={<RegistryPage mode="table" />} />
         {sections}
         <Route path="/more" element={<Navigate to="/" replace />} />
         <Route path="/hermes" element={<Navigate to="/" replace />} />

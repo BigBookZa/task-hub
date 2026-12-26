@@ -7,7 +7,7 @@ function Card({ title, sub, children }: { title: string; sub: string; children: 
   return (
     <main className="auth">
       <div className="auth-card">
-        <div className="auth-brand"><img src="/favicon.svg" alt="" width={28} height={28} /><span>Task Hub</span></div>
+        <div className="auth-brand"><i /><span>Task Hub</span></div>
         <h1>{title}</h1>
         <p className="auth-sub">{sub}</p>
         {children}

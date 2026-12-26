@@ -4,6 +4,7 @@
 // Поднимает свой Task Hub (8798) с демо-данными и поддельный Hermes (8799); оба гасит по номеру процесса. Запустить
 // несколько сразу — у каждого свой SHOT_PORT.
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -20,7 +21,11 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskhub-shot-'));
 const out = path.join(root, 'build', 'tmp', 'app');
 fs.mkdirSync(out, { recursive: true });
 
-const env = { ...process.env, PYTHONIOENCODING: 'utf-8' };
+// пробный сервис с балансом: ключ в демо-данных — выдуманный, наружу ничего не уходит
+const probe = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ balance: 312 })); });
+await new Promise((ok) => probe.listen(0, '127.0.0.1', ok));
+
+const env = { ...process.env, PYTHONIOENCODING: 'utf-8', TASKHUB_SECRET_KEY: Buffer.from('shot-only-not-a-real-key-32-byte').toString('base64url'), TASKHUB_BALANCE_ALLOW_LOCAL: '1' };
 const run = (args, extra) => spawn(py, ['-m', 'uvicorn', ...args, '--log-level', 'warning'], { cwd: path.join(root, 'backend'), env: { ...env, ...extra }, stdio: ['ignore', 'ignore', 'inherit'] });
 const kids = [
   run(['fake_hermes:app', '--app-dir', 'tests', '--port', String(PORT + 1)], { FAKE_TASKHUB_URL: HUB, FAKE_TASKHUB_TOKEN: 'e2e' }),
@@ -46,6 +51,14 @@ try {
   const reg = (n) => regs.find((r) => r.name === n)?.id;
   const art = kb.guide.find((x) => /SIM/.test(x.title)) || kb.guide[0];
   const chains = await j('/api/chains').then((x) => x.items || x);
+  const goal = (kind) => goals.find((g) => g.kind === kind)?.id;
+  const pay = '/r/' + reg('Оплаты');
+  // балансы: с ключом (ниже порога) и вписанный вручную
+  const ai = await j('/api/balances', { name: 'AITUNNEL', provider: 'custom', url: `http://127.0.0.1:${probe.address().port}/bal`, path: 'balance', unit: '₽', key: 'sk-shot-0000wxyz', threshold: 500, days_threshold: 7, topup: 'https://example.com/topup' });
+  await j('/api/balances', { name: 'KIE', provider: 'manual', unit: 'кредиты', balance: 4860, threshold: 1000 });
+  const rows = (await j(`/api/registries/${reg('Оплаты')}/records`)).rows;
+  const vps = rows.find((r) => /VPS/.test(r.title)).id;
+  const gm = (await j('/api/goals/' + goal('accum'))).milestones;
 
   br = await chromium.launch();
   const ctx = await br.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, locale: 'ru-RU', timezoneId: 'Asia/Yekaterinburg', serviceWorkers: 'block' });
@@ -91,14 +104,42 @@ try {
     ['task-foot', '', () => go('/task/' + task.id)],
     ['more', 'more', () => go('/more')],
     ['more-low', '', async () => { await go('/more'); await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['pay', 'payments', () => go(pay)],
+    ['pay-low', '', async () => { await go(pay); await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['pay-bal', 'payments-tab-bal', () => go(pay + '?tab=bal')],
+    ['pay-log', '', () => go(pay + '?tab=log')],
+    ['pay-add', 'payments-sheet-add', async () => { await go(pay); await btn('Запись'); }],
+    ['pay-sub', 'payment-sub', () => go(`${pay}?rec=${vps}`)],
+    ['pay-sub-low', '', async () => { await go(`${pay}?rec=${vps}`); await btn('История изменений'); await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['pay-sub-sum', 'payment-sub-sheet-pay', async () => { await go(`${pay}?rec=${vps}`); await btn('Сумма, дата и напоминание'); }],
+    ['pay-sub-more', '', async () => { await go(`${pay}?rec=${vps}`); await btn('Ещё действия'); }],
+    ['pay-sub-name', '', async () => { await go(`${pay}?rec=${vps}`); await btn('Ещё действия'); await btn('Название и описание'); }],
+    ['pay-ai', 'payment', () => go(`${pay}?rec=${ai.record_id}`)],
+    ['pay-ai-key', 'payment-sheet-key', async () => { await go(`${pay}?rec=${ai.record_id}`); await btn('Ключ, порог и подключение'); }],
+    ['goals', 'goals', () => go('/goals')],
+    ['goal', 'goal', () => go('/goals/' + goal('accum'))],
+    ['goal-low', '', async () => { await go('/goals/' + goal('accum')); await btn('Откуда значение'); await btn(/Правила расчёта/); await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['goal-rate', '', () => go('/goals/' + goal('rate'))],
+    ['goal-level', '', () => go('/goals/' + goal('level'))],
+    ['goal-result', '', () => go('/goals/' + goal('result'))],
+    ['goal-val', 'goal-sheet-val', async () => { await go('/goals/' + goal('accum')); await btn('Внести значение'); }],
+    ['goal-more', '', async () => { await go('/goals/' + goal('rate')); await btn('Ещё действия'); }],
+    ['goal-del', 'goal-sheet-del', async () => { await go('/goals/' + goal('accum')); await btn('Ещё действия'); await btn('Удалить цель'); }],
+    ['goal-new', 'goal-new', async () => { await go('/goals/new'); await pg.getByLabel('Название').fill('Подушка 600 тыс.'); await pg.getByLabel('Сколько').fill('600 000'); await pg.getByLabel('Единица').fill('₽'); await pg.getByLabel('Срок цели').fill('2027-06-01'); await pg.waitForTimeout(500); }],
+    ['goal-new-low', '', async () => { await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['goal-new-res', '', async () => { await go('/goals/new'); await pg.getByRole('radio', { name: /Результат по вехам/ }).click(); await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['goal-edit', '', async () => { await go(`/goals/${goal('level')}/edit`); await btn(/Откуда значение/); await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['ms', 'milestone', () => go(`/goals/${goal('accum')}/m/${(gm.find((m) => m.measure) || gm[0]).id}`)],
+    ['ms-low', '', async () => { await pg.evaluate(() => window.scrollTo(0, 9999)); }],
+    ['ms-new', '', () => go(`/goals/${goal('accum')}/m/new`)],
+    ['ms-link', '', async () => { await btn('Привязать'); }],
     ['offline', 'day-state-offline', async () => { await go('/'); await ctx.setOffline(true); await pg.getByRole('button', { name: /Отметить готовой/ }).first().click(); await pg.getByText('Нет связи', { exact: true }).waitFor(); }, () => ctx.setOffline(false)],
     ['strip', 'status', async () => { await go('/'); await j('/api/hermes/events', { events: [{ type: 'start', job: 'tg1', source: 'telegram', title: 'собери мне день' }] }, HUB, { authorization: 'Bearer e2e' }).catch((e) => console.log(String(e))); await quiet(); }],
   ];
   const OLD = [
-    ['goals', '/goals'], ['goal', '/goals/' + goals[0]?.id], ['goal-2', '/goals/' + goals[1]?.id], ['goal-3', '/goals/' + goals[2]?.id], ['goal-4', '/goals/' + goals[3]?.id], ['goal-new', '/goals/new'], ['goal-edit', `/goals/${goals[0]?.id}/edit`],
     ['chains', '/chains'], ['chain', '/chains/' + chains[0]?.id], ['templates', '/templates'], ['types', '/types'], ['journal', '/journal'],
     ['kb', '/kb'], ['kb-quick', '/kb?tab=quick'], ['kb-comments', '/kb?tab=comments'], ['article', '/kb/' + art.id], ['article-edit', `/kb/${art.id}/edit`], ['article-compare', `/kb/${art.id}/compare`], ['kb-new', '/kb/new'],
-    ['reg-new', '/registries/new'], ['reg-acc', '/r/' + reg('Аккаунты')], ['reg-acc-board', `/r/${reg('Аккаунты')}/board`], ['reg-acc-fields', `/r/${reg('Аккаунты')}/fields`], ['reg-proxy', '/r/' + reg('Прокси')], ['reg-pay', '/r/' + reg('Оплаты')],
+    ['reg-new', '/registries/new'], ['reg-acc', '/r/' + reg('Аккаунты')], ['reg-acc-board', `/r/${reg('Аккаунты')}/board`], ['reg-acc-fields', `/r/${reg('Аккаунты')}/fields`], ['reg-proxy', '/r/' + reg('Прокси')],
     ['settings', '/settings'], ['telegram', '/settings/telegram'],
   ].map(([n, p]) => [n, '', () => go(p)]);
 
@@ -124,19 +165,20 @@ try {
     const mf = m && path.join(root, 'build', 'tmp', 'phone', `${m}-${theme}.png`);
     return [...(mf && fs.existsSync(mf) ? [[`макет ${m}`, mf]] : []), [n, path.join(out, `${n}-${theme}.png`)]];
   });
-  for (const f of fs.readdirSync(out).filter((f) => f.startsWith(`list-${part}-${theme}`))) fs.unlinkSync(path.join(out, f));
+  for (const f of fs.readdirSync(out).filter((f) => f.startsWith(`list-${part}-${theme}-${only}`))) fs.unlinkSync(path.join(out, f));
   const per = 4;
   const sheet = await br.newPage({ viewport: { width: per * 402 + 12, height: 836 } });
   let n = 0;
   for (let i = 0; i < cells.length; i += per) {
     const part4 = cells.slice(i, i + per);
     await sheet.setContent(`<body style="margin:0;background:#888;font:600 15px sans-serif;display:flex;align-items:flex-start;gap:12px;padding:0 12px 6px">${part4.map(([t, f]) => `<div><div style="height:30px;line-height:30px;color:#fff">${t}</div><img src="data:image/png;base64,${fs.readFileSync(f).toString('base64')}"></div>`).join('')}</body>`);
-    await sheet.screenshot({ path: path.join(out, `list-${part}-${theme}-${String(++n).padStart(2, '0')}.png`), fullPage: true });
+    await sheet.screenshot({ path: path.join(out, `list-${part}-${theme}-${only}${String(++n).padStart(2, '0')}.png`), fullPage: true });
   }
   console.log('листов:', n, '→', out);
 } finally {
   await br?.close();
   for (const k of kids) k.kill();
+  probe.close();
   await new Promise((r) => setTimeout(r, 400));
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
 }

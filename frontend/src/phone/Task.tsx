@@ -10,7 +10,7 @@ import { HintView, parseEst, PopField } from "../pages/Task";
 import { ACTOR_RU, addDays, dur, hm, localDay, PART_RU, range, relDay, shortDay, SOURCE_RU, when } from "../util";
 import { partOf, readEst, readTime, type Parts } from "../when";
 import { isWaiting, useTaskActs } from "./tasks";
-import { Bar, Blank, DaySheet, Grow, PickSheet, Sheet, Tabs, useBack, Wait } from "./ui";
+import { Bar, Blank, DaySheet, Grow, PickSheet, Sheet, Tabs, TextSheet, useBack, Wait } from "./ui";
 
 type Which = "when" | "date" | "more" | "ren" | "link" | "type" | "hint" | null;
 
@@ -289,23 +289,6 @@ function ItemSheet({ t, it, parent, onClose }: { t: TaskFull; it: Item; parent?:
       {!parent && <button className="p-li ic" onClick={() => setMode("sub")}><Icon n="plus" /><span className="p-x"><b>Добавить подпункт</b></span></button>}
       <button className="p-li ic" onClick={() => setMode("text")}><Icon n="templates" /><span className="p-x"><b>{parent ? "Изменить текст" : "Изменить текст и оценку"}</b></span></button>
       <button className="p-li ic danger" onClick={() => go(() => api.deleteItem(it.id), parent ? "Подпункт удалён" : "Пункт удалён")}><Icon n="trash" /><span className="p-x"><b>{parent ? "Удалить подпункт" : "Удалить пункт"}</b></span></button>
-    </Sheet>
-  );
-}
-
-/** Шторка с одним полем и «Сохранить». Не сохранилось — остаётся открытой, набранное на месте. */
-function TextSheet({ title, sub, value, rows, placeholder, button = "Сохранить", onSave, onClose }: {
-  title: string; sub?: string; value: string; rows: number; placeholder: string; button?: string; onSave: (v: string) => Promise<boolean>; onClose: () => void;
-}) {
-  const [text, setText] = useState(value);
-  const [busy, setBusy] = useState(false);
-  const save = async () => { setBusy(true); if (await onSave(text.trim())) onClose(); else setBusy(false); };
-  return (
-    <Sheet title={title} sub={sub} onClose={onClose}>
-      <div className="p-pad">
-        <Grow className="inp" autoFocus rows={rows} max={300} value={text} placeholder={placeholder} aria-label={title} onChange={(e) => setText(e.target.value)} />
-        <button className="btn pri wide p-go" disabled={busy || (!text.trim() && !value)} onClick={save}>{button}</button>
-      </div>
     </Sheet>
   );
 }

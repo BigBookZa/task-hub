@@ -16,12 +16,12 @@ function Lock({ children }: { children: React.ReactNode }) {
   return <div className="safe"><Icon n="lock" />{children}</div>;
 }
 
-function when(ts: string, today: string) {
+export function when(ts: string, today: string) {
   const d = localDay(ts);
   return d === today ? hm(ts) : shortDay(d);
 }
 
-const by = (actor: string, source: string) => actor === "hermes" ? (source === "telegram" ? "отметил Гермес из Telegram" : "отметил Гермес")
+export const by = (actor: string, source: string) => actor === "hermes" ? (source === "telegram" ? "отметил Гермес из Telegram" : "отметил Гермес")
   : actor === "system" ? (source === "api" ? "отметил скрипт" : "по задаче «Оплатить»") : "отмечено вручную";
 
 /** Блок оплаты: сумма, период, дата, «задача и напоминание за», задача в «Мой день», «Оплачено сегодня». */

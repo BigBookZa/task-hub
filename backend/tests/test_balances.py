@@ -586,6 +586,14 @@ def test_topups_in_payment_history(client, db, fake):
     client.patch(f"/api/records/{m['record_id']}", json={"values": {str(fid(reg, 'Баланс')): 600}})
     pays = client.get(f"/api/records/{m['record_id']}").json()["payments"]
     assert pays[0]["text"] == "пополнено: 100 → 600 ₽"
+    # общая «История оплат»: пополнения сервисов только с балансом; у сервиса с платежом те же деньги — это «Оплачено»
+    url = f"/api/registries/{reg['id']}/payments"
+    log = client.get(url).json()["items"]
+    assert [(x["title"], x["kind"], x["sum"]) for x in log] == [("Хостинг", "topup", 500), ("aitunnel", "topup", 1000)]
+    client.patch(f"/api/records/{m['record_id']}", json={"values": {str(fid(reg, "Сумма")): 600}})
+    client.post(f"/api/records/{m['record_id']}/paid")
+    log = client.get(url).json()["items"]
+    assert [(x["title"], x.get("kind"), x["sum"]) for x in log] == [("Хостинг", None, 600), ("aitunnel", "topup", 1000)]
 
 
 def test_balance_only_service_gets_no_pay_task(client, db, fake, today):

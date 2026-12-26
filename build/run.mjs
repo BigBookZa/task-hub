@@ -211,7 +211,7 @@ async function e2eAll() {
   const jobs = [
     { p: "no-scroll" }, { p: "chat", config: "playwright.chat.config.ts" }, { p: "registries" }, { p: "goals" },
     { p: "auth", config: "playwright.auth.config.ts", env: { TH_AUTH_DB: join(dir, "auth.sqlite3") } },
-    { p: "kb" }, { p: "balances" }, { p: "planned" }, { p: "e2e" }, { p: "hbar" }, { p: "when" }, { p: "phone" },
+    { p: "kb" }, { p: "balances" }, { p: "planned" }, { p: "e2e" }, { p: "hbar" }, { p: "when" }, { p: "phone" }, { p: "phone-more" },
     { p: "phone-chat", config: "playwright.chat.config.ts" }, { p: "phone-keys", config: "playwright.chat.config.ts" },
     { p: "phone-safari", config: "playwright.chat.config.ts" }, { p: "nav" }];
   // новый проект в playwright.config.ts, которого нет в списке, — ошибка: иначе он молча не проверялся бы
@@ -246,18 +246,18 @@ async function e2eAll() {
   console.log(`E2E ALL OK (${total} passed, проектов ${jobs.length})`);
 }
 
-/** Экраны телефона: замер на трёх ширинах и в двух темах. Четыре части разом, у каждой свой Task Hub. */
+/** Экраны телефона: замер на трёх ширинах и в двух темах. Пять частей разом, у каждой свой Task Hub. */
 async function phoneFit() {
   if (!process.env.TH_STATIC) frontendBuild();
   const base = ["playwright", "test", "--project", "phone-fit", "--fully-parallel"];
   const list = await runAsync("npx", [...base, "--list"], { cwd: join(ROOT, "e2e"), shell: true, env: { TH_E2E_PORT: "8870" } });
   const want = Number(list.out.match(/Total: (\d+) tests?/)?.[1] || 0);
-  if (want < 7) fail("список проверок phone-fit не прочитан или стал короче: " + want);
+  if (want < 10) fail("список проверок phone-fit не прочитан или стал короче: " + want);
   const t0 = Date.now();
   let got = 0;
   const bad = [];
-  await Promise.all([1, 2, 3, 4].map(async (n) => {
-    const r = await runAsync("npx", [...base, "--reporter=line", `--shard=${n}/4`], { cwd: join(ROOT, "e2e"), shell: true, env: { TH_E2E_PORT: String(8870 + n) } });
+  await Promise.all([1, 2, 3, 4, 5].map(async (n) => {
+    const r = await runAsync("npx", [...base, "--reporter=line", `--shard=${n}/5`], { cwd: join(ROOT, "e2e"), shell: true, env: { TH_E2E_PORT: String(8870 + n) } });
     const m = r.out.match(/(\d+) passed/);
     got += m ? Number(m[1]) : 0;
     if (r.code !== 0 || /\d+ (failed|flaky|skipped)/.test(r.out)) bad.push(r.out.split("\n").filter((l) => !l.startsWith("[WebServer]")).slice(-60).join("\n"));
@@ -268,17 +268,18 @@ async function phoneFit() {
 }
 
 const KEYS = "playwright.chat.config.ts";
-/** Клавиатура iPhone и палец: модель Safari в Chromium и те же сценарии без касаний в движке WebKit, одновременно. */
+/** Клавиатура iPhone и палец: модель Safari в Chromium и те же сценарии без касаний в движке WebKit. Четыре части разом. */
 async function phoneKeys() {
   if (!process.env.TH_STATIC) frontendBuild();
-  const t0 = Date.now(), got = [];
-  await Promise.all([["phone-keys", 8], ["phone-safari", 6]].map(async ([p, least], i) => {
-    const r = await runAsync("npx", ["playwright", "test", "--config", KEYS, "--project", p, "--reporter=line"], { cwd: join(ROOT, "e2e"), shell: true, env: { TH_E2E_PORT: String(8880 + i) } });
-    const n = Number(r.out.match(/(\d+) passed/)?.[1] || 0);
-    if (r.code !== 0 || n < least || /\d+ (failed|flaky|skipped)/.test(r.out)) fail(`${p}: прошло ${n}, нужно от ${least}\n${r.out.split("\n").filter((l) => !l.startsWith("[WebServer]")).slice(-60).join("\n")}`);
-    got.push(`${p} — ${n}`);
+  const t0 = Date.now(), least = { "phone-keys": 10, "phone-safari": 8 }, got = { "phone-keys": 0, "phone-safari": 0 };
+  await Promise.all([["phone-keys", 1], ["phone-keys", 2], ["phone-safari", 1], ["phone-safari", 2]].map(async ([p, n], i) => {
+    const args = ["playwright", "test", "--config", KEYS, "--project", p, "--fully-parallel", `--shard=${n}/2`, "--reporter=line"];
+    const r = await runAsync("npx", args, { cwd: join(ROOT, "e2e"), shell: true, env: { TH_E2E_PORT: String(8880 + i) } });
+    if (r.code !== 0 || /\d+ (failed|flaky|skipped)/.test(r.out)) fail(`${p}, часть ${n}:\n${r.out.split("\n").filter((l) => !l.startsWith("[WebServer]")).slice(-60).join("\n")}`);
+    got[p] += Number(r.out.match(/(\d+) passed/)?.[1] || 0);
   }));
-  console.log(`за ${Math.round((Date.now() - t0) / 1000)} с: ${got.join(", ")}`);
+  for (const [p, n] of Object.entries(least)) if (got[p] < n) fail(`${p}: прошло ${got[p]}, нужно от ${n}`);
+  console.log(`за ${Math.round((Date.now() - t0) / 1000)} с: ${Object.entries(got).map((x) => x.join(" — ")).join(", ")}`);
   console.log("PHONE KEYS OK");
 }
 

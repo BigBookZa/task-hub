@@ -56,6 +56,17 @@ test("вход: настройка по ссылке, второе устрой�
   await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
   await expect(page.getByLabel("Код из приложения")).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "login.png") });
+  // знак Task Hub виден на карточке в обеих темах (до 1.9.2 в тёмной сливался с ней)
+  for (const theme of ["dark", "light"]) {
+    const k = await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+      const lum = (sel: string) => { const [r, g, b] = getComputedStyle(document.querySelector(sel)!).backgroundColor.match(/[\d.]+/g)!.map((v) => { const x = Number(v) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05; };
+      const [a, b] = [lum(".auth-brand i"), lum(".auth-card")];
+      return Math.max(a, b) / Math.min(a, b);
+    }, theme);
+    expect(k, `знак на карточке входа, ${theme}`).toBeGreaterThan(3);
+    await page.screenshot({ path: join(SHOTS, `login-${theme}.png`) });
+  }
 
   // одноразовая ссылка: пароль дважды, QR, ключ, код
   await page.goto(setupLink(baseURL!));

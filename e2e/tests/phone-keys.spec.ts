@@ -1,5 +1,6 @@
 // Клавиатура iPhone и палец (1.9.1): модель Safari — iphone.ts, поддельный Hermes — playwright.chat.config.ts. Поле ввода
-// стоит на клавиатуре, шапка на месте, лента под пальцем не дёргается — и в чате, и в «Новой задаче».
+// стоит на клавиатуре, шапка на месте, лента под пальцем не дёргается — и в чате, и в «Новой задаче». С 1.9.2 — шторки и
+// форма «Оплат» и «Целей»: поле, где печатают, на виду, кнопка нажимается с открытой клавиатурой.
 import { devices, expect, test, type Page } from "@playwright/test";
 import { iphone, KB, overKeys } from "./iphone";
 
@@ -210,6 +211,70 @@ test("длинный текст в шторке: строка, где печат
   await page.locator(".p-sheet").getByRole("button", { name: "Сохранить" }).tap();
   await expect(page.locator(".p-sheet")).toHaveCount(0);
   await expect(page.locator(".p-app")).toContainText("шаг 14");
+});
+
+/** Поле, где печатают: целиком в видимой части и не под кнопкой шторки. */
+const inSight = (page: Page, label: string) => expect.poll(() => page.getByLabel(label, { exact: true }).evaluate((e) => {
+  const v = window.visualViewport!, r = e.getBoundingClientRect(), go = e.closest(".p-sheet")?.querySelector(".p-go")?.getBoundingClientRect().top ?? 1e9;
+  return [r.top >= v.offsetTop, Math.round(r.bottom) <= Math.round(Math.min(v.offsetTop + v.height, go))];
+}), { message: `«${label}» на виду` }).toEqual([true, true]);
+
+test("«Новая оплата» и «Внести значение»: шторка на клавиатуре, поле и кнопка на виду, запись прошла", async ({ page, request }) => {
+  const reg = await (await request.post("/api/registries/template", { data: { key: "payments" } })).json();
+  const goal = await (await request.post("/api/goals", { data: { name: "Подушка", kind: "accum", target: 600000, unit: "₽", deadline: "2035-06-01" } })).json();
+  const box = page.locator(".p-sheet");
+  const stands = async (what: string) => {
+    await expect.poll(() => overKeys(page, ".p-sheet"), { message: `${what}: шторка на клавиатуре` }).toBe(0);
+    await expect.poll(() => overKeys(page, ".p-sheet .p-go"), { message: `${what}: кнопка над клавиатурой` }).toBeLessThanOrEqual(0);
+    expect(await at(page, ".p-sheet"), `${what}: верх шторки на экране`).toBeGreaterThanOrEqual(0);
+  };
+  await page.goto(`/r/${reg.id}`);
+  await page.getByRole("button", { name: "Запись", exact: true }).tap();
+  await expect(page.getByLabel("Сервис", { exact: true })).toBeFocused();
+  await keys(page);
+  await stands("«Сервис»");
+  await inSight(page, "Сервис");
+  await page.getByLabel("Сервис", { exact: true }).fill("VPS");
+  await page.getByLabel("Сумма, ₽", { exact: true }).tap();
+  await expect(page.getByLabel("Сумма, ₽", { exact: true })).toBeFocused();
+  await stands("«Сумма»");
+  await inSight(page, "Сумма, ₽");
+  await page.getByLabel("Сумма, ₽", { exact: true }).fill("1 290");
+  await look(page, "pay-add");
+  await box.getByRole("button", { name: "Добавить" }).tap(); // клавиатура открыта: первое же касание — запись
+  await expect(box).toHaveCount(0);
+  await expect(page.locator("main .p-li").filter({ hasText: "VPS" })).toContainText("1 290 ₽");
+
+  await page.goto(`/goals/${goal.id}`);
+  await page.getByRole("button", { name: "Внести значение" }).tap();
+  await expect(page.getByLabel("Новое значение")).toBeFocused();
+  await keys(page);
+  await stands("значение");
+  await inSight(page, "Новое значение");
+  await page.getByLabel("Новое значение").fill("80 000");
+  await look(page, "goal-value");
+  await box.getByRole("button", { name: "Прибавить" }).tap();
+  await expect(box).toHaveCount(0);
+  await expect(page.locator(".p-bigv")).toContainText("80 000 ₽");
+});
+
+test("форма на всю страницу: поле над клавиатурой, кнопки внизу уступают место и возвращаются", async ({ page }) => {
+  await page.goto("/goals/new");
+  const foot = page.locator(".p-foot");
+  await expect(foot).toBeVisible();
+  for (const label of ["Название", "Сколько", "Правила расчёта, по строке"]) {
+    await page.getByLabel(label, { exact: true }).tap();
+    await keys(page);
+    await expect(foot).toBeHidden();
+    await inSight(page, label);
+    await look(page, `goal-new-${label.slice(0, 5)}`);
+  }
+  await page.getByLabel("Название", { exact: true }).fill("Подушка");
+  await hide(page);
+  await keys(page, false);
+  await expect(foot).toBeVisible();
+  await expect.poll(() => at(page, ".p-foot", "bottom")).toBe(664);
+  await expect(page.getByLabel("Название")).toHaveValue("Подушка");
 });
 
 test("свернулась или развернулась панель Safari — это не клавиатура: меню на месте", async ({ page }) => {

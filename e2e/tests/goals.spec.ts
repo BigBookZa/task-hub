@@ -69,8 +69,12 @@ test("цели: темп по реестру → накопить вручную
   await page.getByLabel("Срок").fill("2027-12-12");
   await page.getByLabel("Сейчас").fill("150000");
   await expect(prev).toContainText("150\u00a0000\u00a0₽");
+  // «по плану» — полоска в 3% ширины, а не кружок с галочкой (так было до 1.9.2)
+  const bar = (sel: string) => expect.poll(() => page.locator(sel).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.height, Math.round((r.width / e.parentElement!.getBoundingClientRect().width) * 100)]; }));
+  await bar('[data-testid="goal-preview"] .pbar .f.ok').toEqual([8, 3]);
   await page.getByRole("button", { name: "Создать цель" }).click();
   await expect(page).toHaveURL(/\/goals\/\d+$/);
+  await bar(".track .fact.ok").toEqual([6, 3]);
   const carId = gid(page);
   await request.patch(`/api/goals/${carId}`, { data: { since: "2026-11-21" } }); // начали месяц назад
   await page.reload();

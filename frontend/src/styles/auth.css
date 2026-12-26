@@ -2,6 +2,9 @@
 .auth{height:100%;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
 .auth-card{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow);padding:28px 28px 22px}
 .auth-brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;margin-bottom:22px}
+/* значок цветами темы: картинка с тёмным квадратом на тёмном фоне не видна */
+.auth-brand i{width:28px;height:28px;border-radius:29.2%;background:var(--ink);display:grid;place-items:center}
+.auth-brand i::after{content:"";width:33.4%;height:33.4%;border-radius:25%;background:var(--teal)}
 .auth h1{font-size:22px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
 .auth-sub{color:var(--muted);margin:6px 0 20px;font-size:13.5px}
 .auth-form{display:flex;flex-direction:column;gap:12px}

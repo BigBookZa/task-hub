@@ -7,8 +7,8 @@ import { Icon } from "../components/Icon";
 import { gridDays, monthOf, MonthGrid, MonthHead, shiftMonth, weekStart } from "../components/Month";
 import { useData } from "../components/ui";
 import { load, weekLabel } from "../pages/Planned";
-import { addDays, longDay, PART_RU, plural, shortDay } from "../util";
-import { dayNum, monGen, TaskRow, TaskSheet, useTaskActs, wdFull } from "./tasks";
+import { addDays, longDay, PART_RU, plural, shortDay, wdFull } from "../util";
+import { dayNum, monGen, TaskRow, TaskSheet, useTaskActs } from "./tasks";
 import { Bar, markOf, usePhoneUi, Wait } from "./ui";
 
 const tasksWord = (n: number) => `${n} ${plural(n, "задача", "задачи", "задач")}`;

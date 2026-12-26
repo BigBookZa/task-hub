@@ -169,6 +169,15 @@ def register(app: FastAPI, SM, cfg) -> None:
             out["balances"] = B.services_map(db, rid)
         return JSONResponse(out)
 
+    @app.get("/api/registries/{rid}/payments")
+    def registry_payments(rid: int, db: Session = Db):
+        """«История оплат» реестра: отметки «Оплачено», а у сервисов только с балансом — пополнения."""
+        reg = R.get_registry(db, rid)
+        items, more = R.payments_log(db, rid)
+        if B.is_payments(reg):
+            items = sorted(items + B.topup_log(db, rid), key=lambda x: x["at"] or "", reverse=True)
+        return {"items": items, "more": more}
+
     @app.post("/api/registries/{rid}/records")
     def record_create(rid: int, body: dict = Body(default={}), db: Session = Db):
         rec = R.create_record(db, ME, rid, body.get("values") or {})
