@@ -3,24 +3,16 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, type Part, type TaskType, type Template, type TplStep, type TypeChecklistItem } from "../api";
-import { askHermes } from "../components/Chat";
 import { Icon } from "../components/Icon";
-import { useData, useUi } from "../components/ui";
+import { useData } from "../components/ui";
 import { HintView } from "../pages/Task";
-import { newStep, stepDay, useNewTemplate, useRun, useTemplateActs } from "../pages/Templates";
+import { ASK, newStep, stepDay, useAsk, useNewTemplate, useRun, useTemplateActs, type AskKind as Kind } from "../pages/Templates";
 import { typeSub, useNewType, useTypeActs } from "../pages/Types";
 import { dur, localDay, PART_RU, PART_TITLE, plural, range, shortDay } from "../util";
 import { readEst } from "../when";
 import { ArticleSheet } from "./KbEdit";
 import { Bar, Blank, Choice, DateField, Fold, Grow, Lost, Sheet, Tabs, TextSheet, Toggle, usePhoneUi, Wait } from "./ui";
 
-type Kind = "tpl" | "type";
-const ASK: Record<Kind, { hint: string; example: string; say: (t: string) => string }> = {
-  tpl: { hint: "Гермес соберёт шаги и принесёт на «Подтвердить».", example: "партия: прокси, аккаунты, регистрация, прогрев 5 дней, постинг",
-    say: (t) => `Собери шаблон цепочки: ${t}\nПокажи шаги и принеси на «Подтвердить».` },
-  type: { hint: "Гермес напишет подсказку и чек-лист и принесёт на «Подтвердить».", example: "проверка прокси: все отвечают, город совпадает, 30 минут, утром",
-    say: (t) => `Заведи тип задачи: ${t}\nПокажи подсказку, чек-лист и оценку и принеси на «Подтвердить».` },
-};
 const PARTS: Part[] = ["morning", "day", "evening"];
 const partItems = (none: string) => [{ v: null as Part | null, label: none }, ...PARTS.map((p) => ({ v: p as Part | null, label: PART_TITLE[p] }))];
 const digits = (s: string) => s.replace(/\D/g, "").slice(0, 3);
@@ -93,9 +85,8 @@ function NewSheet({ kind, onKind, onAsk, onClose }: { kind: Kind; onKind: (k: Ki
 }
 
 function AskSheet({ kind, onClose }: { kind: Kind; onClose: () => void }) {
-  const ui = useUi(), a = ASK[kind];
-  const send = async (t: string) => { try { await askHermes("pipeline", a.say(t)); return true; } catch (e) { ui.fail(e); return false; } };
-  return <TextSheet title="Описать Гермесу" sub={a.hint} value="" rows={3} placeholder={`Например: ${a.example}`} button="Отправить" onSave={send} onClose={onClose} />;
+  const ask = useAsk(kind), a = ASK[kind];
+  return <TextSheet title="Описать Гермесу" sub={a.hint} value="" rows={3} placeholder={`Например: ${a.example}`} button="Отправить" onSave={ask} onClose={onClose} />;
 }
 
 // ---------- шаблон цепочки ----------

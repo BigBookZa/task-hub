@@ -62,5 +62,5 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, DESIGN.md, VERSION, GA
   EXPECT: SERVER OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=460eb6e79dbcc6b5d41c972ef72a9fc6a4d2f90fd93d6186c7e984bca38f78cc; output-bytes=2406; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G10: пользователь принял «Настройки», журнал и «Гермес в Telegram» на своём телефоне (его слова и дата)
-  EVIDENCE: pending
+- [x] G10: пользователь принял «Настройки», журнал и «Гермес в Telegram» на своём телефоне (его слова и дата)
+  EVIDENCE: «Отлично все принимаю» (27.12.2026) — ответ на итог по телефону, где сказано: одного «принимаю» хватит на версии 1.9.0–1.9.5

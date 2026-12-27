@@ -4,14 +4,15 @@ import { api, ApiError, onChange, trackGets, type Conflict } from "../api";
 import { addDays, wdShort } from "../util";
 import { Icon } from "./Icon";
 
-export function Empty({ icon, title, text, children, sm, avatar }: {
-  icon?: string; title: string; text?: ReactNode; children?: ReactNode; sm?: boolean; avatar?: boolean;
+export function Empty({ icon, title, text, eg, children, sm, avatar }: {
+  icon?: string; title: string; text?: ReactNode; /** Пример под текстом. */ eg?: ReactNode; children?: ReactNode; sm?: boolean; avatar?: boolean;
 }) {
   return (
     <div className={"empty" + (sm ? " sm" : "")}>
       <div className="ico">{avatar ? <i className="av">Г</i> : <Icon n={icon || "list"} />}</div>
       <h2>{title}</h2>
       {text && <p>{text}</p>}
+      {eg && <p className="eg">{eg}</p>}
       {children && <div className="a">{children}</div>}
     </div>
   );

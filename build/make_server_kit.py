@@ -17,7 +17,7 @@ WORK = ROOT / "build" / "_kit"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 NAME = f"taskhub-server-{VERSION}"
 OUT = DIST / f"{NAME}.tar.gz"
-EXEC = {"server/install.sh", "server/https.sh", "server/inventory.sh", "server/taskhub-ctl"}
+EXEC = {"server/install.sh", "server/https.sh", "server/inventory.sh", "server/hermes_refresh.sh", "server/taskhub-ctl"}
 TEXT = (".sh", ".service", ".conf", ".py", ".md", ".txt", "taskhub-ctl", "VERSION")
 REQUIRED = ["VERSION", "app/VERSION", "app/taskhub/app.py", "app/taskhub/auth.py", "app/taskhub/security.py", "app/static/index.html",
             "app/static/theme.js", "server/install.sh", "server/taskhub.service", "server/import_data.py",

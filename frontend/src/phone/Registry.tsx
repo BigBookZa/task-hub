@@ -151,7 +151,7 @@ function Records({ reg, today, board }: { reg: Registry; today: string; board: b
       <main>
         {!reg.count ? (
           <Blank icon={["users", "globe", "card"].includes(reg.icon) ? reg.icon : "list"} title={em.title || "Записей пока нет"} text={em.text || "Добавьте запись, загрузите список или пришлите его Гермесу: «заведи записи из файла»."}>
-            <button className="btn pri" aria-haspopup="dialog" onClick={() => setOpen("add")}>{em.add?.replace(/^\+ /, "") || "Добавить запись"}</button><Link className="btn" to={`/r/${reg.id}/import`}>{em.import || "Импорт CSV"}</Link>
+            <button className="btn pri" aria-haspopup="dialog" onClick={() => setOpen("add")}>{em.add ? <><Icon n="plus" />{em.add.replace(/^\+ /, "")}</> : "Добавить запись"}</button><Link className="btn" to={`/r/${reg.id}/import`}>{em.import || "Импорт CSV"}</Link>
           </Blank>
         ) : (
           <>

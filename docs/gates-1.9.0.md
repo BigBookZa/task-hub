@@ -52,8 +52,8 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, mockups/phone/**, DESI
   EXPECT: KIT OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=a7aadfa805e00113d8abf6ec49577c961cc45459f2f6b1009578171aa3056609; output-bytes=146; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G8: пользователь принял вид и работу первой части на телефоне (слова пользователя и дата)
-  EVIDENCE: pending
+- [x] G8: пользователь принял вид и работу первой части на телефоне (слова пользователя и дата)
+  EVIDENCE: «Отлично все принимаю» (27.12.2026) — ответ на итог по телефону, где сказано: одного «принимаю» хватит на версии 1.9.0–1.9.5
 
 - [x] G9: на сервере работает 1.9.0: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, Гермес по MCP видит «Оплаты», ночная копия целая; для телефона отдаются описание значка и значки, страница не берётся из старого кэша
   CHECK: node build/server-check.mjs

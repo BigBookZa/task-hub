@@ -8,7 +8,7 @@ import { Shell } from "../components/Shell";
 import { Dialog, Empty, useData, useUi } from "../components/ui";
 import { dur, localDay, shortDay } from "../util";
 import { HintView } from "./Task";
-import { NameDialog, TplTabs } from "./Templates";
+import { AskDialog, NameDialog, TplTabs } from "./Templates";
 
 /** «30 мин · в 2 шаблонах · 3 разовых» */
 export const typeSub = (t: TaskType) => {
@@ -48,18 +48,20 @@ export default function Types() {
   const [list] = useData(api.types);
   const [counts] = useData(api.counts);
   const [making, setMaking] = useState(false);
+  const [asking, setAsking] = useState(false);
   const sel = list?.find((t) => t.id === Number(params.id)) || list?.[0];
   return (
     <Shell fold hermes={{ scope: "pipeline" }}>
       <div className="scr-types fill">
         <div className="top"><h1>Шаблоны</h1><span className="sp" />
-          <button className="btn" disabled title="Гермес соберёт тип по описанию — когда будет подключён">Описать Гермесу</button>
+          <button className="btn" onClick={() => setAsking(true)}>Описать Гермесу</button>
           <button className="btn pri" onClick={() => setMaking(true)}>+ Тип задачи</button></div>
         <TplTabs on="types" c={counts} />
         {list && list.length === 0 ? (
           <div className="scroll" style={{ display: "flex" }}>
             <Empty icon="types" title="Типов задач нет" text="Тип задачи — подсказка, чек-лист по умолчанию и оценка для задачи, которая повторяется: «Зарегистрировать аккаунты», «Проверить прокси». Пишете один раз, подставляется в каждую такую задачу.">
               <button className="btn pri" onClick={() => setMaking(true)}>+ Тип задачи</button>
+              <button className="btn" onClick={() => setAsking(true)}>Описать Гермесу</button>
             </Empty>
           </div>
         ) : (
@@ -74,6 +76,7 @@ export default function Types() {
           </div>
         )}
       </div>
+      {asking && <AskDialog kind="type" onClose={() => setAsking(false)} />}
       {making && <NameDialog title="Новый тип задачи" label="Название типа" placeholder="Регистрация аккаунтов" onClose={() => setMaking(false)}
         onSave={async (name) => { if (await create(name)) setMaking(false); }} />}
     </Shell>

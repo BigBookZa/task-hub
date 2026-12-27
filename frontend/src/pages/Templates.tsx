@@ -1,7 +1,8 @@
-// «Шаблоны → Цепочки»: шаги шаблона со связями «блокирует» и запуск на дату.
+// «Шаблоны → Цепочки»: шаги шаблона со связями «блокирует» и запуск на дату. «Описать Гермесу» — шаблон или тип со слов.
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, type Part, type Template, type TplStep } from "../api";
+import { askHermes } from "../components/Chat";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { DayInput, Dialog, Empty, useData, useUi } from "../components/ui";
@@ -36,6 +37,19 @@ export function useNewTemplate() {
       return true;
     } catch (e) { ui.fail(e); return false; }
   };
+}
+
+/** «Описать Гермесу»: что подсказать и какую просьбу он получит — на компьютере и на телефоне одно и то же. */
+export type AskKind = "tpl" | "type";
+export const ASK: Record<AskKind, { label: string; hint: string; example: string; say: (t: string) => string }> = {
+  tpl: { label: "Что за шаблон", hint: "Гермес соберёт шаги и принесёт на «Подтвердить».", example: "партия: прокси, аккаунты, регистрация, прогрев 5 дней, постинг",
+    say: (t) => `Собери шаблон цепочки: ${t}\nПокажи шаги и принеси на «Подтвердить».` },
+  type: { label: "Что за тип задачи", hint: "Гермес напишет подсказку и чек-лист и принесёт на «Подтвердить».", example: "проверка прокси: все отвечают, город совпадает, 30 минут, утром",
+    say: (t) => `Заведи тип задачи: ${t}\nПокажи подсказку, чек-лист и оценку и принеси на «Подтвердить».` },
+};
+export function useAsk(kind: AskKind) {
+  const ui = useUi();
+  return async (t: string) => { try { await askHermes("pipeline", ASK[kind].say(t)); return true; } catch (e) { ui.fail(e); return false; } };
 }
 
 /** Правка и удаление шаблона. */
@@ -78,20 +92,22 @@ export default function Templates() {
   const [list] = useData(api.templates);
   const [counts] = useData(api.counts);
   const [making, setMaking] = useState(false);
+  const [asking, setAsking] = useState(false);
   const sel = list?.find((t) => t.id === Number(params.id)) || list?.[0];
 
   return (
     <Shell fold hermes={{ scope: "pipeline" }}>
       <div className="scr-tpl fill">
         <div className="top"><h1>Шаблоны</h1><span className="sp" />
-          <button className="btn" disabled title="Гермес соберёт шаблон по описанию — когда будет подключён">Описать Гермесу</button>
+          <button className="btn" onClick={() => setAsking(true)}>Описать Гермесу</button>
           <button className="btn pri" onClick={() => setMaking(true)}>+ Шаблон цепочки</button></div>
         <TplTabs on="tpl" c={counts} />
         {list && list.length === 0 ? (
           <div className="scroll" style={{ display: "flex" }}>
-            <Empty icon="templates" title="Шаблонов цепочек нет" text="Шаблон цепочки: повторяющийся набор шагов со связями «блокирует». Каждый шаг становится задачей своего типа. Запуск на дату создаёт цепочку с готовыми задачами.">
-              <button className="btn pri" onClick={() => setMaking(true)}>+ Шаблон цепочки</button>
-              <Link className="btn" to="/types">Сначала типы задач</Link>
+            <Empty icon="templates" title="Шаблонов цепочек нет" text="Шаблон цепочки: повторяющийся набор шагов со связями «блокирует». Каждый шаг становится задачей своего типа. Запуск на дату создаёт цепочку с готовыми задачами."
+              eg={<>Проще всего описать словами: <span className="chip">{ASK.tpl.example}</span></>}>
+              <button className="btn pri" onClick={() => setAsking(true)}>Описать Гермесу</button>
+              <button className="btn" onClick={() => setMaking(true)}>+ Шаблон цепочки</button>
             </Empty>
           </div>
         ) : (
@@ -108,9 +124,30 @@ export default function Templates() {
           </div>
         )}
       </div>
+      {asking && <AskDialog kind="tpl" onClose={() => setAsking(false)} />}
       {making && <NameDialog title="Новый шаблон цепочки" label="Название" placeholder="Партия" onClose={() => setMaking(false)}
         onSave={async (name) => { if (await create(name)) setMaking(false); }} />}
     </Shell>
+  );
+}
+
+const drafts: Record<AskKind, string> = { tpl: "", type: "" }; // закрыли окно мимо — написанное не пропало
+
+export function AskDialog({ kind, onClose }: { kind: AskKind; onClose: () => void }) {
+  const ask = useAsk(kind), a = ASK[kind];
+  const [v, setV] = useState(drafts[kind]);
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    if (busy || !v.trim()) return;
+    setBusy(true);
+    if (await ask(v.trim())) { drafts[kind] = ""; onClose(); } else setBusy(false);
+  };
+  return (
+    <Dialog title="Описать Гермесу" onClose={onClose} foot={<><button className="btn" onClick={onClose}>Отмена</button><button className="btn pri" disabled={busy || !v.trim()} onClick={() => void send()}>Отправить</button></>}>
+      <div className="field"><label htmlFor="ask">{a.label}</label><textarea id="ask" className="inp" rows={4} autoFocus value={v} placeholder={`Например: ${a.example}`}
+        onChange={(e) => { setV(e.target.value); drafts[kind] = e.target.value; }} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void send(); }} /></div>
+      <p className="muted sm">{a.hint}</p>
+    </Dialog>
   );
 }
 

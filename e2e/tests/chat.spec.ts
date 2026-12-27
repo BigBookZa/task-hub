@@ -303,6 +303,62 @@ async function mcp(api: APIRequestContext, name: string, args: Record<string, un
   return JSON.parse(r.result.content[0].text);
 }
 
+test("шаблон и тип со слов: «Описать Гермесу» на компьютере, шаги в карточке, «Подтвердить» и «Откатить» сразу видны в списке", async ({ page, request }) => {
+  await fresh(request);
+  await page.goto("/templates");
+  // пусто: кнопка и в шапке, и посередине — главная, как на макете
+  await expect(page.getByRole("heading", { name: "Шаблонов цепочек нет" })).toBeVisible();
+  await expect(page.locator(".top").getByRole("button", { name: "Описать Гермесу" })).toBeEnabled();
+  await expect(page.locator(".empty .chip")).toHaveText("партия: прокси, аккаунты, регистрация, прогрев 5 дней, постинг");
+  await page.locator(".empty").getByRole("button", { name: "Описать Гермесу" }).click();
+  const dlg = page.getByRole("dialog", { name: "Описать Гермесу" });
+  const words = dlg.getByLabel("Что за шаблон");
+  await expect(words).toBeFocused();
+  await expect(dlg.getByRole("button", { name: "Отправить" })).toBeDisabled();
+  for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(200);
+    expect(await measure(page), `окно «Описать Гермесу» ${size.width}`).toEqual([]);
+  }
+  // закрыли окно мимо — написанное не пропало
+  await words.fill("прокси, подготовка, прогрев пять дней");
+  await page.keyboard.press("Escape");
+  await expect(dlg).toHaveCount(0);
+  await page.locator(".top").getByRole("button", { name: "Описать Гермесу" }).click();
+  await expect(words).toHaveValue("прокси, подготовка, прогрев пять дней");
+  await dlg.getByRole("button", { name: "Отправить" }).click();
+  await expect(dlg).toHaveCount(0);
+
+  // панель развернулась сама: просьба и карточка, в ней видно, что внутри; до «Подтвердить» шаблона нет
+  await expect(panel(page).getByTestId("chat-scope")).toContainText("Конвейер");
+  await expect(panel(page).locator(".u").last()).toContainText("Собери шаблон цепочки: прокси, подготовка, прогрев пять дней");
+  const card = panel(page).locator(".conf", { hasText: "Шаблон «Партия»" });
+  await expect(card).toContainText("нужно подтверждение", { timeout: 20_000 });
+  await expect(card.getByTestId("proposal-inside").last()).toContainText("3. Прогрев — день 0–4, день");
+  await idle(page);
+  await expect(page.getByRole("heading", { name: "Шаблонов цепочек нет" })).toBeVisible();
+  await card.getByRole("button", { name: /^Подтвердить/ }).click();
+  await expect(card).toContainText("подтверждено");
+  await expect(page.locator(".tlist")).toContainText("Партия");
+  await page.goto("/types");
+  await expect(page.locator(".tlist")).toContainText("Прогрев");
+
+  // тип: своя подсказка в окне, отправка с клавиатуры, написанное для шаблона сюда не попало
+  await page.locator(".top").getByRole("button", { name: "Описать Гермесу" }).click();
+  const kind = dlg.getByLabel("Что за тип задачи");
+  await expect(kind).toHaveValue("");
+  await kind.fill("проверка прокси, 30 минут, утром");
+  await kind.press("Control+Enter");
+  await expect(dlg).toHaveCount(0);
+  await expect(panel(page).locator(".u").last()).toContainText("Заведи тип задачи: проверка прокси, 30 минут, утром");
+  await idle(page);
+
+  // «Откатить» убирает и шаблон, и тип — список пустеет сам
+  await panel(page).locator(".acts2 > div", { hasText: "подтверждено вами" }).getByRole("button", { name: "Откатить" }).click();
+  await expect(page.getByRole("heading", { name: "Типов задач нет" })).toBeVisible();
+  await expect(page.locator(".empty").getByRole("button", { name: "Описать Гермесу" })).toBeVisible();
+});
+
 test("чаты по разделам: подпись, «Новый разговор», прошлый только для чтения, чат цели и статьи", async ({ page, request }) => {
   await fresh(request);
   // общий чат дня: подпись с датой, разговор → «Новый разговор» → пусто с подсказками
