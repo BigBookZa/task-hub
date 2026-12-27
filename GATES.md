@@ -57,10 +57,10 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, mockups/**, DESIGN.md,
   EXPECT: KIT OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=7b4f1995d25fb230644fb1df1d5dcf8d7f1db9457b9417a4f57e73cdff3b5b6c; output-bytes=147; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G9: на сервере работает 1.9.10: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, ночная копия целая, «Слежение» свежее
+- [x] G9: на сервере работает 1.9.10: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, ночная копия целая, «Слежение» свежее
   CHECK: node build/server-check.mjs
   EXPECT: SERVER OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=35ad163841f5377eac95d756fef91eae83bee02569fdd7bb52e9a8f0d4c4163e; output-bytes=2873; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
 - [ ] G10: пользователь принял «Часы в дне» (его слова и дата)
   EVIDENCE: pending
