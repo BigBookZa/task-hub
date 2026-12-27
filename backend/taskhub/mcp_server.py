@@ -35,6 +35,9 @@ INSTRUCTIONS = """Task Hub — личная система задач польз
 «Подтвердить» — тогда всё применится одной группой. Пункты чек-листа с assignee=hermes пользователь отдал вам:
 сделайте, что можете, отметьте и запишите «Что сделано». Отвечайте по-русски.
 
+Повторяющееся дело («каждый понедельник отчёт») — одна задача с repeat: следующий раз Task Hub создаёт сам после
+«Готово», не заводите разы вперёд. Пользователь написал кому-то и ждёт — wait_answer, а не перенос на другой день.
+
 Свои реестры (Аккаунты, Прокси, Оплаты и другие) — таблицы пользователя: list_registries, find_records,
 get_record. Одну запись можно изменить самому (create_record, update_record, mark_paid) — пользователь откатит
 из журнала. Больше одной записи за раз, удаление записей, новый реестр или поле — только через propose_changes
@@ -198,12 +201,34 @@ def build_mcp(SM, cfg, activity=lambda: None):
 
     @mcp.tool(description="Создать задачу (или идею: kind=idea). Без day — в беклог. type_id подставит подсказку, "
                           "чек-лист и оценку типа. «Напомни в 15:30» — задача с day и time: перед началом Task Hub "
-                          "сам напишет в Telegram (за сколько минут — remind_min в настройках).")
+                          "сам напишет в Telegram (за сколько минут — remind_min в настройках). repeat — повтор, как в "
+                          "set_repeat: «каждый понедельник отчёт» — одна задача с repeat, а не много задач.")
     def create_task(title: str = "", day: str | None = None, part: str | None = None, time: str | None = None,
                     estimate_min: int | None = None, type_id: int | None = None, kind: str = "task",
-                    tag: str | None = None, until_day: str | None = None) -> dict:
+                    tag: str | None = None, until_day: str | None = None, repeat: dict | None = None) -> dict:
         return run("create_task", lambda db, w: O.create_task(db, w, title, day, part, time, estimate_min, type_id,
-                                                              kind, tag, until_day), write=True)
+                                                              kind, tag, until_day, repeat), write=True)
+
+    @mcp.tool(description="Повтор задачи. repeat = {every: day | week | month | year, n?: раз в сколько (1), days?: дни "
+                          "недели [1..7], 1 — понедельник, base?: plan (по календарю, обычно) | done (отсчёт от дня, когда "
+                          "сделали: «раз в 30 дней менять прокси»)}. {every: none} — больше не повторять. Следующий раз "
+                          "появляется сам после «Готово».")
+    def set_repeat(task_id: int, repeat: dict) -> dict:
+        return run("set_repeat", lambda db, w: O.set_repeat(db, w, task_id, repeat), write=True)
+
+    @mcp.tool(description="Пропустить этот раз у задачи с повтором: она встанет на следующий.")
+    def skip_repeat(task_id: int) -> dict:
+        return run("skip_repeat", lambda db, w: O.skip_repeat(db, w, task_id), write=True)
+
+    @mcp.tool(description="«Жду ответа»: пользователь написал или позвонил и ждёт. До дня until задачи нет в плане и "
+                          "переносах, в этот день она сама вернётся в «Мой день». who — от кого ждёт. Не сказал, до "
+                          "какого дня, — через 3 дня.")
+    def wait_answer(task_id: int, until: str, who: str = "") -> dict:
+        return run("wait_answer", lambda db, w: O.wait_answer(db, w, task_id, until, who), write=True)
+
+    @mcp.tool(description="Ответ пришёл: задача из «Жду ответа» снова в плане на сегодня.")
+    def answer_received(task_id: int) -> dict:
+        return run("answer_received", lambda db, w: O.answer_received(db, w, task_id), write=True)
 
     @mcp.tool(description="Изменить поля задачи: title, part, time, estimate_min, tag, hint, day, until_day, type_id.")
     def update_task(task_id: int, title: str | None = None, part: str | None = None, time: str | None = None,
@@ -438,6 +463,7 @@ def build_mcp(SM, cfg, activity=lambda: None):
     @mcp.tool(description="Предложить изменения на «Подтвердить»: ничего не меняет, пока пользователь не нажмёт "
                           "кнопку. changes — список {tool, args, label}: tool — одно из изменяющих действий Task Hub "
                           "(create_task, update_task, complete_task, plan_task, move_to_backlog, archive_task, "
+                          "set_repeat, skip_repeat, wait_answer, answer_received, "
                           "resolve_carry, add_checklist_item, check_item, add_done_note, add_comment, link_tasks, "
                           "run_template, reopen_task; шаблоны: create_type {name, default_title?, hint?, checklist?: "
                           "[{text, estimate_min?, hermes_can?}], estimate_min?, part?}, create_template {name, "

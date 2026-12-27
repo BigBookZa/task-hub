@@ -27,12 +27,13 @@ export function HermesProvider({ children }: { children: ReactNode }) {
     let es: EventSource | null = null;
     let poll: number | undefined;
     const got = (s: HermesStatus) => { if (alive) { setSt(s); fromServer(s); } };
-    const load = () => api.hermesStatus().then(got).catch(() => undefined);
+    let heard = 0; // сколько раз отозвался поток: ответ на запрос, начатый до этого, уже старый
+    const load = () => { const was = heard; return api.hermesStatus().then((s) => { if (heard === was) got(s); }).catch(() => undefined); };
     const startPoll = () => { if (!poll) poll = window.setInterval(load, 5000); };
     load();
     if (typeof EventSource !== "undefined") {
       es = new EventSource("/api/hermes/stream");
-      es.onmessage = (e) => { try { got(JSON.parse(e.data)); } catch { /* пропустить битое */ } };
+      es.onmessage = (e) => { try { const s = JSON.parse(e.data) as HermesStatus; heard++; got(s); } catch { /* пропустить битое */ } };
       es.onerror = () => startPoll();
       es.onopen = () => { if (poll) { window.clearInterval(poll); poll = undefined; } };
     } else startPoll();

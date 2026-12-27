@@ -2,15 +2,16 @@
 // Понятое вырезается из названия и показывается метками. Сомнительное остаётся словами: «отчёт за 24.12»,
 // «в 3 магазинах», «перенести на пятницу», «через 20 мин», два разных дня в одной строке.
 import type { Part } from "./api";
+import { firstDay, text as repeatText, type Rule } from "./repeat";
 import { addDays, diffDays, dur, isoDay, PART_RU, parseDay, wdShort } from "./util";
 
 export type Parts = Record<Part, [string, string]>;
-export type MarkKind = "day" | "time" | "part" | "est";
+export type MarkKind = "rep" | "day" | "time" | "part" | "est";
 export interface Mark {
   kind: MarkKind; from: number; to: number; words: string; label: string;
-  day?: string; time?: string; part?: Part; est?: number;
+  day?: string; time?: string; part?: Part; est?: number; rep?: Rule;
 }
-export interface Parsed { title: string; marks: Mark[]; day?: string; time?: string; part?: Part; est?: number }
+export interface Parsed { title: string; marks: Mark[]; day?: string; time?: string; part?: Part; est?: number; /** «каждый понедельник» */ rep?: Rule }
 
 /** Часть дня по времени — границы из «Настроек». */
 export const partOf = (time: string, parts?: Parts): Part =>
@@ -45,6 +46,10 @@ const dict = <T>(o: Record<string, T>) => new Map(Object.entries(o));
 const DAY_WORD = dict({ сегодня: 0, завтра: 1, послезавтра: 2 });
 const WD = dict({ понедельник: 1, вторник: 2, среду: 3, четверг: 4, пятницу: 5, субботу: 6, воскресенье: 0 });
 const WD2 = dict({ пн: 1, вт: 2, ср: 3, чт: 4, пт: 5, сб: 6, вс: 0 });
+const WD_BY = dict({ понедельникам: 1, вторникам: 2, средам: 3, четвергам: 4, пятницам: 5, субботам: 6, воскресеньям: 7 });
+const EACH = words("каждый каждую каждое каждые");
+const OFTEN = dict<Rule["every"]>({ ежедневно: "day", еженедельно: "week", ежемесячно: "month", ежегодно: "year" });
+const UNIT_OF: [RegExp, Rule["every"]][] = [[/^д(ень|ня|ней)$/, "day"], [/^недел(ю|и|ь)$/, "week"], [/^месяц(а|ев)?$/, "month"], [/^(год|года|лет)$/, "year"]];
 const PART_WORD = dict<Part>({ утром: "morning", днем: "day", вечером: "evening" });
 const NEXT = words("следующий следующую следующее");
 const THIS = words("этот эту это ближайший ближайшую ближайшее");
@@ -202,6 +207,55 @@ class Reader {
     return this.date(i);
   }
 
+  // ----- повтор -----
+  private unit(i: number) { return UNIT_OF.find(([re]) => re.test(this.at(i)))?.[1]; }
+  /** «пн», «пн и чт», «понедельник, среду»: дни недели подряд с места i. */
+  private wds(i: number, by: boolean): { n: number; days: number[] } | null {
+    const one = (k: number) => (by ? WD_BY.get(this.at(k)) : WD.has(this.at(k)) ? WD.get(this.at(k))! || 7 : undefined) ?? (WD2.has(this.at(k)) ? WD2.get(this.at(k))! || 7 : undefined);
+    const days: number[] = [];
+    let j = i;
+    for (let x = one(j); x; x = one(j)) {
+      days.push(x);
+      j++;
+      if (/^[,и]$/.test(this.at(j)) && one(j + 1)) j++;
+      else break;
+    }
+    return days.length ? { n: j - i, days: [...new Set(days)].sort((a, b) => a - b) } : null;
+  }
+  rep(i: number): Hit | null {
+    const w = this.at(i), prev = this.at(i - 1);
+    if (prev === "не" || prev === "почти" || PREP.has(prev)) return null;
+    const hit = (n: number, rep: Rule): Hit => ({ n, kind: "rep", rep });
+    if (OFTEN.has(w)) return hit(1, { every: OFTEN.get(w)! });
+    if (EACH.has(w)) {
+      const u = this.unit(i + 1);
+      if (u) { // «каждый месяц 5 числа»
+        const dom = u === "month" && this.at(i + 3) === "числа" ? this.num(i + 2) : 0;
+        return dom >= 1 && dom <= 31 ? hit(4, { every: "month", dom }) : hit(2, { every: u });
+      }
+      const n = this.num(i + 1);
+      if (w === "каждое" && n >= 1 && n <= 31 && this.at(i + 2) === "число") return hit(3, { every: "month", dom: n });
+      const un = n >= 1 && n <= 99 ? this.unit(i + 2) : undefined;
+      if (un) return hit(3, { every: un, n });
+      const d = this.wds(i + 1, false);
+      return d && hit(1 + d.n, { every: "week", days: d.days });
+    }
+    if (w === "раз" && this.at(i + 1) === "в" && !/^\d/.test(prev)) {
+      const u = this.unit(i + 2);
+      if (u) return hit(3, { every: u });
+      const n = this.num(i + 2), un = n >= 1 && n <= 99 ? this.unit(i + 3) : undefined;
+      return un ? hit(4, { every: un, n }) : null;
+    }
+    if (w === "по") {
+      if (this.at(i + 1) === "будням") return hit(2, { every: "week", days: [1, 2, 3, 4, 5] });
+      if (this.at(i + 1) === "выходным") return hit(2, { every: "week", days: [6, 7] });
+      const d = this.wds(i + 1, true);
+      return d && hit(1 + d.n, { every: "week", days: d.days });
+    }
+    const dom = this.num(i); // «1 числа каждого месяца»
+    return dom >= 1 && dom <= 31 && this.at(i + 1) === "числа" && this.at(i + 2) === "каждого" && this.at(i + 3) === "месяца" ? hit(4, { every: "month", dom }) : null;
+  }
+
   // ----- время -----
   private clock(i: number) {
     const m = /^(\d{1,2}):(\d{2})$/.exec(this.at(i));
@@ -214,7 +268,7 @@ class Reader {
     if (!this.tk[j].gap) return false; // «в 1С», «в 3-м»
     if (DASH.has(n)) return true;
     if (/^(с|со|у|для|на)$/.test(n)) return this.at(j + 1) !== "половиной";
-    return !!(this.day(j) || this.part(j) || this.est(j));
+    return !!(this.rep(j) || this.day(j) || this.part(j) || this.est(j));
   }
   time(i: number): Hit | null {
     const w = this.at(i);
@@ -303,7 +357,7 @@ export function readTitle(text: string, today: string, off: string[] = []): Pars
   const hits: (Hit & { kind: MarkKind; from: number; to: number; words: string })[] = [];
   const quoted = r.quoted();
   for (let i = 0; i < r.tk.length;) {
-    const h = quoted.has(i) ? null : r.time(i) || r.day(i) || r.part(i) || r.est(i);
+    const h = quoted.has(i) ? null : r.rep(i) || r.time(i) || r.day(i) || r.part(i) || r.est(i);
     if (!h || !r.apart(i, i + h.n)) { i++; continue; }
     const from = r.tk[i].from, to = r.tk[i + h.n - 1].to;
     const w = text.slice(from, to);
@@ -315,6 +369,8 @@ export function readTitle(text: string, today: string, off: string[] = []): Pars
     return vs.size === 1 ? [...vs][0] : undefined; // два разных дня или времени — не угадывать
   };
   const day = only("day", (h) => h.day);
+  const reps = only("rep", (h) => JSON.stringify(h.rep));
+  const rep = reps ? JSON.parse(reps) as Rule : undefined;
   // «в пн в 10 созвон, в среду отчёт»: к какому дню время — не угадать, поэтому и время остаётся словами
   const torn = day === undefined && hits.some((h) => h.kind === "day");
   const part = torn ? undefined : only("part", (h) => h.part);
@@ -325,13 +381,14 @@ export function readTitle(text: string, today: string, off: string[] = []): Pars
   const own = only("est", (h) => h.est);
   const est = own ?? (okTime && len ? len : undefined);
   const label: Record<MarkKind, string | false | undefined> = {
+    rep: rep && repeatText(rep, day ?? firstDay(rep, today)),
     day: day && wdShort(day).toLowerCase(), time: okTime && slot + (len && !own ? ` · ≈ ${dur(len)}` : ""), part: part && PART_RU[part], est: own ? `≈ ${dur(own)}` : undefined,
   };
   const marks: Mark[] = hits.filter((h) => label[h.kind]).map((h) => ({
     kind: h.kind, from: h.from, to: h.to, words: h.words, label: label[h.kind] as string,
-    ...(h.kind === "day" ? { day } : h.kind === "time" ? { time } : h.kind === "part" ? { part } : { est: own }),
+    ...(h.kind === "rep" ? { rep } : h.kind === "day" ? { day } : h.kind === "time" ? { time } : h.kind === "part" ? { part } : { est: own }),
   }));
-  return { title: cut(text, marks), marks, day, time: okTime ? time : undefined, part, est };
+  return { title: cut(text, marks), marks, day, time: okTime ? time : undefined, part, est, ...(rep ? { rep } : {}) };
 }
 
 const SEP = /[\s,;:–—‑−-]/;

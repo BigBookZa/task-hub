@@ -247,3 +247,23 @@ test("«Готово» прямо в «Переносах»: компьютер 
   await expect(page.locator(".cr")).toHaveCount(1, { timeout: 5000 });
   await phone.context().close();
 });
+
+test("запоздавший ответ о состоянии Гермеса не затирает новое из потока", async ({ page, request: r }) => {
+  await reset(r);
+  await r.post("/api/dev/hermes/reset");
+  let late = false;
+  await page.route("**/api/hermes/status", async (route) => { // ответ снят до начала дела, а дошёл после
+    const old = await route.fetch();
+    await new Promise((ok) => setTimeout(ok, 1500));
+    await route.fulfill({ response: old });
+    late = true;
+  });
+  await open(page, "/");
+  await r.post("/api/hermes/events", { headers: { authorization: "Bearer e2e" }, data: { events: [{ type: "hello" }, { type: "start", job: "tg1", source: "telegram", title: "прокси готовы" }] } });
+  const bar = page.locator(".hsb");
+  await expect(bar).toContainText("прокси готовы");
+  await expect.poll(() => late).toBe(true);
+  await page.waitForTimeout(300);
+  await expect(bar).toContainText("прокси готовы", { timeout: 1000 });
+  await r.post("/api/dev/hermes/reset");
+});

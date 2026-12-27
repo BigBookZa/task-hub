@@ -1,4 +1,5 @@
 // Клиент REST API Task Hub и типы ответов.
+import type { Rule, TaskRepeat } from "./repeat";
 import { dropDrafts } from "./util";
 
 export type Part = "morning" | "day" | "evening";
@@ -13,6 +14,7 @@ export interface TaskBrief {
   part: Part | null; time: string | null; estimate_min: number | null; tag: string | null;
   type: { id: number; name: string } | null; chain: ChainRef | null; carried_from: string | null; carry_count: number;
   checklist: ChecklistSummary | null; waiting: Waiting[]; created_at: string; done_at: string | null; sort: number;
+  repeat: TaskRepeat | null; /** пропущено раз подряд */ missed: number; /** «Жду ответа» */ wait: { since: string; who: string | null } | null;
   /** Задача ведёт к вехе цели — значок цели в «Моём дне». */
   goal?: { goal_id: number; goal: string; milestone: string; main: boolean } | null;
 }
@@ -31,7 +33,7 @@ export interface Step {
 export interface TaskFull extends TaskBrief {
   hint: Hint | null; own_hint: string | null; items: Item[];
   comments: { id: number; author: string; text: string; at: string }[];
-  blocked_by: Rel[]; blocks: Rel[]; chain_steps: Step[]; history_count: number; freed?: { id: number; title: string }[];
+  blocked_by: Rel[]; blocks: Rel[]; chain_steps: Step[]; history_count: number; freed?: { id: number; title: string }[]; next?: { id: number; day: string } | null;
   articles?: ArticleRef[];
 }
 export interface DayPlan {
@@ -54,7 +56,7 @@ export interface Calendar {
 }
 
 export interface Counts {
-  today: string; day_open: number; planned_ahead: number; backlog: number; ideas: number; archive: number; carry: number; chains: number; templates: number;
+  today: string; day_open: number; planned_ahead: number; backlog: number; ideas: number; archive: number; carry: number; /** «Жду ответа» */ answers: number; chains: number; templates: number;
   types: number; hermes_today: { today: number; undone_today: number }; proposals: number;
   registries: { id: number; name: string; icon: string; count: number }[]; goals?: number; kb?: number; kb_pending?: number;
 }
@@ -505,7 +507,11 @@ export const api = {
     req<{ ok: boolean }>("POST", "/api/auth/password", { current, new: next, code }, true),
   day: (d?: string) => get<DayPlan>("/api/day" + qs({ d })),
   calendar: (start: string, end: string) => get<Calendar>("/api/calendar" + qs({ start, end })),
-  tasks: (p: { state?: State; kind?: string; q?: string; chain_id?: number }) => get<TaskBrief[]>("/api/tasks" + qs(p)),
+  repeat: (id: number, repeat: Rule | null) => req<TaskFull>("POST", `/api/tasks/${id}/repeat`, { repeat }),
+  skip: (id: number) => req<TaskFull>("POST", `/api/tasks/${id}/skip`),
+  wait: (id: number, until: string, who: string) => req<TaskFull>("POST", `/api/tasks/${id}/wait`, { until, who }),
+  answered: (id: number) => req<TaskFull>("POST", `/api/tasks/${id}/answered`),
+  tasks: (p: { state?: State; kind?: string; q?: string; chain_id?: number; /** «Жду ответа» */ answer?: number }) => get<TaskBrief[]>("/api/tasks" + qs(p)),
   task: (id: number) => get<TaskFull>(`/api/tasks/${id}`),
   createTask: (b: Record<string, unknown>) => req<TaskFull>("POST", "/api/tasks", b),
   createTasks: (tasks: Record<string, unknown>[]) => req<{ ids: number[] }>("POST", "/api/tasks/bulk", { tasks }),

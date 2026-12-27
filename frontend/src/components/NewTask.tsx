@@ -4,14 +4,15 @@
 import { useRef, useState, type ClipboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type Part } from "../api";
-import { PART_RU, plural, relDay } from "../util";
+import { firstDay, text as repeatText, type Rule } from "../repeat";
+import { parseDay, PART_RU, plural, relDay } from "../util";
 import { cut, MAX_LIST, offKeys, partOf, readTitle, splitLines, type MarkKind, type Parsed, type Parts } from "../when";
 import { Icon } from "./Icon";
 import { DateSeg, Dialog, useData, useUi } from "./ui";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 export interface Line { id: number; text: string; off: string[]; on: boolean }
-const KINDS: MarkKind[] = ["day", "time", "part", "est"];
+const KINDS: MarkKind[] = ["rep", "day", "time", "part", "est"];
 
 /** Метки понятого из названия. Крестик возвращает слова в название. */
 export function Marks({ p, onDrop }: { p: Parsed; onDrop: (k: MarkKind) => void }) {
@@ -26,6 +27,12 @@ export function Marks({ p, onDrop }: { p: Parsed; onDrop: (k: MarkKind) => void 
   );
 }
 
+/** Готовые повторы для дня d; остальное («раз в 3 недели», «от дня, когда сделали») — в карточке задачи. */
+export const repeatPicks = (d: string): Rule[] => [
+  { every: "day" }, { every: "week", days: [1, 2, 3, 4, 5] }, { every: "week", days: [parseDay(d).getUTCDay() || 7] },
+  { every: "month", dom: Number(d.slice(8)) }, { every: "year" },
+];
+
 /** Новая задача без вида: что понято из названия, когда, часть дня, тип, список строк, сохранение. Вид — у окна на
  * компьютере и у шторки на телефоне свой. */
 export function useNewTask(today: string, day: string | null | undefined, onClose: () => void, type?: number) {
@@ -39,6 +46,7 @@ export function useNewTask(today: string, day: string | null | undefined, onClos
   const [d, setD] = useState<string | null>(day === undefined ? today : day);
   const [part, setPart] = useState<Part | null>(null);
   const [typeId, setTypeId] = useState<number | "">(type ?? "");
+  const [rep, setRep] = useState<number>(-1); // номер в repeatPicks; -1 — не повторять
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
 
@@ -54,11 +62,17 @@ export function useNewTask(today: string, day: string | null | undefined, onClos
   };
   const pickDay = (x: string | null) => { if (!lines) strip("day"); setD(x); };
   const pickPart = (x: Part | null) => { if (!lines) strip("part"); setPart(x); };
-  const shownDay = lines ? d : p.day ?? d;
+  const pickRep = (k: number) => { if (!lines) strip("rep"); setRep(k); };
+  /** Понятый из названия повтор сам выбирает первый день: «каждый понедельник» — ближайший понедельник. */
+  const dayOf = (x: Parsed) => x.day ?? (x.rep ? firstDay(x.rep, d ?? today) : d);
+  const shownDay = lines ? d : dayOf(p);
+  const picks = repeatPicks(shownDay ?? today);
+  const shownRep: Rule | null = (!lines && p.rep) || picks[rep] || null;
+  const repText = (r: Rule) => repeatText(r, shownDay ?? today);
   const shownPart = lines ? part : p.part ?? part ?? (p.time ? partOf(p.time, parts) : null);
 
   const body = (x: Parsed, common: { day: string | null; part: Part | null }) => ({
-    title: x.title, day: x.day ?? common.day, time: x.time ?? null, estimate_min: x.est ?? null,
+    title: x.title, day: dayOf(x) ?? common.day, repeat: x.rep ?? picks[rep] ?? null, time: x.time ?? null, estimate_min: x.est ?? null,
     part: common.part, type_id: typeId || null,
   });
   const save = async (go: boolean) => {
@@ -66,7 +80,7 @@ export function useNewTask(today: string, day: string | null | undefined, onClos
     setBusy(true);
     try {
       const t = await api.createTask(body(p, { day: d, part: shownPart }));
-      ui.toast(t.day ? `Задача на ${relDay(t.day, today)}${t.time ? `, ${t.time}` : ""}` : "Задача в беклоге", { undoLast: true });
+      ui.toast(t.day ? `Задача на ${relDay(t.day, today)}${t.time ? `, ${t.time}` : ""}${t.repeat ? ` · ${t.repeat.text}` : ""}` : "Задача в беклоге", { undoLast: true });
       onClose();
       if (go) nav(`/task/${t.id}`);
     } catch (e) {
@@ -104,11 +118,11 @@ export function useNewTask(today: string, day: string | null | undefined, onClos
     setLine({ id: 0, text: (lines || []).filter((l) => l.on).map((l) => l.text).join(" "), off: [], on: true });
     setLines(null);
   };
-  return { types, parts, line, setLine, lines, d, typeId, setTypeId, busy, read, p, drop, edit, pickDay, pickPart, shownDay, shownPart, save, ready, saveAll, paste, single };
+  return { types, parts, line, setLine, lines, d, typeId, setTypeId, busy, read, p, drop, edit, pickDay, pickPart, shownDay, shownPart, save, ready, saveAll, paste, single, picks, rep, shownRep, pickRep, repText, dayOf };
 }
 
 export function NewTask({ today, day, onClose, open = true }: { today: string; day?: string | null; onClose: () => void; open?: boolean }) {
-  const { types, line, setLine, lines, typeId, setTypeId, busy, read, p, drop, edit, pickDay, pickPart, shownDay, shownPart, save, ready, saveAll, paste, single } =
+  const { types, line, setLine, lines, typeId, setTypeId, busy, read, p, drop, edit, pickDay, pickPart, shownDay, shownPart, save, ready, saveAll, paste, single, picks, rep, pickRep, repText } =
     useNewTask(today, day, onClose);
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -160,12 +174,22 @@ export function NewTask({ today, day, onClose, open = true }: { today: string; d
           ))}
         </div>
       </div>
-      <div className="field">
-        <label htmlFor="nt-type">Тип задачи</label>
-        <select id="nt-type" className="inp" value={typeId} onChange={(e) => setTypeId(e.target.value ? Number(e.target.value) : "")}>
-          <option value="">без типа</option>
-          {(types || []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
+      <div className="nt2">
+        <div className="field">
+          <label htmlFor="nt-type">Тип задачи</label>
+          <select id="nt-type" className="inp" value={typeId} onChange={(e) => setTypeId(e.target.value ? Number(e.target.value) : "")}>
+            <option value="">без типа</option>
+            {(types || []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </div>
+        <div className="field" data-new="repeat">
+          <label htmlFor="nt-rep">{lines ? "Повтор — для строк без своего" : "Повтор"}</label>
+          <select id="nt-rep" className="inp" value={!lines && p.rep ? "own" : rep} onChange={(e) => pickRep(Number(e.target.value))}>
+            <option value={-1}>не повторять</option>
+            {!lines && p.rep && <option value="own">{repText(p.rep)}</option>}
+            {picks.map((r, k) => <option key={k} value={k}>{repText(r)}</option>)}
+          </select>
+        </div>
       </div>
     </Dialog>
   );

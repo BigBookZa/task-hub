@@ -19,11 +19,12 @@ def brief(db, t):
 
 
 def create_task(db, w, title: str = "", day=None, part=None, time=None, estimate_min=None, type_id=None,
-                kind: str = "task", tag=None, until_day=None) -> dict:
+                kind: str = "task", tag=None, until_day=None, repeat=None) -> dict:
     from .planned import check_not_past
 
     check_not_past(db, day)
-    return brief(db, S.create_task(db, w, title, kind, day, until_day, part, time, estimate_min, type_id, tag))
+    return brief(db, S.create_task(db, w, title, kind, day, until_day, part, time, estimate_min, type_id, tag,
+                                   repeat=repeat))
 
 
 def update_task(db, w, task_id: int, title=None, part=None, time=None, estimate_min=None, tag=None, hint=None,
@@ -41,7 +42,25 @@ def update_task(db, w, task_id: int, title=None, part=None, time=None, estimate_
 
 def complete_task(db, w, task_id: int) -> dict:
     t, freed = S.complete_task(db, w, task_id)
-    return {"task": brief(db, t), "freed": [{"id": x.id, "title": x.title} for x in freed]}
+    n = S.next_of(db, t) if t.repeat else None
+    return {"task": brief(db, t), "freed": [{"id": x.id, "title": x.title} for x in freed],
+            **({"next": {"id": n.id, "day": n.day.isoformat()}} if n is not None and n.day else {})}
+
+
+def set_repeat(db, w, task_id: int, repeat=None) -> dict:
+    return brief(db, S.set_repeat(db, w, task_id, repeat))
+
+
+def skip_repeat(db, w, task_id: int) -> dict:
+    return brief(db, S.skip_repeat(db, w, task_id))
+
+
+def wait_answer(db, w, task_id: int, until, who: str = "") -> dict:
+    return brief(db, S.wait_answer(db, w, task_id, until, who))
+
+
+def answer_received(db, w, task_id: int) -> dict:
+    return brief(db, S.answered(db, w, task_id))
 
 
 def reopen_task(db, w, task_id: int) -> dict:
@@ -374,7 +393,7 @@ def comment_article(db, w, article_id: int, text: str, task_id=None) -> dict:
 
 
 OPS: dict[str, Callable[..., dict]] = {f.__name__: f for f in (
-    create_task, update_task, complete_task, reopen_task, plan_task, move_to_backlog, archive_task, resolve_carry,
+    create_task, update_task, complete_task, reopen_task, set_repeat, skip_repeat, wait_answer, answer_received, plan_task, move_to_backlog, archive_task, resolve_carry,
     add_checklist_item, check_item, add_done_note, add_comment, link_tasks, run_template, create_type, create_template,
     create_record, update_record, delete_record, mark_paid, create_registry, add_field,
     create_goal, update_goal, set_goal_value, create_milestone, update_milestone, delete_milestone,

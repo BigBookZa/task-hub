@@ -1,7 +1,7 @@
 // Общие кусочки интерфейса: пустое состояние, окно, сообщения с «Отменить», откат с конфликтом, выбор даты.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { api, ApiError, lastDid, onChange, trackGets, type Conflict, type TaskBrief } from "../api";
-import { addDays, wdShort } from "../util";
+import { api, ApiError, lastDid, onChange, trackGets, type Conflict, type TaskBrief, type TaskFull } from "../api";
+import { addDays, longDay, wdShort } from "../util";
 import { Icon } from "./Icon";
 
 export function Empty({ icon, title, text, eg, children, sm, avatar }: {
@@ -159,6 +159,9 @@ export function useData<T>(load: () => Promise<T>, deps: unknown[] = [], opts?: 
   return [data, reload, err];
 }
 
+/** « · следующий раз — пн, 4 января» — у задачи с повтором. */
+export const nextText = (r: TaskFull) => (r.next ? ` · следующий раз — ${longDay(r.next.day)}` : "");
+
 /** Кружок задачи: готово или вернуть в работу — с сообщением и «Отменить». Ждёт другую задачу — говорит какую. */
 export function useCheck() {
   const ui = useUi();
@@ -169,7 +172,7 @@ export function useCheck() {
         ui.toast(`«${t.title}» снова в работе`, { undoLast: true });
       } else {
         const r = await api.complete(t.id);
-        const freed = r.freed?.length ? ` · больше не ждёт: «${r.freed[0].title}»` : "";
+        const freed = (r.freed?.length ? ` · больше не ждёт: «${r.freed[0].title}»` : "") + nextText(r);
         ui.toast(`Готово: «${t.title}»${freed}`, { undoLast: true });
       }
     } catch (e) {

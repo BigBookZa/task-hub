@@ -26,6 +26,7 @@ export default defineConfig({
     { name: "planned", testMatch: /planned\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "nav", testMatch: /nav\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "live", testMatch: /live\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: "repeat", testMatch: /repeat\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "when", testMatch: /when\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "phone", testMatch: /phone\.spec\.ts/, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
     { name: "phone-more", testMatch: /phone-more\.spec\.ts/, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
@@ -34,7 +35,8 @@ export default defineConfig({
   ],
   outputDir: `test-results/${PORT}`,
   webServer: {
-    command: `"${join(ROOT, "backend", ".venv", "Scripts", "python.exe")}" -m uvicorn taskhub.app:create_app --factory --port ${PORT} --log-level warning`,
+    // соединения живут дольше самых долгих пауз сценариев: по умолчанию 5 с, и запрос ровно на 5-й секунде обрывался
+    command: `"${join(ROOT, "backend", ".venv", "Scripts", "python.exe")}" -m uvicorn taskhub.app:create_app --factory --port ${PORT} --timeout-keep-alive 75 --log-level warning`,
     cwd: join(ROOT, "backend"),
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,

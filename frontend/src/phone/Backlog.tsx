@@ -3,27 +3,30 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, type TaskBrief } from "../api";
 import { Icon } from "../components/Icon";
+import { RepeatMark, useAnswered, waitedText } from "../components/Repeat";
 import { useData, useUi } from "../components/ui";
-import { addDays, localDay, shortDay, when } from "../util";
-import { stepOf, useTaskActs } from "./tasks";
+import { addDays, localDay, relDay, shortDay, when } from "../util";
+import { stepOf, useTaskActs, WaitSheet } from "./tasks";
 import { Bar, Blank, DaySheet, Grow, Sheet, Tabs, usePhoneUi, Wait } from "./ui";
 
-type Tab = "backlog" | "ideas" | "archive";
+type Tab = "backlog" | "ideas" | "wait" | "archive";
 
 export default function PhoneBacklog() {
   const ui = useUi();
   const { add } = usePhoneUi();
   const [search, setSearch] = useSearchParams();
-  const tab = (["ideas", "archive"].includes(search.get("tab") || "") ? search.get("tab") : "backlog") as Tab;
+  const tab = (["ideas", "wait", "archive"].includes(search.get("tab") || "") ? search.get("tab") : "backlog") as Tab;
   const [q, setQ] = useState("");
   const [idea, setIdea] = useState("");
   const [act, setAct] = useState<TaskBrief | null>(null);
   const [date, setDate] = useState<TaskBrief | null>(null);
+  const [longer, setLonger] = useState<TaskBrief | null>(null);
+  const answered = useAnswered();
   const [counts] = useData(api.counts);
   const today = counts?.today || "";
   const acts = useTaskActs(today);
   const find = q.trim() || undefined;
-  const [list] = useData(() => (tab === "archive" ? api.tasks({ state: "archived", q: find }) : api.tasks({ state: "backlog", kind: tab === "ideas" ? "idea" : "task", q: find })), [tab, find]);
+  const [list] = useData(() => (tab === "wait" ? api.tasks({ answer: 1 }) : tab === "archive" ? api.tasks({ state: "archived", q: find }) : api.tasks({ state: "backlog", kind: tab === "ideas" ? "idea" : "task", q: find })), [tab, find]);
 
   const addIdea = async () => {
     const text = idea.trim();
@@ -40,8 +43,8 @@ export default function PhoneBacklog() {
     <>
       <Bar back="/more" title="Беклог и идеи" />
       <main>
-        <Tabs label="Беклог, идеи, архив" value={tab} onPick={(v) => { setQ(""); setSearch(v === "backlog" ? {} : { tab: v }, { replace: true }); }}
-          items={[{ v: "backlog", label: "Беклог", n: counts?.backlog }, { v: "ideas", label: "Идеи", n: counts?.ideas }, { v: "archive", label: "Архив", n: counts?.archive }]} />
+        <Tabs label="Беклог, идеи, жду ответа, архив" value={tab} onPick={(v) => { setQ(""); setSearch(v === "backlog" ? {} : { tab: v }, { replace: true }); }}
+          items={[{ v: "backlog", label: "Беклог", n: counts?.backlog }, { v: "ideas", label: "Идеи", n: counts?.ideas }, { v: "wait", label: "Жду ответа", n: counts?.answers }, { v: "archive", label: "Архив", n: counts?.archive }]} />
         {tab === "backlog" && (
           <>
             {(counts?.backlog || q) ? search1("Поиск по беклогу") : null}
@@ -72,6 +75,18 @@ export default function PhoneBacklog() {
             ))}
           </>
         )}
+        {tab === "wait" && (!list ? <Wait /> : list.length === 0 ? (
+          <Blank icon="clock" title="Ответов не ждёте" text="Написали кому-то и ждёте — нажмите в задаче «Жду ответа». До выбранного дня её не будет ни в плане, ни в «Переносах»." />
+        ) : list.filter((t) => t.wait).map((t) => (
+          <section key={t.id} className="p-id" data-task={t.id} aria-label={t.title}>
+            <Link to={`/task/${t.id}`}>{t.title}<RepeatMark t={t} /></Link>
+            <small>{[t.wait!.who, waitedText(t.wait!.since, today), t.state === "carry" ? "в «Переносах»" : t.day! > today ? `вернётся ${relDay(t.day!, today)}` : "в плане сегодня"].filter(Boolean).join(" · ")}</small>
+            <div className="p-btns">
+              <button className="btn sm" onClick={() => void answered(t)}>Ответ получен</button>
+              <button className="btn sm" onClick={() => setLonger(t)}>Ждать ещё</button>
+            </div>
+          </section>
+        )))}
         {tab === "archive" && (
           <>
             {(counts?.archive || q) ? search1("Поиск по архиву") : null}
@@ -96,6 +111,7 @@ export default function PhoneBacklog() {
           <button className="p-li ic" onClick={() => run(() => acts.archive(act))}><Icon n="archive" /><span className="p-x"><b>В архив</b></span></button>
         </Sheet>
       )}
+      {longer && <WaitSheet t={longer} today={today} onClose={() => setLonger(null)} />}
       {date && <DaySheet label="Запланировать на день" today={today} sel={null} min={today} onPick={(d) => void acts.plan(date, d)} onClose={() => setDate(null)} />}
     </>
   );

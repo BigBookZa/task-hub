@@ -129,6 +129,7 @@ RANK = {"setting": 0, "task_type": 0, "chain_template": 0, "template_step": 1, "
         "kb_article": 0, "kb_version": 1, "kb_link": 1, "kb_comment": 1}
 
 FIELD_RU = {"title": "название", "state": "состояние", "day": "дата", "part": "часть дня", "done": "отметка",
+            "repeat": "повтор", "missed": "пропуски", "wait_since": "«Жду ответа»", "wait_for": "от кого ответ",
             "text": "текст", "done_note": "«Что сделано»", "assignee": "исполнитель", "hint": "подсказка",
             "data": "значения записи", "name": "название", "kind": "тип поля", "opts": "настройки",
             "target": "цель", "deadline": "срок", "value": "значение", "is_main": "главная", "rules": "правила",
@@ -149,6 +150,14 @@ def _show(v) -> str:
     if isinstance(v, dict):
         return v.get("date") or "…"
     return "пусто" if v in (None, "") else str(v)
+
+
+def _word(key: str, v):
+    if key == "repeat":
+        from .repeat import text
+
+        return text(v) if v else "не повторяется"
+    return v
 
 
 class UndoError(Exception):
@@ -228,7 +237,8 @@ def undo_group(db: Session, group_id: str, actor: str = "me", source: str = "web
                 if cur != v_after:
                     conflicts.append({"entity": ch.entity, "id": ch.entity_id, "field": k, "current": cur,
                                       "restore": ch.before.get(k),
-                                      "message": f"{FIELD_RU.get(k, k)} с тех пор изменили: «{cur}» будет заменено на «{ch.before.get(k)}»"})
+                                      "message": f"{FIELD_RU.get(k, k)} с тех пор изменили: «{_word(k, cur)}» будет "
+                                                 f"заменено на «{_word(k, ch.before.get(k))}»"})
             sets.append((obj, model, ch.before or {}, ch.after or {}))
         elif ch.op == "delete":
             if obj is not None:

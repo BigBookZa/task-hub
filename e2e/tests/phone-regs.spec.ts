@@ -441,7 +441,7 @@ test("свой реестр: поля, значения списка, поряд
   await page.getByRole("button", { name: /^Баланс / }).tap();
   await sheet(page).getByLabel("Название").fill("Остаток");
   await inSheet(page, "Ниже").tap();
-  await expect(toast(page, "Порядок сохранён")).toBeVisible();
+  await expect(toast(page, "Порядок сохранён").last()).toBeVisible();
   await expect(fields).toHaveText(["Номер", "Оператор", "Остаток"]);
   await page.getByRole("button", { name: /^Остаток / }).tap();
   await sheet(page).getByLabel("Название").fill("");

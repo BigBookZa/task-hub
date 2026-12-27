@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, type Part, type TaskBrief } from "../api";
 import { askHermes, ProposalCard } from "../components/Chat";
 import { Icon } from "../components/Icon";
+import { noteOf } from "../components/Repeat";
 import { weekStart } from "../components/Month";
 import { useData, useUi } from "../components/ui";
 import { sigChip } from "../pages/Goals";
@@ -80,7 +81,7 @@ export default function PhoneDay() {
             {(plan.goal_proposals || []).length > 0 && <div className="p-props">{plan.goal_proposals!.map((p) => <ProposalCard key={p.id} p={p} />)}</div>}
             {now && (
               <section className="p-now" aria-label="Сейчас" data-testid="now">
-                <small>Сейчас{now.chain ? ` · ${stepOf(now)}` : now.part ? ` · ${PART_TITLE[now.part].toLowerCase()}` : ""}</small>
+                <small>Сейчас{now.chain ? ` · ${stepOf(now)}` : now.part ? ` · ${PART_TITLE[now.part].toLowerCase()}` : ""}{noteOf(now, today) && ` · ${noteOf(now, today)}`}</small>
                 <h2><Link to={`/task/${now.id}`}>{now.title}</Link></h2>
                 {now.checklist && now.checklist.total > 0
                   ? <div className="p-segs"><span aria-hidden="true">{Array.from({ length: 20 }, (_, i) => <i key={i} className={i < segs ? "on" : ""} />)}</span><em className="num">{now.checklist.done} из {now.checklist.total}</em></div>
@@ -103,14 +104,14 @@ export default function PhoneDay() {
             {groups.map((x, i) => (
               <div key={i}>
                 <div className="p-gh">{x.part ? `${PART_TITLE[x.part]} · ${hh(plan.parts[x.part][0])}–${hh(plan.parts[x.part][1])}` : "Без части дня"}</div>
-                {x.items.map((t) => <TaskRow key={t.id} t={t} nowId={plan.now_id} readOnly={past} onCheck={() => acts.check(t)} onMore={past ? undefined : () => setAct(t)} />)}
+                {x.items.map((t) => <TaskRow key={t.id} t={t} today={today} nowId={plan.now_id} readOnly={past} onCheck={() => acts.check(t)} onMore={past ? undefined : () => setAct(t)} />)}
               </div>
             ))}
             {!past && open === 0 && done.length > 0 && <p className="p-lead p-all">Всё сделано: {done.length} {plural(done.length, "задача", "задачи", "задач")}.</p>}
-            {done.length > 0 && (past ? done.map((t) => <TaskRow key={t.id} t={t} readOnly />) : (
+            {done.length > 0 && (past ? done.map((t) => <TaskRow key={t.id} t={t} today={today} readOnly />) : (
               <>
                 <button className="p-gh" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>Готово · {done.length}<Icon n="chev" /></button>
-                {showDone && done.map((t) => <TaskRow key={t.id} t={t} onCheck={() => acts.check(t)} onMore={() => setAct(t)} />)}
+                {showDone && done.map((t) => <TaskRow key={t.id} t={t} today={today} onCheck={() => acts.check(t)} onMore={() => setAct(t)} />)}
               </>
             ))}
             {plan.items.length === 0 && !(isToday && carry.length) && (

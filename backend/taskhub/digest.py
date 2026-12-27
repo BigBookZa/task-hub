@@ -22,6 +22,7 @@ from . import services as S
 from .hermes_client import Hermes, HermesError
 from .models import DONE, Notice
 from .notices import add, known, utc
+from .repeat import times
 
 log = logging.getLogger("taskhub")
 PREFIX = "Task Hub · "
@@ -71,6 +72,10 @@ def _line(i: dict) -> str:
     s = i["title"]
     if i.get("time"):
         s += f" ({i['time']})"
+    if i.get("wait"):
+        s += f" — ждали ответа{': ' + i['wait']['who'] if i['wait']['who'] else ''}"
+    if i.get("missed"):
+        s += f" — пропущено {times(i['missed'])}"
     hard = [w for w in i.get("waiting") or [] if w.get("hard")]
     if hard:
         s += f" — ждёт «{hard[0]['title']}»"
@@ -118,6 +123,12 @@ def compose(db: Session, kind: str) -> dict:
         lines = [f"Итог дня: сделано {len(done)} из {total}." if total else "Итог дня: в плане сегодня ничего не было."]
         if done:
             lines.append(f"Готово: {_q(done, 5)}.")
+        # у повтора завтра следующий раз — в «Переносы» он не уйдёт, останется один и с отметкой о пропуске
+        next_day = (d + timedelta(days=1)).isoformat()
+        again = [i for i in left if i["repeat"] and i["repeat"]["next"] == next_day]
+        left = [i for i in left if i not in again]
+        if again:
+            lines.append(f"Не сделано, завтра снова: {_q(again, 5)}.")
         if left:
             lines.append(f"Не закрыто — в {S.get_settings(db)['carry_at']} уйдёт в «Переносы»: {_q(left, 5)}.")
         tomorrow = [i for i in S.day_plan(db, d + timedelta(days=1))["items"] if i["state"] != DONE]

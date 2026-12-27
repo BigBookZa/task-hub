@@ -22,7 +22,7 @@ export default defineConfig({
   projects: [{ name: "auth" }],
   outputDir: "test-results/auth",
   webServer: {
-    command: `"${join(ROOT, "backend", ".venv", "Scripts", "python.exe")}" -m uvicorn taskhub.app:create_app --factory --port ${PORT} --log-level warning`,
+    command: `"${join(ROOT, "backend", ".venv", "Scripts", "python.exe")}" -m uvicorn taskhub.app:create_app --factory --port ${PORT} --timeout-keep-alive 75 --log-level warning`,
     cwd: join(ROOT, "backend"),
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,

@@ -9,6 +9,7 @@ import { Icon } from "../components/Icon";
 import { sigChip } from "./Goals";
 import { Shell } from "../components/Shell";
 import { NewTask } from "../components/NewTask";
+import { noteOf, RepeatMark } from "../components/Repeat";
 import { Empty, useCheck, useData, useUi } from "../components/ui";
 import { gridDays, monthOf, MonthGrid, MonthHead, shiftMonth, type DayMark } from "../components/Month";
 import { addDays, chainLabel, diffDays, hh, hm, longDay, PART_TITLE, plural, shortDay, statusClass, wdShort } from "../util";
@@ -196,7 +197,7 @@ export default function Day() {
                   {groups.map((g, gi) => (
                     <div key={gi}>
                       <div className="gh">{g.part ? `${PART_TITLE[g.part]} · ${hh(plan.parts[g.part][0])}–${hh(plan.parts[g.part][1])}` : "Без части дня"}<span className="ln" /></div>
-                      {g.items.map((t) => <Row key={t.id} t={t} sel={t.id === sel} nowId={plan.now_id} readOnly={past} onCheck={() => complete(t)} />)}
+                      {g.items.map((t) => <Row key={t.id} t={t} sel={t.id === sel} nowId={plan.now_id} today={plan.today} readOnly={past} onCheck={() => complete(t)} />)}
                     </div>
                   ))}
                 </div>
@@ -215,19 +216,19 @@ export default function Day() {
   );
 }
 
-function Row({ t, sel, nowId, readOnly, onCheck }: { t: TaskBrief; sel: boolean; nowId: number | null; readOnly?: boolean; onCheck: () => void }) {
+function Row({ t, sel, nowId, today, readOnly, onCheck }: { t: TaskBrief; sel: boolean; nowId: number | null; today: string; readOnly?: boolean; onCheck: () => void }) {
   const nav = useNavigate();
   const right = t.checklist && t.id === nowId && t.state !== "done"
     ? `${t.checklist.done}/${t.checklist.total}`
     : t.state === "done" && t.done_at ? hm(t.done_at)
     : t.time || (t.until_day ? `до ${shortDay(t.until_day)}` : "");
-  const label = chainLabel(t);
+  const label = chainLabel(t), note = noteOf(t, today);
   return (
     <div role="listitem" className={"row" + (t.state === "done" ? " x" : "") + (sel ? " sel" : "")} data-task={t.id}
       onClick={(e) => !(e.target as HTMLElement).closest("button") && nav(`/task/${t.id}`)}>
       {readOnly ? <i className={statusClass(t, nowId)} aria-hidden="true" />
         : <button className={statusClass(t, nowId)} onClick={onCheck} aria-label={t.state === "done" ? "Вернуть в работу" : "Отметить готовой"} title={t.state === "done" ? "Вернуть в работу" : "Готово (X)"} />}
-      <span className="t">{t.title}{t.goal && <span className="gmark" title={`Ведёт к вехе «${t.goal.milestone}» цели «${t.goal.goal}»`} aria-label={`Ведёт к цели «${t.goal.goal}»`}><Icon n="goals" size={13} /></span>}{isWaiting(t) && <span className="w">ждёт</span>}</span>
+      <span className="t">{t.title}{t.goal && <span className="gmark" title={`Ведёт к вехе «${t.goal.milestone}» цели «${t.goal.goal}»`} aria-label={`Ведёт к цели «${t.goal.goal}»`}><Icon n="goals" size={13} /></span>}<RepeatMark t={t} />{isWaiting(t) && <span className="w">ждёт</span>}{note && <span className="am">{note}</span>}</span>
       {label ? <span className="chip">{label}</span> : <span />}
       <span className="tm num">{right}</span>
     </div>

@@ -39,6 +39,8 @@ def _label(tool: str, args: dict) -> str:
         if isinstance(args.get(k), str) and args[k].strip():
             return S._title(args[k])[:200]
     return {"complete_task": "Отметить задачу готовой", "plan_task": f"Запланировать на {args.get('day', '')}".strip(),
+            "set_repeat": "Настроить повтор", "skip_repeat": "Пропустить этот раз",
+            "wait_answer": f"Жду ответа до {args.get('until', '')}".strip(), "answer_received": "Ответ получен",
             "move_to_backlog": "Вернуть в беклог", "archive_task": "Убрать в архив", "check_item": "Отметить пункт",
             "link_tasks": "Связать задачи", "resolve_carry": "Разобрать перенос", "create_record": "Добавить запись",
             "update_record": "Изменить запись", "delete_record": "Удалить запись", "mark_paid": "Оплачено",

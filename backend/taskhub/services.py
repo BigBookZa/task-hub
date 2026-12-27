@@ -11,9 +11,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from . import clock
+from . import repeat as R
 from .history import action, jsonable
 from .models import (
-    ARCHIVED, BACKLOG, CARRY, DONE, PARTS, PLANNED, Chain, ChainTemplate, Change, ChecklistItem, Comment, HintVersion,
+    ARCHIVED, BACKLOG, CARRY, DONE, PARTS, PLANNED, ArticleLink, Chain, ChainTemplate, Change, ChecklistItem, Comment, HintVersion,
     Link, Milestone, Setting, Task, TaskType, TemplateStep, utcnow,
 )
 
@@ -316,6 +317,8 @@ def task_brief(db: Session, t: Task, waiting: list[dict] | None = None) -> dict:
         "tag": t.tag, "type": {"id": t.type.id, "name": t.type.name} if t.type else None, "chain": chain_ref(db, t),
         "carried_from": jsonable(t.carried_from), "carry_count": t.carry_count, "checklist": checklist_summary(t.checklist),
         "waiting": waiting or [], "created_at": _dt(t.created_at), "done_at": _dt(t.done_at), "sort": t.sort,
+        "repeat": R.view(t.repeat, today(db)) if t.repeat else None, "missed": t.missed or 0,
+        "wait": {"since": t.wait_since.isoformat(), "who": t.wait_for} if t.wait_since and t.state != DONE else None,
     }
 
 
@@ -359,22 +362,28 @@ def _apply_type(t: Task, tt: TaskType, n=None) -> None:
 
 def create_task(db: Session, who: Who, title: str = "", kind: str = "task", day=None, until_day=None, part=None,
                 time=None, estimate_min: int | None = None, type_id: int | None = None, tag: str | None = None,
-                hint: str | None = None) -> Task:
+                hint: str | None = None, repeat: dict | None = None) -> Task:
     if kind not in ("task", "idea"):
         raise ServiceError("Вид: task или idea")
+    if repeat and kind == "idea":
+        raise ServiceError("Повторять можно задачу, а не идею")
     tt = _get(db, TaskType, type_id, "Тип задачи") if type_id else None
     if not (title or "").strip() and tt is not None:
         title = tt.default_title or tt.name
     d = _day(day)
     if kind == "idea":
         d = None
+    if repeat and d is None:
+        d = _rule_day(db, repeat)
+    rule = _rule(repeat, d) if repeat else None
     t = Task(
         title=_title(title), kind=kind, state=PLANNED if d else BACKLOG, day=d, until_day=_day(until_day) if d else None,
         part=_part(part), time=_time(time), estimate_min=estimate_min, type_id=tt.id if tt else None,
-        tag=(tag or None), hint=(hint or None),
+        tag=(tag or None), hint=(hint or None), repeat=rule,
     )
     what = "идею" if kind == "idea" else "задачу"
-    with _act(db, who, "tasks.create", f"Создал {what} «{t.title}»", f"на {d:%d.%m}" if d else None):
+    with _act(db, who, "tasks.create", f"Создал {what} «{t.title}»",
+              ", ".join(x for x in (f"на {d:%d.%m}" if d else "", R.text(rule) if rule else "") if x) or None):
         db.add(t)
         if tt is not None:
             t.type = tt
@@ -429,6 +438,8 @@ def update_task(db: Session, who: Who, task_id: int, **fields) -> Task:
             elif k == "kind":
                 if v not in ("task", "idea"):
                     raise ServiceError("Вид: task или idea")
+                if v == "idea" and t.repeat:
+                    raise ServiceError("Сначала уберите повтор: идеи не повторяются")
                 t.kind = v
             elif k == "type_id":
                 tt = _get(db, TaskType, v, "Тип задачи") if v else None
@@ -476,6 +487,7 @@ def move_to_backlog(db: Session, who: Who, task_id: int) -> Task:
     t = get_task(db, task_id)
     with _act(db, who, "tasks.backlog", f"Вернул «{t.title}» в беклог"):
         t.state, t.day, t.until_day, t.time = BACKLOG, None, None, None
+        t.wait_since, t.wait_for = None, None
     return t
 
 
@@ -486,24 +498,149 @@ def archive_task(db: Session, who: Who, task_id: int) -> Task:
     return t
 
 
+# ---------------- повтор и «Жду ответа» ----------------
+
+def _rule(rule, at: date) -> dict | None:
+    try:
+        return R.clean(rule, at)
+    except ValueError as e:
+        raise ServiceError(str(e)) from None
+
+
+def _rule_day(db: Session, rule) -> date:
+    d = today(db)
+    _rule(rule, d)  # правило с ошибкой — отказ словами, а не сбой ниже
+    return R.first_day({**rule, "days": [int(x) for x in rule.get("days") or []]}, d)
+
+
+def set_repeat(db: Session, who: Who, task_id: int, repeat: dict | None) -> Task:
+    """Повторять задачу или перестать (None). Расписание считается от её дня; без даты — встаёт на ближайший подходящий."""
+    t = get_task(db, task_id)
+    if t.kind == "idea":
+        raise ServiceError("Повторять можно задачу, а не идею")
+    if t.state in (DONE, ARCHIVED):
+        raise ServiceError("Задача закрыта: повтор задают у открытой")
+    off = not repeat or repeat.get("every") in (None, "", "none")
+    if off and not t.repeat:
+        return t
+    if not off:
+        from .registries import payment_of
+
+        if payment_of(db, t.id) is not None:
+            raise ServiceError("Повтор этой задачи — в самом платеже: «Оплаты», поле с датой")
+    d = t.day or (None if off else _rule_day(db, repeat))
+    rule = None if off else _rule(repeat, d)
+    if rule and (gone := R.passed(rule, today(db))):
+        rule["at"] = gone[-1].isoformat()  # задача со старой датой: прошедшие разы — ещё не пропуски
+    with _act(db, who, "tasks.repeat", f"Повтор «{t.title}»: {R.text(rule)}" if rule else f"Убрал повтор у «{t.title}»"):
+        t.repeat, t.missed = rule, None
+        if rule and t.day is None:
+            t.day, t.state = d, PLANNED
+    return t
+
+
+def skip_repeat(db: Session, who: Who, task_id: int) -> Task:
+    """Пропустить этот раз: задача встаёт на следующий, чек-лист — снова пустой."""
+    t = get_task(db, task_id)
+    if not t.repeat or t.state in (DONE, ARCHIVED):
+        raise ServiceError("У задачи нет повтора")
+    d = R.after(t.repeat, today(db))
+    with _act(db, who, "tasks.skip", f"Пропустил раз у «{t.title}», следующий — {d:%d.%m}"):
+        _put_on(t, d)
+        t.missed, t.wait_since, t.wait_for = None, None, None
+        for i in t.checklist:
+            i.done, i.done_note = False, None
+    return t
+
+
+def _put_on(t: Task, d: date) -> None:
+    """Задача с повтором встаёт на другой свой раз."""
+    span = (t.until_day - t.day).days if (t.until_day and t.day) else None
+    t.state, t.day, t.until_day = PLANNED, d, d + timedelta(days=span) if span else None
+    t.repeat = {**t.repeat, "at": d.isoformat()}
+    t.carried_from, t.carry_count = None, 0
+
+
+def _next_time(db: Session, t: Task) -> Task:
+    """Следующий раз повтора: та же задача с чистым чек-листом. Комментарии, связи и цепочка остаются у сделанной."""
+    d = R.after(t.repeat, today(db))
+    span = (t.until_day - t.day).days if (t.until_day and t.day) else None
+    n = Task(title=t.title, kind="task", state=PLANNED, day=d, until_day=d + timedelta(days=span) if span else None,
+             part=t.part, time=t.time, estimate_min=t.estimate_min, type_id=t.type_id, tag=t.tag, hint=t.hint, sort=t.sort,
+             repeat={**t.repeat, "at": d.isoformat()}, prev_id=t.id)
+    db.add(n)
+    db.flush()
+    new: dict[int, int] = {}
+    for i in sorted(t.checklist, key=lambda x: (x.parent_id is not None, x.pos, x.id)):
+        c = ChecklistItem(task_id=n.id, parent_id=new.get(i.parent_id), pos=i.pos, text=i.text, estimate_min=i.estimate_min,
+                          hermes_can=i.hermes_can)
+        db.add(c)
+        db.flush()
+        new[i.id] = c.id
+    for a in db.scalars(select(ArticleLink).where(ArticleLink.target == "task", ArticleLink.target_id == t.id)):
+        db.add(ArticleLink(article_id=a.article_id, target="task", target_id=n.id))
+    db.flush()
+    db.refresh(n)
+    return n
+
+
+def next_of(db: Session, t: Task) -> Task | None:
+    """Открытый следующий раз, который появился от «Готово» у этой задачи."""
+    return db.scalar(select(Task).where(Task.prev_id == t.id, Task.state.in_((BACKLOG, PLANNED, CARRY))).limit(1))
+
+
+def wait_answer(db: Session, who: Who, task_id: int, until, name: str | None = None) -> Task:
+    """«Жду ответа»: до дня until задачи нет ни в плане, ни в «Переносах», в этот день она сама в «Моём дне»."""
+    t = get_task(db, task_id)
+    d, now = _day(until), today(db)
+    if t.kind == "idea" or t.state in (DONE, ARCHIVED):
+        raise ServiceError("Ждать ответа можно по открытой задаче")
+    if d is None or d <= now:
+        raise ServiceError("Когда вернуть в план: завтра или позже")
+    name = " ".join((name or "").split())[:120] or None
+    with _act(db, who, "tasks.wait", f"Жду ответа: «{t.title}»" + (f" — {name}" if name else ""), f"вернётся {d:%d.%m}"):
+        t.wait_since, t.wait_for = t.wait_since or now, name
+        t.state, t.day, t.until_day, t.time = PLANNED, d, None, None
+    return t
+
+
+def answered(db: Session, who: Who, task_id: int) -> Task:
+    """Ответ получен: задача снова в работе, сегодня."""
+    t = get_task(db, task_id)
+    if t.wait_since is None or t.state in (DONE, ARCHIVED):
+        raise ServiceError("Задача не ждёт ответа")
+    with _act(db, who, "tasks.answered", f"Ответ получен: «{t.title}»"):
+        t.wait_since, t.wait_for = None, None
+        t.state, t.day = PLANNED, today(db)
+    return t
+
+
+def waiting_answer(db: Session) -> list[Task]:
+    return list(db.scalars(select(Task).where(Task.wait_since.is_not(None), Task.state.in_((PLANNED, CARRY)))
+                           .order_by(Task.day, Task.id)))
+
+
 def complete_task(db: Session, who: Who, task_id: int, force: bool = False) -> tuple[Task, list[Task]]:
     """Отметить выполненной. Жёсткая связь не даёт закрыть задачу раньше блокирующей. Возвращает задачи,
-    которые от этого перестали ждать."""
+    которые от этого перестали ждать. У задачи с повтором той же группой журнала появляется следующий раз."""
     t = get_task(db, task_id)
     if t.state == DONE:
         return t, []
     waits = waiting_for(db, t.id)
     if waits and not force:
         raise Blocked(f"Ждёт: «{waits[0].title}»", waiting=[w.id for w in waits])
+    again = t.repeat is not None and t.state != ARCHIVED
     with _act(db, who, "tasks.complete", f"Отметил «{t.title}» готовой"):
         t.state, t.done_at = DONE, utcnow()
-        if t.day is None:
-            t.day = today(db)
+        if t.day is None or (t.day > today(db) and (again or t.wait_since)):
+            t.day, t.until_day = today(db), None  # сделана раньше срока — в итогах того дня, когда сделана
         if t.type is not None and not t.hint:
             t.hint_version = t.type.hint_version
         from .registries import on_task_done  # задача «Оплатить …» → «Оплачено» у записи той же группой
 
         on_task_done(db, t)
+        if again:
+            _next_time(db, t)
     freed = [b for l, b in blocks_of(db, t.id) if l.hard and b.state != DONE and not waiting_for(db, b.id)]
     from .notices import on_freed  # здесь, а не наверху: notices сам зовёт services
 
@@ -513,7 +650,17 @@ def complete_task(db: Session, who: Who, task_id: int, force: bool = False) -> t
 
 def reopen_task(db: Session, who: Who, task_id: int) -> Task:
     t = get_task(db, task_id)
+    nxt = next_of(db, t) if t.repeat else None
     with _act(db, who, "tasks.reopen", f"Вернул «{t.title}» в работу"):
+        if nxt is not None:
+            # следующий раз ещё не трогали — он уходит, повтор снова у этой; трогали — эта остаётся разовой
+            touched = db.scalar(select(func.count(func.distinct(Change.group_id))).where(Change.task_id == nxt.id)) or 0
+            if touched <= 1:
+                delete_task(db, who, nxt.id)
+                if t.repeat["at"] > today(db).isoformat():
+                    t.day = date.fromisoformat(t.repeat["at"])  # закрыли раньше срока и передумали
+            else:
+                t.repeat = None
         t.state = PLANNED if t.day else BACKLOG
         t.done_at, t.hint_version = None, None
     return t
@@ -602,9 +749,30 @@ def day_plan(db: Session, d: date | None = None) -> dict:
             "counts": counts, "carry": briefs(db, carry), "parts": get_settings(db)["parts"]}
 
 
+def _roll_repeats(db: Session, d: date) -> None:
+    """Повтор не сделан, а наступил следующий раз: остаётся та же задача, на новом дне и с отметкой «пропущено N раз».
+    Последний раз тоже прошёл (служба не работала) — дальше обычный перенос."""
+    def missed(t: Task) -> list[date]:
+        return [x for x in R.passed(t.repeat, d) if t.day is None or x > t.day]
+
+    late = [t for t in db.scalars(select(Task).where(
+        Task.repeat.is_not(None), or_(Task.state == CARRY, (Task.state == PLANNED) & (Task.day < d) & (
+            Task.until_day.is_(None) | (Task.until_day < d)))).order_by(Task.id))
+        if t.repeat and missed(t)]
+    if not late:
+        return
+    summary = f"Повтор «{late[0].title}» пропущен" if len(late) == 1 else f"Пропущены повторы: {len(late)}"
+    with _act(db, SYSTEM, "tasks.missed", summary, "наступил следующий раз"):
+        for t in late:
+            days = missed(t)
+            t.missed = (t.missed or 0) + len(days)
+            _put_on(t, days[-1])
+
+
 def run_carry(db: Session, d: date | None = None) -> int:
     """Всё запланированное до сегодняшнего дня и не закрытое уходит в «Переносы»."""
     d = d or today(db)
+    _roll_repeats(db, d)
     stale = list(db.scalars(select(Task).where(
         Task.state == PLANNED, Task.kind == "task", Task.day < d, or_(Task.until_day.is_(None), Task.until_day < d)
     ).order_by(Task.id)))
@@ -632,6 +800,7 @@ def resolve_all_carry(db: Session, who: Who, to: str) -> int:
                 t.until_day = d + timedelta(days=span) if span else None
             elif to == "backlog":
                 t.state, t.day, t.until_day, t.time = BACKLOG, None, None, None
+                t.wait_since, t.wait_for = None, None
             else:
                 raise ServiceError("Куда: today или backlog")
     return len(ts)

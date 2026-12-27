@@ -209,6 +209,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             "ideas": c(Task.state == BACKLOG, Task.kind == "idea"),
             "archive": c(Task.state == ARCHIVED),
             "carry": c(Task.state == CARRY),
+            "answers": len(S.waiting_answer(db)),
             "chains": db.scalar(select(func.count()).select_from(Chain).where(Chain.archived.is_(False))) or 0,
             "templates": db.scalar(select(func.count()).select_from(ChainTemplate)) or 0,
             "types": db.scalar(select(func.count()).select_from(TaskType)) or 0,
@@ -379,7 +380,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.get("/api/tasks")
     def tasks(state: str | None = None, kind: str | None = None, q: str | None = None, chain_id: int | None = None,
-              db: Session = Db):
+              answer: bool = False, db: Session = Db):
+        if answer:  # «Жду ответа»
+            return S.briefs(db, S.waiting_answer(db))
         return S.briefs(db, S.list_tasks(db, state, kind, q, chain_id))
 
     @app.post("/api/tasks")
@@ -423,7 +426,25 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         t, freed = S.complete_task(db, ME, task_id, bool(body.get("force")))
         d = full(db, t)
         d["freed"] = [{"id": f.id, "title": f.title} for f in freed]
+        n = S.next_of(db, t) if t.repeat else None
+        d["next"] = {"id": n.id, "day": n.day.isoformat()} if n is not None and n.day else None
         return d
+
+    @app.post("/api/tasks/{task_id}/repeat")
+    def task_repeat(task_id: int, body: dict = Body(...), db: Session = Db):
+        return full(db, S.set_repeat(db, ME, task_id, body.get("repeat")))
+
+    @app.post("/api/tasks/{task_id}/skip")
+    def task_skip(task_id: int, db: Session = Db):
+        return full(db, S.skip_repeat(db, ME, task_id))
+
+    @app.post("/api/tasks/{task_id}/wait")
+    def task_wait(task_id: int, body: dict = Body(...), db: Session = Db):
+        return full(db, S.wait_answer(db, ME, task_id, body.get("until"), body.get("who")))
+
+    @app.post("/api/tasks/{task_id}/answered")
+    def task_answered(task_id: int, db: Session = Db):
+        return full(db, S.answered(db, ME, task_id))
 
     @app.post("/api/tasks/{task_id}/reopen")
     def task_reopen(task_id: int, db: Session = Db):

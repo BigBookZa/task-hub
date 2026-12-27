@@ -7,7 +7,9 @@ import { askHermes } from "../components/Chat";
 import { ArticleChips } from "../components/kb";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
-import { DateSeg, Dialog, Empty, useData, useOutside, useUi } from "../components/ui";
+import { RepeatForm, useAnswered, WaitForm } from "../components/Repeat";
+import { DateSeg, Dialog, Empty, nextText, useData, useOutside, useUi } from "../components/ui";
+import { missedText } from "../repeat";
 import { ACTOR_RU, dur, hm, localDay, PART_RU, range, relDay, shortDay, SOURCE_RU, when } from "../util";
 import { partOf, readEst, readTime, type Parts } from "../when";
 
@@ -52,6 +54,7 @@ function stateChip(t: TaskFull) {
   if (t.state === "archived") return <span className="chip">В архиве</span>;
   if (t.state === "backlog") return <span className="chip">{t.kind === "idea" ? "Идея" : "В беклоге"}</span>;
   if (t.waiting.some((w) => w.hard)) return <span className="chip red"><i className="ic blk xs" />Ждёт</span>;
+  if (t.wait) return null; // «Жду ответа» — своей меткой
   return <span className="chip teal"><i className="ic prog xs" />В работе</span>;
 }
 
@@ -62,6 +65,11 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
   const [moving, setMoving] = useState<false | true | "est">(false); // "est" — открыто щелчком по оценке
   const [more, setMore] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [rep, setRep] = useState(false);
+  const [wait, setWait] = useState(false);
+  const repRef = useOutside(rep, () => setRep(false));
+  const waitRef = useOutside(wait, () => setWait(false));
+  const answered = useAnswered();
   const [types] = useData(api.types);
   const [settings] = useData(api.settings);
   const moveRef = useOutside(!!moving, () => setMoving(false));
@@ -70,8 +78,9 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
 
   const act = async (f: () => Promise<unknown>, msg?: string) => {
     try {
-      await f();
-      if (msg) ui.toast(msg, { undoLast: true });
+      const said = await f();
+      if (typeof said === "string") ui.toast(said, { undoLast: true });
+      else if (msg) ui.toast(msg, { undoLast: true });
       return true;
     } catch (e) {
       ui.fail(e);
@@ -83,6 +92,8 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
   const whenChip = t.day
     ? `${t.until_day ? range(t.day, t.until_day) : relDay(t.day, today)}${t.part ? " · " + PART_RU[t.part] : ""}${t.time ? " · " + t.time : ""}`
     : "без даты";
+  const open = t.kind === "task" && t.state !== "done" && t.state !== "archived";
+  const back = !!t.wait && !!t.day && t.day > today; // ответа ещё ждём, задача вернётся сама
 
   return (
     <div className="scr-task fill">
@@ -91,10 +102,11 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
         <div className="card">
           <h1><input aria-label="Название задачи" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle}
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></h1>
-          <div className="meta">
+          <div className="meta" ref={repRef}>
             {stateChip(t)}
+            {t.wait && open && <span className={"chip " + (back ? "acc" : "amb")}>{back ? "Жду ответа" : "Ждали ответа"}{t.wait.who ? ` · ${t.wait.who}` : ""}</span>}
             {t.state === "done" ? <><span className="chip">{whenChip}</span><span className="chip">{est ? `≈ ${dur(est)}` : "без оценки"}</span></> : <>
-              <button className="chip" onClick={() => setMoving(true)} title="Изменить день, часть дня или время">{whenChip}</button>
+              <button className="chip" onClick={() => setMoving(true)} title="Изменить день, часть дня или время">{back ? `вернётся ${whenChip}` : whenChip}</button>
               <button className="chip" onClick={() => setMoving("est")} title="Изменить оценку">{est ? `≈ ${dur(est)}` : "без оценки"}</button>
             </>}
             {t.type ? <Link className="chip" to={`/types/${t.type.id}`}>Тип: {t.type.name}</Link> : (
@@ -103,19 +115,24 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
                 {(types || []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             )}
+            {open ? <button className="chip" data-new="repeat" onClick={() => setRep((v) => !v)} aria-expanded={rep} title="Повтор задачи">{t.repeat && <Icon n="repeat" size={12} />}{t.repeat ? t.repeat.text : "не повторяется"}</button>
+              : t.repeat && <span className="chip"><Icon n="repeat" size={12} />{t.repeat.text}</span>}
+            {t.missed > 0 && t.state !== "done" && <span className="chip amb">{missedText(t.missed)}</span>}
             {t.carry_count > 0 && t.state !== "done" && <span className="chip amb">переносилась {t.carry_count} раз</span>}
+            {rep && <div className="pop"><RepeatForm t={t} today={today} onClose={() => setRep(false)} /></div>}
           </div>
           <div className="acts">
             {t.state === "done"
               ? <button className="btn" onClick={() => act(() => api.reopen(t.id), "Задача снова в работе")}>Вернуть в работу</button>
               : <button className="btn teal" onClick={() => act(async () => {
                   try {
-                    await api.complete(t.id);
+                    return `Готово: «${t.title}»${nextText(await api.complete(t.id))}`;
                   } catch (e) {
                     if (e instanceof ApiError && e.status === 409) throw new Error(`Сначала нужно закрыть: ${e.message.replace(/^Ждёт: /, "")}`);
                     throw e;
                   }
-                }, `Готово: «${t.title}»`)}>Готово</button>}
+                })}>Готово</button>}
+            {t.wait && open && <button className="btn" onClick={() => answered(t)}>Ответ получен</button>}
             {t.state !== "done" && (
               <div style={{ position: "relative" }} ref={moveRef}>
                 <button className="btn" onClick={() => setMoving((v) => !v)} aria-expanded={!!moving}>{t.day ? "Перенести" : "Запланировать"}</button>
@@ -138,6 +155,12 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
                     {t.state !== "backlog" && <button className="btn sm" onClick={() => { setMoving(false); act(() => api.backlog(t.id), "Задача в беклоге"); }}>В беклог</button>}
                   </div>
                 )}
+              </div>
+            )}
+            {open && (
+              <div style={{ position: "relative" }} ref={waitRef} data-new="wait">
+                <button className="btn" onClick={() => setWait((v) => !v)} aria-expanded={wait} title="Уберёт задачу из плана до выбранного дня">{t.wait ? "Ждать ещё" : "Жду ответа"}</button>
+                {wait && <div className="pop" style={{ top: 40, left: 0 }}><WaitForm t={t} today={today} onClose={() => setWait(false)} /></div>}
               </div>
             )}
             <button className="btn" onClick={() => askHermes(t.id, "Разбей эту задачу на шаги чек-листа").catch(ui.fail)} title="Гермес предложит пункты чек-листа — применятся после «Подтвердить»">Разбить на шаги</button>

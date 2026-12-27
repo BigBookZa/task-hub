@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Повтор и «Жду ответа» — Task Hub</title>
+<link rel="stylesheet" href="../frontend/src/styles/fonts.css">
+<link rel="stylesheet" href="../frontend/src/styles/base.css">
+<link rel="stylesheet" href="../frontend/src/styles/screens.css">
+<link rel="stylesheet" href="../frontend/src/styles/phone.css">
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'light';</script>
+<style>
+  html,body{height:auto;overflow:auto}
+  body{display:block;padding:20px;background:var(--bg)}
+  .wrap{display:grid;grid-template-columns:repeat(2,640px);gap:20px;align-items:start}
+  .fr{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 0 22px;min-height:440px}
+  .fr>.cap{margin:0 28px 10px;font:500 12px var(--font);color:var(--muted)}
+  .fr .pop{position:static!important;margin:8px 28px 0;width:max-content}
+  .ph{display:grid;grid-template-columns:repeat(3,390px);gap:20px;margin-top:20px}
+  .ph .fr{min-height:300px;padding:0 0 18px}
+  .ph .fr>.cap{margin:12px 16px}
+
+  /* — новое — */
+  .rep{display:flex;flex-direction:column;gap:12px;width:372px}
+  .rep .every{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  .rep .every .inp{width:52px;text-align:center}
+  .wds{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .wds button{font:500 12.5px var(--font);height:32px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink-2);cursor:pointer}
+  .wds button.on{background:var(--acc-soft);border-color:transparent;color:var(--acc-text);font-weight:600}
+  .rep .nx{font-size:13px;color:var(--ink-2)}
+  .rep .nx b{font-weight:600;color:var(--ink)}
+  .rep .fo{display:flex;gap:8px}
+  .rpm{display:inline-flex;vertical-align:-2px;margin-left:6px;color:var(--muted)}
+  .rpm svg{width:13px;height:13px}
+  .row .am,.tr .am{color:var(--amb-text);font-size:12.5px;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="fr scr-task"><p class="cap">Карточка задачи · повтор</p>
+    <div class="card" style="padding-bottom:0"><h1>Отчёт по партиям для бухгалтера</h1>
+      <div class="meta"><span class="chip teal"><i class="ic prog xs"></i>В работе</span><button class="chip">пн, 28.12 · утро</button><button class="chip">≈ 30 мин</button><button class="chip rp"><svg class="i" viewBox="0 0 24 24"><path d="M4 11a7 7 0 0 1 12-4.5L19 9M19 4v5h-5M20 13a7 7 0 0 1-12 4.5L5 15M5 20v-5h5"/></svg>каждый пн</button><span class="chip amb">пропущено 1 раз</span></div>
+    </div>
+    <div class="pop"><div class="rep">
+      <div class="seg" style="align-self:flex-start"><button>Не повторять</button><button>День</button><button class="on">Неделя</button><button>Месяц</button><button>Год</button></div>
+      <div class="every">Каждую <input class="inp num" value="1"> неделю</div>
+      <div class="wds"><button class="on">пн</button><button>вт</button><button>ср</button><button>чт</button><button>пт</button><button>сб</button><button>вс</button></div>
+      <div class="field"><span>Следующий раз считать</span><div class="seg" style="align-self:flex-start"><button class="on">по календарю</button><button>от дня, когда сделали</button></div></div>
+      <p class="nx">После этого раза — <b>пн, 4 января</b></p>
+      <div class="fo"><button class="btn pri sm">Сохранить</button><button class="btn sm">Пропустить этот раз</button></div>
+    </div></div>
+  </section>
+
+  <section class="fr scr-task"><p class="cap">Карточка задачи · «Жду ответа»</p>
+    <div class="card" style="padding-bottom:0"><h1>Согласовать лимит у провайдера прокси</h1>
+      <div class="meta"><span class="chip acc">Жду ответа · Иван, провайдер</span><button class="chip">вернётся в пт, 01.01</button><button class="chip">без оценки</button><button class="chip">не повторяется</button></div>
+      <div class="acts"><button class="btn teal">Готово</button><button class="btn">Ответ получен</button><button class="btn">Перенести</button><button class="btn">Разбить на шаги</button><button class="btn ghost">Ещё…</button></div>
+    </div>
+    <div class="pop"><div class="rep">
+      <label class="field">От кого ждёте<input class="inp" value="Иван, провайдер" placeholder="Например: Иван, поддержка kie"></label>
+      <div class="field"><span>Если не ответят, вернуть в план</span><div class="seg" style="align-self:flex-start"><button>Завтра</button><button class="on">Через 3 дня</button><button>Через неделю</button><button>Дата…</button></div></div>
+      <p class="nx">До <b>среды, 30 декабря</b> задача не в плане и не в «Переносах»</p>
+      <div class="fo"><button class="btn pri sm">Жду ответа</button></div>
+    </div></div>
+  </section>
+
+  <section class="fr scr-day" style="min-height:0"><p class="cap">Мой день</p><div class="list" style="padding:0 16px">
+    <div class="gh">Утро · 08–12<span class="ln"></span></div>
+    <div class="row"><button class="ic"></button><span class="t">Отчёт по партиям для бухгалтера<span class="rpm"><svg class="i" viewBox="0 0 24 24"><path d="M4 11a7 7 0 0 1 12-4.5L19 9M19 4v5h-5M20 13a7 7 0 0 1-12 4.5L5 15M5 20v-5h5"/></svg></span><span class="am">пропущено 1 раз</span></span><span class="chip">Отчёты</span><span class="tm num">10:00</span></div>
+    <div class="row"><button class="ic"></button><span class="t">Согласовать лимит у провайдера<span class="am">ждали ответа: Иван, провайдер</span></span><span></span><span class="tm"></span></div>
+    <div class="row"><button class="ic"></button><span class="t">Проверить остатки аккаунтов<span class="rpm"><svg class="i" viewBox="0 0 24 24"><path d="M4 11a7 7 0 0 1 12-4.5L19 9M19 4v5h-5M20 13a7 7 0 0 1-12 4.5L5 15M5 20v-5h5"/></svg></span></span><span class="chip">Аккаунты</span><span class="tm"></span></div>
+  </div></section>
+
+  <section class="fr scr-backlog" style="min-height:0"><p class="cap">Беклог → вкладка «Жду ответа»</p>
+    <div class="tabs"><button>Беклог<span class="num">6</span></button><button>Идеи<span class="num">4</span></button><button class="on">Жду ответа<span class="num">2</span></button><button>Архив</button></div>
+    <div class="bl" style="margin:14px 24px 0">
+      <div class="row"><i class="ic"></i><span class="t">Согласовать лимит у провайдера<small>Иван, провайдер · ждём 3 дня · вернётся в ср, 30.12</small></span><button class="btn sm">Ждать ещё</button><button class="btn sm">Ответ получен</button></div>
+      <div class="row"><i class="ic"></i><span class="t">Возврат за неиспользованный VPS<small>поддержка хостинга · ждём с сегодня · вернётся в пт, 01.01</small></span><button class="btn sm">Ждать ещё</button><button class="btn sm">Ответ получен</button></div>
+    </div>
+  </section>
+</div>
+
+<div class="ph is-phone">
+  <section class="fr"><p class="cap">Телефон · Повтор</p><div class="p-pad"><div class="rep">
+      <div class="seg"><button>Нет</button><button>День</button><button class="on">Неделя</button><button>Месяц</button><button>Год</button></div>
+      <div class="every">Каждую <input class="inp num" value="1"> неделю</div>
+      <div class="wds"><button class="on">пн</button><button>вт</button><button>ср</button><button>чт</button><button>пт</button><button>сб</button><button>вс</button></div>
+      <div class="field"><span>Следующий раз считать</span><div class="seg"><button class="on">по календарю</button><button>когда сделали</button></div></div>
+      <p class="nx">После этого раза — <b>пн, 4 января</b></p>
+      <button class="btn pri wide">Сохранить</button><button class="btn wide">Пропустить этот раз</button></div></div></section>
+  <section class="fr"><p class="cap">Телефон · Жду ответа</p><div class="p-pad"><div class="rep">
+      <label class="field">От кого ждёте<input class="inp" placeholder="Например: Иван, поддержка kie"></label>
+      <div class="field"><span>Если не ответят, вернуть в план</span><div class="seg"><button>Завтра</button><button class="on">3 дня</button><button>Неделя</button><button>Дата</button></div></div>
+      <p class="nx">До <b>среды, 30 декабря</b> задача не в плане и не в «Переносах»</p>
+      <button class="btn pri wide">Жду ответа</button></div></div></section>
+  <section class="fr"><p class="cap">Телефон · Мой день</p>
+    <div class="p-row"><button class="p-st"><i></i></button><a class="p-x"><b>Отчёт по партиям для бухгалтера<span class="p-flag" style="color:var(--muted)"><svg class="i" viewBox="0 0 24 24"><path d="M4 11a7 7 0 0 1 12-4.5L19 9M19 4v5h-5M20 13a7 7 0 0 1-12 4.5L5 15M5 20v-5h5"/></svg></span></b><small><em class="ambt" style="font-style:normal">пропущено 1 раз</em> · Отчёты</small></a><time>10:00</time></div>
+    <div class="p-row"><button class="p-st"><i></i></button><a class="p-x"><b>Согласовать лимит у провайдера</b><small><em class="ambt" style="font-style:normal">ждали ответа: Иван, провайдер</em></small></a></div>
+  </section>
+</div>
+</body></html>

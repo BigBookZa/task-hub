@@ -86,7 +86,7 @@ export default function PhonePlanned() {
                   : !past && !items.length ? <button className="r" onClick={() => add(iso)} aria-label={`Добавить задачу на ${longDay(iso)}`}>Добавить</button> : null}
               </div>
               {pays.map((p) => <Pay key={`${p.record_id}-${p.paid}`} p={p} today={today} />)}
-              {!past && !isToday && items.map((t) => <TaskRow key={t.id} t={t} part={t.part ? PART_RU[t.part] : ""} onCheck={() => acts.check(t)} onMore={() => setAct(t)} />)}
+              {!past && !isToday && items.map((t) => <TaskRow key={t.id} t={t} today={today} part={t.part ? PART_RU[t.part] : ""} onCheck={() => acts.check(t)} onMore={() => setAct(t)} />)}
             </section>
           );
         })}
@@ -95,6 +95,7 @@ export default function PhonePlanned() {
             <div className="p-gh top"><h3>Впереди</h3></div>
             <button className="p-li" onClick={() => pick(addDays(today, 1))}><span className="p-x"><b>До конца недели</b></span><span className="r">{a.week ? tasksWord(a.week) : "нет задач"}</span></button>
             <button className="p-li" onClick={() => pick(a.month_end)}><span className="p-x"><b>До конца {monGen(today)}</b></span><span className="r">{a.month ? tasksWord(a.month) : "нет задач"}</span></button>
+            {!!counts?.answers && <Link className="p-li" to="/backlog?tab=wait"><span className="p-x"><b>Жду ответа</b></span><span className="r">{tasksWord(counts.answers)}</span></Link>}
             {a.pay && <button className="p-li" onClick={() => pick(a.pay!.date)}><span className="p-x"><b>{a.pay.title}</b><small>платёж {longDay(a.pay.date)}</small></span><span className="r ambt">{a.pay.amount}</span></button>}
           </section>
         )}

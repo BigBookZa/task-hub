@@ -4,7 +4,8 @@ import { Link } from "react-router-dom";
 import { api, ApiError, type TaskBrief } from "../api";
 import { Icon } from "../components/Icon";
 import { weekStart } from "../components/Month";
-import { useUi } from "../components/ui";
+import { noteOf, RepeatForm, RepeatMark, useAnswered, WaitForm } from "../components/Repeat";
+import { nextText, useUi } from "../components/ui";
 import { addDays, diffDays, hm, longDay, range, relDay, shortDay, statusClass, wdFull, wdShort } from "../util";
 import { DaySheet, Sheet } from "./ui";
 
@@ -39,10 +40,11 @@ export function useTaskActs(today: string) {
       ? run(async () => { await api.reopen(t.id); }, `«${t.title}» снова в работе`)
       : run(async () => {
           const r = await api.complete(t.id);
-          return `Готово: «${t.title}»${r.freed?.length ? ` · больше не ждёт: «${r.freed[0].title}»` : ""}`;
+          return `Готово: «${t.title}»${r.freed?.length ? ` · больше не ждёт: «${r.freed[0].title}»` : ""}${nextText(r)}`;
         })),
     plan: (t: TaskBrief, d: string) => run(async () => { await api.plan(t.id, d); }, `«${t.title}» — на ${relDay(d, today)}`),
     backlog: (t: TaskBrief) => run(async () => { await api.backlog(t.id); }, `«${t.title}» в беклоге`),
+    skip: (t: TaskBrief) => run(async () => `Пропущено. Следующий раз — ${longDay((await api.skip(t.id)).day!)}`),
     archive: (t: TaskBrief) => run(async () => { await api.archive(t.id); }, `«${t.title}» в архиве`),
     remove: (t: TaskBrief) => run(async () => { await api.deleteTask(t.id); }, `Удалено: «${t.title}»`),
   };
@@ -56,20 +58,20 @@ export function Check({ t, nowId, readOnly, onCheck }: { t: TaskBrief; nowId?: n
   return <button className={cls} onClick={onCheck} aria-label={`${done ? "Вернуть в работу" : "Отметить готовой"}: ${t.title}`}><i><Icon n="check" /></i></button>;
 }
 
-export function TaskRow({ t, nowId, readOnly, part, onCheck, onMore }: {
-  t: TaskBrief; nowId?: number | null; readOnly?: boolean; /** подпись вместо времени, когда времени нет («утро») */ part?: string;
+export function TaskRow({ t, today, nowId, readOnly, part, onCheck, onMore }: {
+  t: TaskBrief; today: string; nowId?: number | null; readOnly?: boolean; /** подпись вместо времени, когда времени нет («утро») */ part?: string;
   onCheck?: () => void; onMore?: () => void;
 }) {
   const done = t.state === "done";
   const right = done ? (t.done_at ? hm(t.done_at) : "") : t.time || part || "";
   const sub = [stepOf(t), t.until_day && !done ? `до ${shortDay(t.until_day)}` : ""].filter(Boolean).join(" · ");
-  const wait = isWaiting(t);
+  const wait = isWaiting(t), note = noteOf(t, today);
   return (
     <div className={"p-row" + (done ? " dn" : "")} data-task={t.id}>
       <Check t={t} nowId={nowId} readOnly={readOnly} onCheck={onCheck} />
       <Link className="p-x" to={`/task/${t.id}`}>
-        <b>{t.title}{t.goal && <span className="p-flag" title={`Ведёт к цели «${t.goal.goal}»`}><Icon n="goals" size={14} /></span>}</b>
-        {(wait || sub) && <small>{wait && <em className="red">ждёт</em>}{wait && sub ? " · " : ""}{sub}</small>}
+        <b>{t.title}{t.goal && <span className="p-flag" title={`Ведёт к цели «${t.goal.goal}»`}><Icon n="goals" size={14} /></span>}<RepeatMark t={t} /></b>
+        {(wait || note || sub) && <small>{wait && <em className="red">ждёт</em>}{wait && (note || sub) ? " · " : ""}{note && <em className="ambt">{note}</em>}{note && sub ? " · " : ""}{sub}</small>}
       </Link>
       {right && <time>{right}</time>}
       {onMore && <button className="p-ib" onClick={onMore} aria-label={`Перенести и другие действия: ${t.title}`}><Icon n="dots" /></button>}
@@ -95,12 +97,37 @@ export function WeekStrip({ days, today, sel, min, dots, onPick, label }: {
   );
 }
 
+export const RepeatSheet = ({ t, today, onClose }: { t: TaskBrief; today: string; onClose: () => void }) => (
+  <Sheet title="Повтор" sub={t.title} onClose={onClose}><div className="p-pad"><RepeatForm phone t={t} today={today} onClose={onClose} /></div></Sheet>
+);
+/** «Жду ответа»: от кого и до какого дня. Дата — своей шторкой поверх. */
+export function WaitSheet({ t, today, onClose }: { t: TaskBrief; today: string; onClose: () => void }) {
+  const [cal, setCal] = useState(false);
+  const [date, setDate] = useState<string | null>(null);
+  return (
+    <>
+      <Sheet title="Жду ответа" sub={t.title} onClose={onClose}><div className="p-pad"><WaitForm phone t={t} today={today} date={date} onPicked={() => setDate(null)} onDate={() => setCal(true)} onClose={onClose} /></div></Sheet>
+      {cal && <DaySheet label="Вернуть в план" today={today} sel={date} min={addDays(today, 1)} onPick={setDate} onClose={() => setCal(false)} />}
+    </>
+  );
+}
+
 /** Три точки у задачи: готово, открыть, перенести, беклог, архив, удалить. week — перенос по дням недели («Календарь»). */
 export function TaskSheet({ t, today, week, onClose }: { t: TaskBrief; today: string; week?: boolean; onClose: () => void }) {
   const acts = useTaskActs(today);
+  const answered = useAnswered();
   const [date, setDate] = useState(false);
+  const [wait, setWait] = useState(false);
   const go = (f: () => Promise<unknown>) => { onClose(); void f(); };
   const plan = (d: string) => go(() => acts.plan(t, d));
+  if (wait) return <WaitSheet t={t} today={today} onClose={onClose} />;
+  const more = t.state !== "done" && (
+    <>
+      {t.wait && <button className="p-li ic" onClick={() => go(() => answered(t))}><Icon n="check" /><span className="p-x"><b>Ответ получен</b></span></button>}
+      <button className="p-li ic" onClick={() => setWait(true)}><Icon n="clock" /><span className="p-x"><b>{t.wait ? "Ждать ещё" : "Жду ответа"}</b></span></button>
+      {t.repeat && <button className="p-li ic" onClick={() => go(() => acts.skip(t))}><Icon n="repeat" /><span className="p-x"><b>Пропустить этот раз</b></span></button>}
+    </>
+  );
   if (date) return <DaySheet label="Перенести на день" today={today} sel={t.day} min={today} onPick={(d) => void acts.plan(t, d)} onClose={onClose} />;
 
   const when = t.day ? (t.until_day ? range(t.day, t.until_day) : week ? fullDay(t.day) : relDay(t.day, today)) + (t.time ? `, ${t.time}` : "") : "без даты";
@@ -112,6 +139,7 @@ export function TaskSheet({ t, today, week, onClose }: { t: TaskBrief; today: st
         <WeekStrip label="Перенести на день недели" days={Array.from({ length: 7 }, (_, i) => addDays(ws, i))} today={today} sel={t.day} min={today}
           onPick={(d) => (d === t.day ? onClose() : plan(d))} />
         <button className="p-li ic" onClick={() => setDate(true)}><Icon n="planned" /><span className="p-x"><b>Другая дата</b></span></button>
+        {more}
         <button className="p-li ic" onClick={() => go(() => acts.backlog(t))}><Icon n="backlog" /><span className="p-x"><b>В беклог</b></span></button>
       </Sheet>
     );
@@ -137,6 +165,7 @@ export function TaskSheet({ t, today, week, onClose }: { t: TaskBrief; today: st
         )}
       </div>
       <div className="p-gap" />
+      {more}
       {t.state !== "done" && <button className="p-li ic" onClick={() => go(() => acts.backlog(t))}><Icon n="backlog" /><span className="p-x"><b>В беклог</b></span></button>}
       <button className="p-li ic" onClick={() => go(() => acts.archive(t))}><Icon n="archive" /><span className="p-x"><b>В архив</b></span></button>
       <button className="p-li ic danger" onClick={() => go(() => acts.remove(t))}><Icon n="trash" /><span className="p-x"><b>Удалить</b></span></button>

@@ -261,6 +261,42 @@ test("«Новая оплата» и «Внести значение»: штор
   await expect(page.locator(".p-bigv")).toContainText("80 000 ₽");
 });
 
+test("«Жду ответа» и «Повтор»: поле и кнопка над клавиатурой, первое касание записывает", async ({ page, request }) => {
+  const { today } = await (await request.get("/api/counts")).json();
+  const t = await (await request.post("/api/tasks", { data: { title: "Уточнить тариф", day: today } })).json();
+  const stands = async (what: string) => {
+    await expect.poll(async () => Math.abs(await overKeys(page, ".p-sheet")), { message: `${what}: шторка на клавиатуре` }).toBe(0);
+    await expect.poll(() => overKeys(page, ".p-sheet .p-go"), { message: `${what}: кнопка над клавиатурой` }).toBeLessThanOrEqual(0);
+    expect(await at(page, ".p-sheet"), `${what}: верх шторки на экране`).toBeGreaterThanOrEqual(0);
+  };
+  const box = page.locator(".p-sheet");
+  await page.goto(`/task/${t.id}`);
+  await page.getByRole("button", { name: "не повторяется" }).tap();
+  await box.getByRole("button", { name: "Неделя" }).tap();
+  await page.getByLabel("Раз в сколько").tap();
+  await keys(page);
+  await stands("повтор");
+  await inSight(page, "Раз в сколько");
+  await page.getByLabel("Раз в сколько").fill("2");
+  await look(page, "repeat");
+  await box.getByRole("button", { name: "Сохранить" }).tap();
+  await expect(box).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^каждые 2 недели/ })).toBeVisible();
+
+  await keys(page, false);
+  await page.getByRole("button", { name: "Ещё действия" }).tap();
+  await box.locator(".p-li", { hasText: "Жду ответа" }).tap();
+  await page.getByLabel("От кого ждёте").tap();
+  await keys(page);
+  await stands("от кого");
+  await inSight(page, "От кого ждёте");
+  await page.getByLabel("От кого ждёте").fill("Иван");
+  await look(page, "wait");
+  await box.getByRole("button", { name: "Жду ответа", exact: true }).tap();
+  await expect(box).toHaveCount(0);
+  await expect(page.locator(".chip", { hasText: "Жду ответа · Иван" })).toBeVisible();
+});
+
 test("форма на всю страницу: поле над клавиатурой, кнопки внизу уступают место и возвращаются", async ({ page }) => {
   await page.goto("/goals/new");
   const foot = page.locator(".p-foot");
@@ -409,6 +445,9 @@ test("цепочки и шаблоны: поля шторок над клави�
   await look(page, "chain-new");
   await box.getByRole("checkbox").first().tap();
   await expect(box.getByRole("checkbox").first()).toHaveAttribute("aria-checked", "true");
+  // галочка увела фокус из поля: клавиатура ушла, шторка встала вниз. Человек видит это и целится уже туда
+  await keys(page, false);
+  await expect.poll(async () => Math.abs(await overKeys(page, ".p-sheet"))).toBe(0);
   await box.getByRole("button", { name: "Собрать из 1 задачи" }).tap();
   await expect(page).toHaveURL(/\/chains\/\d+$/);
   await gone();

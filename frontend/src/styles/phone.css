@@ -571,7 +571,7 @@ main>.p-sug{margin:0 16px 12px}
 .p-cr>p{margin:-4px 0 12px;font-size:14.5px}
 .p-idea{display:flex;flex-direction:column;gap:8px}
 .p-id{padding:14px 16px;border-bottom:1px solid var(--line)}
-.p-id>a{display:block;color:var(--ink);text-decoration:none;overflow-wrap:anywhere;padding:4px 0;margin:-4px 0}
+.p-id>a{display:block;color:var(--ink);text-decoration:none;overflow-wrap:anywhere;position:relative;padding:11px 0;margin:-11px 0}
 .p-id>small{display:block;font-size:13px;color:var(--muted)}
 .p-id .p-btns{margin-top:8px}
 
@@ -696,6 +696,22 @@ html:has(.p-app.chat){overflow:hidden;overscroll-behavior:none;background:var(--
 .p-empty .btn{min-width:240px;margin-top:8px}
 .is-phone .empty .a{margin-top:0}
 .p-talk .p-empty{padding-top:56px}
+
+/* ---- повтор и «Жду ответа» (1.9.8): та же форма, что в окошке на компьютере, крупнее ---- */
+.is-phone .rep{width:100%;gap:16px;padding-bottom:4px}
+.is-phone .rep .seg{align-self:stretch;margin:0}
+.is-phone .rep .seg button{padding:0 4px;white-space:nowrap}
+.is-phone .rep .every{gap:10px;min-height:48px;font-size:16px;color:var(--ink-2)}
+.is-phone .rep .every .inp{width:68px}
+.is-phone .rep .wds{gap:6px}
+.is-phone .rep .wds button{height:44px;font-size:15px}
+.is-phone .rep .nx{font-size:15px}
+.is-phone .rep .fo{flex-direction:column;margin-top:0;background:var(--surface)}
+.is-phone .rpm svg.i{width:15px;height:15px}
+.p-f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.is-phone .p-f3 .p-slc{padding:11px 8px;font-size:15px;text-align:center}
+.is-phone small em.ambt{font-style:normal}
+.is-phone .p-chips .chip svg.i{width:15px;height:15px}
 
 /* ---- вход ---- */
 .is-phone .auth{display:block;height:auto;min-height:100vh;min-height:100dvh;padding:64px 24px calc(24px + var(--safe));background:var(--surface);overflow:visible}

@@ -12,7 +12,7 @@ export function PhoneNewTask({ today, day, type: of, onClose }: { today: string;
   const n = useNewTask(today, day, onClose, of);
   const { lines, line, p, parts, shownDay, shownPart, types, typeId } = n;
   const area = useRef<HTMLTextAreaElement>(null);
-  const [pick, setPick] = useState<"part" | "type" | null>(null);
+  const [pick, setPick] = useState<"part" | "type" | "rep" | null>(null);
   const range = (x: Part) => (parts?.[x] ? `${hh(parts[x][0])}–${hh(parts[x][1])}` : "");
 
   if (lines) {
@@ -21,8 +21,8 @@ export function PhoneNewTask({ today, day, type: of, onClose }: { today: string;
         <ul className="p-cl flat" aria-label="Список задач">
           {lines.map((l) => {
             const x = n.read(l);
-            const when = x.day ?? n.d;
-            const note = [when ? relDay(when, today) : "без даты", x.time || (x.part ? PART_RU[x.part] : ""), x.est ? dur(x.est) : ""].filter(Boolean).join(" · ");
+            const when = n.dayOf(x);
+            const note = [when ? relDay(when, today) : "без даты", x.time || (x.part ? PART_RU[x.part] : ""), x.est ? dur(x.est) : "", x.rep ? n.repText(x.rep) : ""].filter(Boolean).join(" · ");
             return (
               <li key={l.id} className="p-it">
                 <button className={"p-cb" + (l.on ? " on" : "")} role="checkbox" aria-checked={l.on} aria-label={`Добавить: ${l.text}`} onClick={() => n.edit(l.id, (y) => ({ ...y, on: !y.on }))}><i><Icon n="check" /></i></button>
@@ -52,9 +52,11 @@ export function PhoneNewTask({ today, day, type: of, onClose }: { today: string;
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void n.save(false); } }} />
           <div className="p-chips p-marks" aria-live="polite">{p.marks.length > 0 && <Marks p={p} onDrop={(k) => { n.setLine((l) => n.drop(l, k)); area.current?.focus(); }} />}</div>
           <DaySeg today={today} value={shownDay} onPick={n.pickDay} />
-          <div className="p-f2">
-            <button className="inp p-slc" aria-haspopup="dialog" onClick={() => setPick("part")}><span className={shownPart ? "" : "muted"}>{shownPart ? `${PART_TITLE[shownPart]} · ${range(shownPart)}` : "Часть дня"}</span><Icon n="chev" /></button>
-            <button className="inp p-slc" aria-haspopup="dialog" onClick={() => setPick("type")}><span className={type ? "" : "muted"}>{type?.name || "Тип задачи"}</span><Icon n="chev" /></button>
+          {/* три в ряд: с клавиатурой шторка помещается целиком */}
+          <div className="p-f3">
+            <button className="inp p-slc" aria-haspopup="dialog" aria-label={shownPart ? `${PART_TITLE[shownPart]} · ${range(shownPart)}` : undefined} onClick={() => setPick("part")}><span className={shownPart ? "" : "muted"}>{shownPart ? PART_TITLE[shownPart] : "Часть дня"}</span></button>
+            <button className="inp p-slc" aria-haspopup="dialog" onClick={() => setPick("type")}><span className={type ? "" : "muted"}>{type?.name || "Тип задачи"}</span></button>
+            <button className="inp p-slc p-rep" aria-haspopup="dialog" aria-label={n.shownRep ? `Повтор: ${n.repText(n.shownRep)}` : "Повтор"} onClick={() => setPick("rep")}><span className={n.shownRep ? "" : "muted"}>{n.shownRep ? n.repText(n.shownRep) : "Повтор"}</span></button>
           </div>
           <div className="p-btns p-go">
             <button className="btn" disabled={n.busy || (!p.title && !typeId)} onClick={() => n.save(true)}>Создать и открыть</button>
@@ -65,6 +67,10 @@ export function PhoneNewTask({ today, day, type: of, onClose }: { today: string;
       {pick === "part" && (
         <PickSheet<Part | ""> title="Часть дня" value={shownPart || ""} onClose={() => setPick(null)} onPick={(v) => n.pickPart(v || null)}
           items={[{ v: "", label: "Без части дня" }, ...PARTS.map((x) => ({ v: x, label: PART_TITLE[x], note: range(x) }))]} />
+      )}
+      {pick === "rep" && (
+        <PickSheet<number> title="Повтор" sub="другой повтор — в карточке задачи" value={p.rep ? -2 : n.rep} onClose={() => setPick(null)} onPick={(v) => { if (v !== -2) n.pickRep(v); }}
+          items={[{ v: -1, label: "Не повторять" }, ...(p.rep ? [{ v: -2, label: n.repText(p.rep), note: "из названия" }] : []), ...n.picks.map((r, k) => ({ v: k, label: n.repText(r) }))]} />
       )}
       {pick === "type" && (
         <PickSheet<number | ""> title="Тип задачи" sub="подставит подсказку, чек-лист и оценку" value={typeId} onClose={() => setPick(null)} onPick={(v) => n.setTypeId(v)}

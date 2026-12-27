@@ -811,9 +811,14 @@ def mark_paid(db: Session, who: S.Who, rec_id: int, field: int | str | None = No
     return rec
 
 
+def payment_of(db: Session, task_id: int) -> Record | None:
+    """Запись платежа, по которой стоит эта задача «Оплатить …»."""
+    return db.scalars(select(Record).where(func.json_extract(Record.meta, "$.pay_task_id") == task_id)).first()
+
+
 def on_task_done(db: Session, task: Task) -> None:
     """«Готово» у задачи «Оплатить …» = «Оплачено» у записи (той же группой журнала)."""
-    rec = db.scalars(select(Record).where(func.json_extract(Record.meta, "$.pay_task_id") == task.id)).first()
+    rec = payment_of(db, task.id)
     if rec is not None:
         act = db.info.get("action")
         who = S.Who(act.actor, act.source) if act else S.ME

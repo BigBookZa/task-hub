@@ -28,7 +28,7 @@ export default defineConfig({
   outputDir: `test-results/chat-${PORT}`,
   webServer: [
     {
-      command: `${PY} -m uvicorn fake_hermes:app --app-dir tests --port ${HERMES} --log-level warning`,
+      command: `${PY} -m uvicorn fake_hermes:app --app-dir tests --port ${HERMES} --timeout-keep-alive 75 --log-level warning`,
       cwd: join(ROOT, "backend"),
       url: `http://127.0.0.1:${HERMES}/health`,
       reuseExistingServer: false,
@@ -36,7 +36,7 @@ export default defineConfig({
       env: { PYTHONIOENCODING: "utf-8", FAKE_TASKHUB_URL: `http://127.0.0.1:${PORT}`, FAKE_TASKHUB_TOKEN: "e2e" },
     },
     {
-      command: `${PY} -m uvicorn taskhub.app:create_app --factory --port ${PORT} --log-level warning`,
+      command: `${PY} -m uvicorn taskhub.app:create_app --factory --port ${PORT} --timeout-keep-alive 75 --log-level warning`,
       cwd: join(ROOT, "backend"),
       url: `http://127.0.0.1:${PORT}/api/health`,
       reuseExistingServer: false,

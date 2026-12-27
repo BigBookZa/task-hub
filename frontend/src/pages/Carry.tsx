@@ -1,6 +1,7 @@
 // «Разобрать переносы»: по каждой задаче — готово, на дату, в беклог, в архив или удалить.
 import { Link } from "react-router-dom";
 import { api, type TaskBrief } from "../api";
+import { noteOf, RepeatMark } from "../components/Repeat";
 import { Shell } from "../components/Shell";
 import { DateSeg, Empty, useCheck, useData, useUi } from "../components/ui";
 import { ordinal, PART_RU, plural, statusClass, wdShort } from "../util";
@@ -47,7 +48,7 @@ function Card({ t, today }: { t: TaskBrief; today: string }) {
   };
   return (
     <div className="cr" data-task={t.id}>
-      <div className="h"><button className={statusClass(t)} onClick={() => check(t)} aria-label="Отметить готовой" title="Готово" /><b><Link to={`/task/${t.id}`}>{t.title}</Link></b>
+      <div className="h"><button className={statusClass(t)} onClick={() => check(t)} aria-label="Отметить готовой" title="Готово" /><b><Link to={`/task/${t.id}`}>{t.title}</Link><RepeatMark t={t} /></b>
         <div className="r">
           {t.carry_count > 1 && <span className="chip amb">переносится {ordinal(t.carry_count)} раз</span>}
           <button className="btn sm teal" onClick={() => check(t)}>Готово</button>
@@ -56,6 +57,7 @@ function Card({ t, today }: { t: TaskBrief; today: string }) {
       <div className="m">
         {t.carried_from && <span className="chip">был в плане: {wdShort(t.carried_from).toLowerCase()}{t.part ? " · " + PART_RU[t.part] : ""}</span>}
         <span className="chip">{t.chain ? `${t.chain.name} · шаг ${t.chain.pos}` : "без цепочки"}</span>
+        {noteOf(t, today) && <span className="chip amb">{noteOf(t, today)}</span>}
         {t.tag && <span className="chip">{t.tag}</span>}
         {t.type && <span className="chip">тип: {t.type.name}</span>}
       </div>

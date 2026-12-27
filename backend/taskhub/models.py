@@ -42,6 +42,11 @@ class Task(Base):
     sort: Mapped[float] = mapped_column(Float, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    repeat: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)  # правило повтора (repeat.py)
+    missed: Mapped[int | None] = mapped_column(Integer, nullable=True)  # сколько раз подряд повтор пропущен
+    prev_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # прошлый раз этого повтора
+    wait_since: Mapped[date | None] = mapped_column(Date, nullable=True)  # «Жду ответа» с этого дня; day — когда вернуть
+    wait_for: Mapped[str | None] = mapped_column(String(120), nullable=True)  # от кого
 
     checklist: Mapped[list[ChecklistItem]] = relationship(
         back_populates="task", cascade="all, delete-orphan", order_by="ChecklistItem.pos", passive_deletes=True

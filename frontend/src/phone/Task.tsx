@@ -5,14 +5,16 @@ import { Link, useParams } from "react-router-dom";
 import { api, ApiError, type Item, type Part, type TaskFull } from "../api";
 import { askHermes } from "../components/Chat";
 import { Icon } from "../components/Icon";
+import { useAnswered } from "../components/Repeat";
 import { useData, useUi } from "../components/ui";
+import { missedText } from "../repeat";
 import { HintView, parseEst, PopField } from "../pages/Task";
 import { ACTOR_RU, addDays, dur, hm, localDay, PART_RU, range, relDay, shortDay, SOURCE_RU, when } from "../util";
 import { partOf, readEst, readTime, type Parts } from "../when";
-import { isWaiting, useTaskActs } from "./tasks";
+import { isWaiting, RepeatSheet, useTaskActs, WaitSheet } from "./tasks";
 import { Bar, Blank, DaySheet, Grow, PickSheet, Sheet, Tabs, TextSheet, useBack, Wait } from "./ui";
 
-type Which = "when" | "date" | "more" | "ren" | "link" | "type" | "hint" | null;
+type Which = "when" | "date" | "more" | "ren" | "link" | "type" | "hint" | "rep" | "wait" | null;
 
 export default function PhoneTask() {
   const id = Number(useParams().id);
@@ -36,6 +38,7 @@ function State({ t }: { t: TaskFull }) {
   if (t.state === "carry") return <span className="chip amb">В переносах</span>;
   if (t.state === "archived") return <span className="chip">В архиве</span>;
   if (t.state === "backlog") return <span className="chip">{t.kind === "idea" ? "Идея" : "В беклоге"}</span>;
+  if (t.wait) return null; // «Жду ответа» — своей меткой
   return isWaiting(t) ? <span className="chip red">Ждёт</span> : <span className="chip teal">В работе</span>;
 }
 
@@ -53,6 +56,8 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
   const whenText = t.day ? `${t.until_day ? range(t.day, t.until_day) : relDay(t.day, today)}${t.part && !t.time ? ", " + PART_RU[t.part] : ""}${t.time ? ", " + t.time : ""}` : "без даты";
   const done = t.state === "done", live = !done && t.state !== "archived";
   const waits = (pending || []).length;
+  const answered = useAnswered();
+  const task = live && t.kind === "task", away = !!t.wait && !!t.day && t.day > today;
 
   return (
     <>
@@ -64,13 +69,16 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
           <h1>{t.title}</h1>
           <div className="p-chips">
             <State t={t} />
+            {t.wait && live && <span className={"chip " + (away ? "acc" : "amb")}>{away ? "Жду ответа" : "Ждали ответа"}{t.wait.who ? ` · ${t.wait.who}` : ""}</span>}
             {live ? (
               <>
-                <button className="chip plain" onClick={() => { setEstFirst(false); setOpen("when"); }}>{whenText}</button>
+                <button className="chip plain" onClick={() => { setEstFirst(false); setOpen("when"); }}>{away ? `вернётся ${whenText}` : whenText}</button>
                 <button className="chip plain" onClick={() => { setEstFirst(true); setOpen("when"); }}>{est ? `≈ ${dur(est)}` : "без оценки"}</button>
               </>
             ) : <><span className="chip">{whenText}</span>{est ? <span className="chip">≈ {dur(est)}</span> : null}</>}
             {t.type ? <Link className="chip" to={`/types/${t.type.id}`}>{t.type.name}</Link> : live && <button className="chip plain" onClick={() => setOpen("type")}>Тип: нет</button>}
+            {task ? <button className="chip plain" onClick={() => setOpen("rep")} aria-haspopup="dialog">{t.repeat && <Icon n="repeat" />}{t.repeat ? t.repeat.text : "не повторяется"}</button> : t.repeat && <span className="chip">{t.repeat.text}</span>}
+            {t.missed > 0 && !done && <span className="chip amb">{missedText(t.missed)}</span>}
             {t.carry_count > 0 && !done && <span className="chip amb">переносилась {t.carry_count} раз</span>}
           </div>
         </div>
@@ -89,7 +97,8 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
           <>
             {t.kind === "idea" ? <button className="btn teal grow" onClick={() => patch({ kind: "task" }, "Идея стала задачей в беклоге")}>В задачу</button>
               : <button className="btn teal grow" onClick={() => acts.check(t)}>Готово</button>}
-            <button className="btn grow" onClick={() => { setEstFirst(false); setOpen("when"); }}>{t.day ? "Перенести" : "Запланировать"}</button>
+            {t.wait ? <button className="btn grow" onClick={() => void answered(t)}>Ответ получен</button>
+              : <button className="btn grow" onClick={() => { setEstFirst(false); setOpen("when"); }}>{t.day ? "Перенести" : "Запланировать"}</button>}
           </>
         )}
         <Link className="btn h" to={`/hermes/task:${t.id}`} aria-label={waits ? `Гермес по этой задаче, ждёт подтверждения: ${waits}` : "Гермес по этой задаче"}><i className="av">Г</i>{waits > 0 && <span className="n">{waits}</span>}</Link>
@@ -98,6 +107,8 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
       {open === "when" && <When t={t} today={today} estFirst={estFirst} onDate={() => setOpen("date")} onClose={shut} patch={patch} />}
       {open === "date" && <DaySheet label="Перенести на день" today={today} sel={t.day} min={today} onPick={(d) => void acts.plan(t, d)} onClose={shut} />}
       {open === "type" && <TypeSheet t={t} onClose={shut} onPick={(id) => void patch({ type_id: id }, "Тип выбран: подставлены подсказка и чек-лист")} />}
+      {open === "rep" && <RepeatSheet t={t} today={today} onClose={shut} />}
+      {open === "wait" && <WaitSheet t={t} today={today} onClose={shut} />}
       {open === "ren" && <Rename t={t} onClose={shut} patch={patch} />}
       {open === "link" && <LinkSheet t={t} today={today} onClose={shut} />}
       {open === "hint" && <TextSheet title="Подсказка" sub="только для этой задачи" value={t.own_hint || ""} rows={5} placeholder={"Каждый шаг с новой строки.\nНе делать: … — отдельной строкой"} onClose={shut}
@@ -105,6 +116,8 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
       {open === "more" && (
         <Sheet title={t.title} onClose={shut}>
           <button className="p-li ic" onClick={() => setOpen("ren")}><Icon n="pencil" /><span className="p-x"><b>Изменить название и тип</b></span></button>
+          {task && <button className="p-li ic" onClick={() => setOpen("wait")}><Icon n="clock" /><span className="p-x"><b>{t.wait ? "Ждать ещё" : "Жду ответа"}</b></span></button>}
+          {task && <button className="p-li ic" onClick={() => setOpen("rep")}><Icon n="repeat" /><span className="p-x"><b>{t.repeat ? "Изменить повтор" : "Повторять"}</b></span></button>}
           <button className="p-li ic" onClick={() => setOpen("link")}><Icon n="link" /><span className="p-x"><b>Связать с задачей</b></span></button>
           {live && <button className="p-li ic" onClick={() => { shut(); askHermes(t.id, "Разбей эту задачу на шаги чек-листа").catch(ui.fail); }}><Icon n="list" /><span className="p-x"><b>Разбить на шаги с Гермесом</b></span></button>}
           {!t.chain && <button className="p-li ic" onClick={() => { shut(); void acts.run(async () => `Цепочка «${(await api.createChain(t.title, [t.id])).name}» создана`); }}><Icon n="chains" /><span className="p-x"><b>Сделать цепочку</b></span></button>}

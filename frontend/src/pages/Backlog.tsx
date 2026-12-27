@@ -1,18 +1,20 @@
 // «Беклог и идеи»: задачи без даты слева, сырые идеи справа; вкладки беклог / идеи / архив.
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, type TaskBrief } from "../api";
 import { Icon } from "../components/Icon";
 import { NewTask } from "../components/NewTask";
+import { RepeatMark, useAnswered, WaitForm, waitedText } from "../components/Repeat";
 import { Shell } from "../components/Shell";
 import { DateSeg, Empty, useData, useOutside, useUi } from "../components/ui";
-import { chainLabel, localDay, shortDay } from "../util";
+import { chainLabel, localDay, relDay, shortDay } from "../util";
 
-type Tab = "backlog" | "ideas" | "archive";
+type Tab = "backlog" | "ideas" | "wait" | "archive";
 
 export default function Backlog() {
   const ui = useUi();
-  const [tab, setTab] = useState<Tab>("backlog");
+  const [search] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(search.get("tab") === "wait" ? "wait" : "backlog");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"new" | "old">("new");
   const [adding, setAdding] = useState(false);
@@ -21,7 +23,9 @@ export default function Backlog() {
   const [backlog] = useData(() => api.tasks({ state: "backlog", kind: "task", q: q || undefined }), [q]);
   const [ideas] = useData(() => api.tasks({ state: "backlog", kind: "idea", q: q || undefined }), [q]);
   const [archive] = useData(() => (tab === "archive" ? api.tasks({ state: "archived", q: q || undefined }) : Promise.resolve([])), [tab, q]);
+  const [waits] = useData(() => (tab === "wait" ? api.tasks({ answer: 1 }) : Promise.resolve([])), [tab]);
   const today = counts?.today || "";
+  const asked = (waits || []).filter((t) => `${t.title} ${t.wait?.who || ""}`.toLowerCase().includes(q.trim().toLowerCase()));
 
   const sorted = (xs: TaskBrief[] | undefined) => (sort === "new" ? xs || [] : [...(xs || [])].reverse());
   const addIdea = async () => {
@@ -37,7 +41,7 @@ export default function Backlog() {
   );
 
   const bl = sorted(backlog), id = sorted(ideas);
-  const showIdeas = tab !== "archive";
+  const showIdeas = tab === "backlog" || tab === "ideas";
   return (
     <Shell fold>
       <div className="scr-backlog fill">
@@ -47,11 +51,20 @@ export default function Backlog() {
           <button className="btn pri" onClick={() => setAdding(true)}>+ Задача</button>
         </div>
         <div className="tabs" role="tablist">
-          {([["backlog", "Беклог", counts?.backlog], ["ideas", "Идеи", counts?.ideas], ["archive", "Архив", counts?.archive]] as const).map(([k, l, n]) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}<span className="num">{n || ""}</span></button>
+          {([["backlog", "Беклог", counts?.backlog], ["ideas", "Идеи", counts?.ideas], ["wait", "Жду ответа", counts?.answers], ["archive", "Архив", counts?.archive]] as const).map(([k, l, n]) => (
+            <button key={k} data-new={k === "wait" ? "wait" : undefined} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}<span className="num">{n || ""}</span></button>
           ))}
         </div>
-        {tab === "archive" ? (
+        {tab === "wait" ? (
+          <div className="two" style={{ gridTemplateColumns: "minmax(0,1fr)" }}>
+            <section className="col">
+              <div className="colh"><h2>Жду ответа</h2><span className="muted">в свой день задача сама вернётся в «Мой день»</span></div>
+              {asked.length === 0 ? <section className="panel"><Empty icon="clock" title={q ? "Ничего не найдено" : "Ответов не ждёте"} text={q ? undefined : "Написали кому-то и ждёте — нажмите в карточке задачи «Жду ответа». До выбранного дня она не будет ни в плане, ни в «Переносах»."} /></section> : (
+                <div className="bl" style={{ overflow: "visible" }}>{asked.map((t) => <WaitRow key={t.id} t={t} today={today} />)}</div>
+              )}
+            </section>
+          </div>
+        ) : tab === "archive" ? (
           <div className="two" style={{ gridTemplateColumns: "minmax(0,1fr)" }}>
             <section className="col">
               <div className="colh"><h2>Архив</h2><span className="muted">закрытые и убранные задачи и идеи</span></div>
@@ -100,7 +113,7 @@ function Row({ t, today, archived }: { t: TaskBrief; today: string; archived?: b
   return (
     <div className="row" data-task={t.id} onClick={(e) => !(e.target as HTMLElement).closest("button,.pop") && nav(`/task/${t.id}`)}>
       <i className={t.kind === "idea" ? "ic bulb" : t.state === "done" ? "ic done" : "ic"} />
-      <span className="t">{t.title}<small>{sub}</small></span>
+      <span className="t">{t.title}<RepeatMark t={t} /><small>{sub}</small></span>
       {label ? <span className={"chip" + (t.tag === "Гермес" ? " acc" : "")}>{label}</span> : <span />}
       {archived ? (
         <button className="btn sm" onClick={async () => { try { await api.backlog(t.id); ui.toast("Вернул в беклог", { undoLast: true }); } catch (e) { ui.fail(e); } }}>Вернуть</button>
@@ -112,6 +125,25 @@ function Row({ t, today, archived }: { t: TaskBrief; today: string; archived?: b
           </div>}
         </div>
       )}
+    </div>
+  );
+}
+
+function WaitRow({ t, today }: { t: TaskBrief; today: string }) {
+  const nav = useNavigate();
+  const answered = useAnswered();
+  const [open, setOpen] = useState(false);
+  const ref = useOutside(open, () => setOpen(false));
+  const back = t.state === "carry" ? "в «Переносах»" : t.day && t.day > today ? `вернётся ${relDay(t.day, today)}` : "вернулась в план сегодня";
+  return (
+    <div className="row" data-task={t.id} onClick={(e) => !(e.target as HTMLElement).closest("button,.pop") && nav(`/task/${t.id}`)}>
+      <i className="ic" />
+      <span className="t">{t.title}<RepeatMark t={t} /><small>{[t.wait!.who, waitedText(t.wait!.since, today), back].filter(Boolean).join(" · ")}</small></span>
+      <div style={{ position: "relative" }} ref={ref}>
+        <button className="btn sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>Ждать ещё</button>
+        {open && <div className="pop" style={{ left: "auto", right: 0, top: 34 }}><WaitForm t={t} today={today} onClose={() => setOpen(false)} /></div>}
+      </div>
+      <button className="btn sm" onClick={() => answered(t)}>Ответ получен</button>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { api, type CalPay, type Calendar, type TaskBrief } from "../api";
 import { Icon } from "../components/Icon";
 import { gridDays, monthOf, MONTHS_NOM, MonthGrid, MonthHead, shiftMonth, weekStart, type DayMark } from "../components/Month";
 import { NewTask } from "../components/NewTask";
+import { noteOf, RepeatMark } from "../components/Repeat";
 import { Shell } from "../components/Shell";
 import { useCheck, useData, useUi } from "../components/ui";
 import { addDays, chainLabel, diffDays, hm, longDay, parseDay, plural, shortDay, statusClass, wdShort } from "../util";
@@ -126,6 +127,7 @@ export default function Planned() {
               <button className="sl" onClick={() => pick(addDays(today, 1))}><i />Завтра, {wdShort(addDays(today, 1)).toLowerCase().replace(/,.*/, "")} {dayNum(addDays(today, 1))}<span>{a.tomorrow ? tasksWord(a.tomorrow) : "свободно"}</span></button>
               <button className="sl" onClick={() => pick(addDays(today, 1))}><i />До конца недели<span>{a.week ? tasksWord(a.week) : "нет задач"}</span></button>
               <button className="sl" onClick={() => pick(a.month_end)}><i />До конца {MON_GEN[monIdx(today)]}<span>{a.month ? tasksWord(a.month) : "нет задач"}</span></button>
+              {!!counts?.answers && <Link className="sl" to="/backlog?tab=wait"><i className="an" />Жду ответа<span>{tasksWord(counts.answers)}</span></Link>}
               {a.pay && (
                 <button className="sl" onClick={() => pick(a.pay!.date)} title={`Платёж ${longDay(a.pay.date)}`}>
                   <i className="py" /><span className="slt">{a.pay.title}, {shortDay(a.pay.date)}</span><span>{a.pay.amount || "платёж"}</span>
@@ -172,7 +174,7 @@ export default function Planned() {
                         {!past && <button className="btn sm ghost add" onClick={() => setAdding(iso)}>+ на этот день</button>}
                       </div>
                       {pays.map((p) => <PayRow key={`${p.record_id}-${p.paid}`} p={p} today={today} />)}
-                      {items.map((t) => <TaskRow key={t.id} t={t} past={past} onCheck={() => complete(t)} onOpen={() => nav(`/task/${t.id}`)} />)}
+                      {items.map((t) => <TaskRow key={t.id} t={t} past={past} today={today} onCheck={() => complete(t)} onOpen={() => nav(`/task/${t.id}`)} />)}
                     </div>
                   );
                 })}
@@ -199,9 +201,9 @@ function PayRow({ p, today }: { p: CalPay; today: string }) {
   );
 }
 
-function TaskRow({ t, past, onCheck, onOpen }: { t: TaskBrief; past: boolean; onCheck: () => void; onOpen: () => void }) {
+function TaskRow({ t, past, today, onCheck, onOpen }: { t: TaskBrief; past: boolean; today: string; onCheck: () => void; onOpen: () => void }) {
   const canMove = !past && t.state !== "done";
-  const label = chainLabel(t);
+  const label = chainLabel(t), note = noteOf(t, today);
   const right = t.time || (t.state === "done" && t.done_at ? hm(t.done_at) : "");
   return (
     <div role="link" tabIndex={0} className={"tr" + (t.state === "done" ? " x" : "") + (canMove ? " mv" : "")} data-task={t.id}
@@ -212,7 +214,7 @@ function TaskRow({ t, past, onCheck, onOpen }: { t: TaskBrief; past: boolean; on
       <span className="tm">{right}</span>
       {past ? <i className={statusClass(t)} aria-hidden="true" />
         : <button className={statusClass(t)} onClick={onCheck} aria-label={t.state === "done" ? "Вернуть в работу" : "Отметить готовой"} title={t.state === "done" ? "Вернуть в работу" : "Готово"} />}
-      <span className="t">{t.title}</span>
+      <span className="t">{t.title}<RepeatMark t={t} />{note && <span className="am">{note}</span>}</span>
       {label ? <span className="chip">{label}</span> : <span />}
     </div>
   );
