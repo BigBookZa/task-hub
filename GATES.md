@@ -55,10 +55,10 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, mockups/**, DESIGN.md,
   EXPECT: KIT OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=bd2c36103d5419dd3dca49ba09a5bcbf00c97d98f7ef28ea5ace45686dd4af1b; output-bytes=147; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G9: на сервере работает 1.9.11: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, ночная копия целая, «Слежение» свежее
+- [x] G9: на сервере работает 1.9.11: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, ночная копия целая, «Слежение» свежее
   CHECK: node build/server-check.mjs
   EXPECT: SERVER OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=b7a451f6a3c1c1a0238610ed886ea5a2d4e7c6440cf76a1d4fe59096c47bd685; output-bytes=2873; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
 - [ ] G10: пользователь принял «Цепочки» (его слова и дата)
   EVIDENCE: pending
