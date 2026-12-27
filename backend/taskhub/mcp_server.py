@@ -145,12 +145,16 @@ def build_mcp(SM, cfg, activity=lambda: None):
     # ---------- чтение ----------
 
     @mcp.tool(description="План дня: задачи по частям дня, что ждёт, что готово, и список переносов. day — ГГГГ-ММ-ДД, "
-                          "по умолчанию сегодня в часовом поясе пользователя.")
+                          "по умолчанию сегодня в часовом поясе пользователя. hours — часы: avail — сколько есть, planned — "
+                          "сколько запланировано, unrated — задач без оценки (всё в минутах), hint — что не помещается. "
+                          "Собираешь день — не планируй больше, чем есть времени.")
     def day_plan(day: str | None = None) -> dict:
         def f(db, w):
             from . import goals as G
+            from . import hours as H
 
             out = S.day_plan(db, S._day(day))
+            out["hours"] = H.view(db, out)
             G.mark_items(db, out["items"])
             out["main_goal"] = G.strip(db)
             return out

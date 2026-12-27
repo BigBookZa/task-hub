@@ -366,8 +366,10 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     @app.get("/api/day")
     def day(d: date | None = None, db: Session = Db):
         from . import goals as G
+        from . import hours as H
 
         out = S.day_plan(db, d)
+        out["hours"] = H.view(db, out)
         G.mark_items(db, out["items"])
         # цель дня и её предложения — только на сегодня (1.8.1)
         is_today = out["day"] == out["today"]
@@ -681,7 +683,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         @app.post("/api/dev/today")
         def dev_today(body: dict = Body(...), db: Session = Db):
             d = body.get("day")
-            clock.set_today(S.tzinfo(db), date.fromisoformat(d) if d else None)
+            clock.set_today(S.tzinfo(db), date.fromisoformat(d) if d else None, body.get("time"))
             n = S.run_carry(db)
             db.commit()
             return {"today": S.today(db).isoformat(), "carried": n}

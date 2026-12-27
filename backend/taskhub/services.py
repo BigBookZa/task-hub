@@ -297,7 +297,7 @@ def checklist_summary(items: list[ChecklistItem]) -> dict | None:
         return None
     left = sum((i.estimate_min or 0) for i in tops if not i.done)
     return {"done": sum(i.done for i in tops), "total": len(tops), "hermes": sum(i.assignee == "hermes" for i in tops),
-            "left_min": left}
+            "left_min": left, "est_min": sum((i.estimate_min or 0) for i in tops)}
 
 
 def chain_ref(db: Session, t: Task) -> dict | None:
@@ -1185,6 +1185,8 @@ def run_template(db: Session, who: Who, template_id: int, start, name: str, n=No
             if s.type is not None:
                 t.type = s.type
                 _apply_type(t, s.type, n)
+                if s.duration_days > 1 and t.estimate_min:
+                    t.estimate_min *= s.duration_days  # у типа оценка на день, у задачи — на всё время (hours.py)
             db.flush()
             if prev is not None:
                 db.add(Link(blocker_id=prev[0].id, blocked_id=t.id, hard=prev[1].link_hard))

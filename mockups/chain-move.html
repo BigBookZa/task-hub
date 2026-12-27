@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Цепочка: сдвиг и шаблон — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .split{display:grid;grid-template-columns:320px minmax(0,1fr);flex:1;min-height:0;border-top:1px solid var(--line)}
+  .blist{border-right:1px solid var(--line);overflow:auto;padding:10px}
+  .bc{display:block;padding:12px;border-radius:var(--r-l);color:var(--ink);text-decoration:none;margin-bottom:6px}
+  .bc.on{background:var(--acc-soft)}
+  .bc .h{display:flex;align-items:center;gap:8px}.bc .h b{font-weight:700}.bc .h .r{margin-left:auto;font-size:12px}
+  .bc p{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+  .lg{font-size:12px;font-weight:600;color:var(--muted);padding:10px 12px 6px}
+  .st5{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}.st5 i{height:6px;border-radius:2px;background:var(--line-2)}.st5 i.f{background:var(--teal)}.st5 i.c{background:var(--amb)}
+  .det{overflow:auto;padding:18px 24px 24px}
+  .det h2{font-size:22px;font-weight:700;letter-spacing:-.01em}
+  .det .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 16px}
+  .pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .stp{border:1px solid var(--line);border-radius:var(--r-l);padding:12px;background:var(--raise);color:var(--ink)}
+  .stp small{display:block;font-size:11.5px;color:var(--muted)}.stp b{display:block;font-weight:600;margin:2px 0 8px;font-size:13.5px}
+  .stp.d{background:var(--teal-soft);border-color:transparent}.stp.c{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft)}.stp.b{border-style:dashed}
+  .veil{position:fixed;inset:0;background:rgba(14,16,19,.38);display:none;place-items:center;z-index:20}
+  body[data-d="shift"] #d-shift,body[data-d="tpl"] #d-tpl{display:grid}
+  .dlg{width:560px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow);overflow:hidden}
+  #d-tpl .dlg{width:680px}
+  .dh{padding:14px 18px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600}
+  .db{padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+  .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;background:var(--sunk);border-top:1px solid var(--line)}
+  .rw2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .rw2>label{width:96px;color:var(--muted);font-size:13px}
+  .pv{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .pv div{display:grid;grid-template-columns:22px minmax(0,1fr) 92px 18px 92px;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13.5px;font-variant-numeric:tabular-nums}
+  .pv div:last-child{border-bottom:0}.pv em{font-style:normal;color:var(--muted)}.pv .q{color:var(--muted)}.pv .q b{font-weight:500}
+  .wn{padding:9px 12px;border-radius:var(--r);background:var(--amb-soft);color:var(--amb-text);font-size:13.5px}
+  .ts .t2{display:grid;grid-template-columns:22px minmax(0,1fr) 104px 118px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .ts .t2:last-child{border-bottom:0}.ts .t2.hd{color:var(--muted);font-size:12px;padding:0 0 4px}
+  .ts .inp{padding:6px 9px;width:100%}.ts em{font-style:normal;color:var(--muted)}
+  .ck{display:flex;align-items:center;gap:9px;font-size:13.5px}.ck input{width:16px;height:16px;accent-color:var(--teal)}
+  .tst{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:none;align-items:center;gap:14px;background:var(--btn-pri);color:var(--btn-pri-ink);border-radius:var(--r);padding:10px 16px;font-size:13.5px;box-shadow:var(--shadow);z-index:30}
+  .tst button{border:0;background:none;color:inherit;font:600 13.5px Onest,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  body[data-d="toast"] .tst{display:flex}
+</style>
+</head>
+<body data-page="chains">
+<script>document.body.dataset.d=new URLSearchParams(location.search).get('d')||'';</script>
+<div class="app no-aside">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Цепочки</h1><span class="sub">связанные задачи, показанные шагами</span><span class="sp"></span><button class="btn">+ Цепочка</button><a class="btn pri" href="templates.html">Запустить шаблон</a></div>
+    <div class="split">
+      <div class="blist"><div class="lg">По шаблону «Партия»</div>
+        <a class="bc on"><div class="h"><b>П-07</b><span class="chip teal">аккаунты</span><span class="r muted num">1/5</span></div><p>Запущена 27.12 · N = 20</p><div class="st5"><i class="f"></i><i class="c"></i><i></i><i></i><i></i></div></a>
+        <a class="bc"><div class="h"><b>П-06</b><span class="chip grn">постинг</span><span class="r muted num">5/5</span></div><p>Запущена 14.12 · N = 18</p><div class="st5"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></div></a></div>
+      <div class="det">
+        <h2>Партия П-07</h2>
+        <div class="meta"><span class="chip acc">Веха «100 аккаунтов» · 05.01</span><span class="chip">шаблон «Партия»</span><span class="chip">N = 20</span><span style="flex:1"></span><button class="btn sm" data-d="shift">Сдвинуть</button><button class="btn sm" data-d="tpl">Сделать шаблон</button><button class="btn sm">В архив</button></div>
+        <div class="pipe">
+          <div class="stp d"><small>шаг 1 · 27.12</small><b>Проверить прокси</b><span class="chip teal">готово</span></div>
+          <div class="stp c"><small id="s2">шаг 2 · 28.12</small><b>Подготовить 20 аккаунтов</b><span class="chip teal">12 / 20</span></div>
+          <div class="stp b"><small>шаг 3 · 29.12</small><b>Зарегистрировать 20 аккаунтов</b><span class="chip red">ждёт шаг 2</span></div>
+          <div class="stp"><small>шаг 4 · 30.12–03.01</small><b>Прогрев 5 дней</b><span class="chip">по плану</span></div>
+          <div class="stp"><small>шаг 5 · 04.01</small><b>Запустить постинг</b><span class="chip">по плану</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="veil" id="d-shift"><div class="dlg" role="dialog" aria-label="Сдвинуть цепочку"><div class="dh">Сдвинуть цепочку «П-07»</div>
+  <div class="db">
+    <div class="rw2"><label>Начиная с</label><select class="inp" style="flex:1"><option>шаг 2. Подготовить 20 аккаунтов</option></select></div>
+    <div class="rw2"><label>На сколько</label><span class="seg"><button>+1 день</button><button class="on">+2 дня</button><button>+неделя</button></span><span class="muted">или на дату</span><input class="inp" value="30.12.2026" style="width:112px"></div>
+    <div class="pv">
+      <div class="q"><em>1</em><b>Проверить прокси</b><span>27.12</span><span></span><span>готово</span></div>
+      <div><em>2</em><span>Подготовить 20 аккаунтов</span><em>28.12</em><em>→</em><b>30.12</b></div>
+      <div><em>3</em><span>Зарегистрировать 20 аккаунтов</span><em>29.12</em><em>→</em><b>31.12</b></div>
+      <div><em>4</em><span>Прогрев 5 дней</span><em>30.12–03.01</em><em>→</em><b>01–05.01</b></div>
+      <div><em>5</em><span>Запустить постинг</span><em>04.01</em><em>→</em><b>06.01</b></div>
+    </div>
+    <div class="wn">Веха «100 аккаунтов» — 05.01. Последний шаг окажется на день позже.</div>
+  </div>
+  <div class="df"><button class="btn" data-d="">Отмена</button><button class="btn pri" data-d="">Сдвинуть 4 шага</button></div></div></div>
+<div class="veil" id="d-tpl"><div class="dlg" role="dialog" aria-label="Шаблон из цепочки"><div class="dh">Шаблон из цепочки «П-06»</div>
+  <div class="db">
+    <div class="rw2"><label for="tn">Название</label><input id="tn" class="inp" value="Партия, быстрая" style="flex:1"></div>
+    <div class="rw2"><label>Дни шагов</label><span class="seg"><button class="on">Как вышло</button><button>Как планировали</button></span><span class="muted">вышло 11 дней, планировали 9</span></div>
+    <div class="ts">
+      <div class="t2 hd"><span></span><span>Шаг</span><span>День</span><span>Возьмём с собой</span></div>
+      <div class="t2"><em>1</em><input class="inp" value="Проверить прокси" aria-label="Шаг 1"><span>1-й</span><em>4 пункта</em></div>
+      <div class="t2"><em>2</em><input class="inp" value="Подготовить {N} аккаунтов" aria-label="Шаг 2"><span>2–3-й</span><em>7 пунктов, статья</em></div>
+      <div class="t2"><em>3</em><input class="inp" value="Зарегистрировать {N} аккаунтов" aria-label="Шаг 3"><span>4-й</span><em>5 пунктов</em></div>
+      <div class="t2"><em>4</em><input class="inp" value="Прогрев 5 дней" aria-label="Шаг 4"><span>5–9-й</span><em>подсказка</em></div>
+      <div class="t2"><em>5</em><input class="inp" value="Запустить постинг" aria-label="Шаг 5"><span>11-й</span><em>3 пункта</em></div>
+    </div>
+    <label class="ck"><input type="checkbox" checked>Число 18 спрашивать при запуске (в названиях стоит {N})</label>
+  </div>
+  <div class="df"><button class="btn" data-d="">Отмена</button><button class="btn pri" data-d="">Создать шаблон</button></div></div></div>
+<div class="tst" role="status"><span>«Подготовить 20 аккаунтов» — на среду, 30.12</span><button>Сдвинуть и остальные 3</button><button>Отменить</button></div>
+<script>document.addEventListener('click',(e)=>{const b=e.target.closest('button[data-d]');if(b)document.body.dataset.d=b.dataset.d});if(document.body.dataset.d==='toast')document.getElementById('s2').textContent='шаг 2 · 30.12';</script>
+</body>
+</html>

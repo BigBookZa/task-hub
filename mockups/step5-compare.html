@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Шаг 5: эскизы — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  html,body{height:auto;overflow:auto}
+  body{display:block;padding:24px;background:var(--bg)}
+  h1{font-size:22px;margin-bottom:4px}
+  .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(560px,1fr));gap:22px;margin-top:20px}
+  .p{display:grid;grid-template-columns:repeat(3,minmax(0,300px));gap:22px;margin-top:26px}
+  figure{margin:0}
+  figcaption{margin-bottom:8px;font-size:14px;color:var(--ink-2)}
+  figcaption b{color:var(--ink)}
+  img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px}
+</style>
+</head>
+<body>
+<h1>Часы в дне и цепочки</h1>
+<p class="muted">Щёлкните по картинке, чтобы открыть живой экран. Часы дня взяты из ваших настроек, задачи придуманы для примера.</p>
+<div class="g">
+  <figure><figcaption><b>А.</b> Часы полосами над задачами</figcaption><a href="hours.html?v=a&amp;state=data"><img src="step5-shots/hours-a.png" alt="«Мой день» с полосами загрузки"></a></figure>
+  <figure><figcaption><b>Б.</b> Часы в заголовках утра, дня и вечера</figcaption><a href="hours.html?v=b&amp;state=data"><img src="step5-shots/hours-b.png" alt="«Мой день» с часами в заголовках"></a></figure>
+  <figure><figcaption>Оценка времени в два щелчка</figcaption><a href="hours.html?v=b&amp;p=est&amp;state=data"><img src="step5-shots/hours-est.png" alt="Окошко оценки"></a></figure>
+  <figure><figcaption>Перенесли один шаг: предложение внизу</figcaption><a href="chain-move.html?d=toast&amp;state=data"><img src="step5-shots/toast.png" alt="Сообщение с кнопкой «Сдвинуть и остальные 3»"></a></figure>
+  <figure><figcaption>Сдвиг цепочки</figcaption><a href="chain-move.html?d=shift&amp;state=data"><img src="step5-shots/shift.png" alt="Окно сдвига цепочки"></a></figure>
+  <figure><figcaption>Шаблон из цепочки</figcaption><a href="chain-move.html?d=tpl&amp;state=data"><img src="step5-shots/tpl.png" alt="Окно шаблона из цепочки"></a></figure>
+</div>
+<div class="p">
+  <figure><figcaption>Телефон: часы в дне</figcaption><a href="phone/hours.html"><img src="step5-shots/ph-hours.png" alt="Часы в дне на телефоне"></a></figure>
+  <figure><figcaption>Телефон: сдвиг цепочки</figcaption><a href="phone/chain-move.html?sheet=shift"><img src="step5-shots/ph-shift.png" alt="Сдвиг на телефоне"></a></figure>
+  <figure><figcaption>Телефон: шаблон из цепочки</figcaption><a href="phone/chain-move.html?sheet=tpl"><img src="step5-shots/ph-tpl.png" alt="Шаблон на телефоне"></a></figure>
+</div>
+</body>
+</html>

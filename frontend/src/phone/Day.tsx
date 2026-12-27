@@ -1,15 +1,16 @@
 // «Мой день» на телефоне (макет mockups/phone/day.html): неделя, цель, «Сейчас», перенос, задачи по частям дня.
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, type Part, type TaskBrief } from "../api";
+import { api, type DayPlan, type Part, type TaskBrief } from "../api";
 import { askHermes, ProposalCard } from "../components/Chat";
 import { Icon } from "../components/Icon";
+import { byItems, PartHours, useFit } from "../components/Hours";
 import { noteOf } from "../components/Repeat";
 import { weekStart } from "../components/Month";
 import { useData, useUi } from "../components/ui";
 import { sigChip } from "../pages/Goals";
-import { addDays, hh, PART_TITLE, plural, shortDay } from "../util";
-import { fullDay, stepOf, TaskRow, TaskSheet, useTaskActs, WeekStrip } from "./tasks";
+import { addDays, dur, hh, PART_TITLE, plural, shortDay } from "../util";
+import { EstSheet, fullDay, stepOf, TaskRow, TaskSheet, useTaskActs, WeekStrip } from "./tasks";
 import { Bar, Blank, DaySheet, markOf, usePhoneUi, Wait } from "./ui";
 
 const ASK = "Собери мне день: посмотри план, переносы, беклог и цепочки и предложи план на сегодня одним списком на подтверждение";
@@ -26,6 +27,7 @@ export default function PhoneDay() {
   const [cal] = useData(() => (ws ? api.calendar(ws, addDays(ws, 6)) : Promise.resolve(undefined)), [ws]);
   const [month, setMonth] = useState(false);
   const [act, setAct] = useState<TaskBrief | null>(null);
+  const [est, setEst] = useState<TaskBrief | null>(null);
   const [showDone, setShowDone] = useState(false);
   const acts = useTaskActs(today);
 
@@ -81,7 +83,7 @@ export default function PhoneDay() {
             {(plan.goal_proposals || []).length > 0 && <div className="p-props">{plan.goal_proposals!.map((p) => <ProposalCard key={p.id} p={p} />)}</div>}
             {now && (
               <section className="p-now" aria-label="Сейчас" data-testid="now">
-                <small>Сейчас{now.chain ? ` · ${stepOf(now)}` : now.part ? ` · ${PART_TITLE[now.part].toLowerCase()}` : ""}{noteOf(now, today) && ` · ${noteOf(now, today)}`}</small>
+                <small>Сейчас{now.chain ? ` · ${stepOf(now)}` : now.part ? ` · ${PART_TITLE[now.part].toLowerCase()}` : ""}{now.mins ? ` · ${dur(now.mins)}` : ""}{noteOf(now, today) && ` · ${noteOf(now, today)}`}</small>
                 <h2><Link to={`/task/${now.id}`}>{now.title}</Link></h2>
                 {now.checklist && now.checklist.total > 0
                   ? <div className="p-segs"><span aria-hidden="true">{Array.from({ length: 20 }, (_, i) => <i key={i} className={i < segs ? "on" : ""} />)}</span><em className="num">{now.checklist.done} из {now.checklist.total}</em></div>
@@ -101,10 +103,12 @@ export default function PhoneDay() {
                 {carry.length > 1 && <Link className="p-more" to="/carry">Все переносы</Link>}
               </section>
             )}
+            <Fit plan={plan} />
             {groups.map((x, i) => (
               <div key={i}>
-                <div className="p-gh">{x.part ? `${PART_TITLE[x.part]} · ${hh(plan.parts[x.part][0])}–${hh(plan.parts[x.part][1])}` : "Без части дня"}</div>
-                {x.items.map((t) => <TaskRow key={t.id} t={t} today={today} nowId={plan.now_id} readOnly={past} onCheck={() => acts.check(t)} onMore={past ? undefined : () => setAct(t)} />)}
+                <div className="p-gh">{x.part ? `${PART_TITLE[x.part]} · ${hh(plan.parts[x.part][0])}–${hh(plan.parts[x.part][1])}` : "Без части дня"}<PartHours short plan={plan} part={x.part} /></div>
+                {x.items.map((t) => <TaskRow key={t.id} t={t} today={today} nowId={plan.now_id} readOnly={past} onCheck={() => acts.check(t)} onMore={past ? undefined : () => setAct(t)}
+                  onEst={past || t.mins || byItems(t) ? undefined : () => setEst(t)} />)}
               </div>
             ))}
             {!past && open === 0 && done.length > 0 && <p className="p-lead p-all">Всё сделано: {done.length} {plural(done.length, "задача", "задачи", "задач")}.</p>}
@@ -129,7 +133,18 @@ export default function PhoneDay() {
         )}
       </main>
       {month && <DaySheet label="Выбор дня" today={today} sel={day} onPick={goDay} onClose={() => setMonth(false)} />}
-      {act && <TaskSheet t={act} today={today} onClose={() => setAct(null)} />}
+      {act && <TaskSheet t={act} today={today} onEst={act.state === "done" || byItems(act) ? undefined : () => { setAct(null); setEst(act); }} onClose={() => setAct(null)} />}
+      {est && <EstSheet t={est} onClose={() => setEst(null)} />}
     </>
+  );
+}
+
+/** Что не помещается: одна задача, которую можно сдвинуть. */
+function Fit({ plan }: { plan: DayPlan }) {
+  const f = useFit(plan);
+  return f && (
+    <section className="p-fit fit" aria-label="Не помещается" data-testid="fit">{f.text}
+      {f.acts.length > 0 && <div className="p-btns eq">{f.acts.map((a) => <button key={a.label} className="btn" disabled={f.busy} onClick={a.go}>{a.label}</button>)}</div>}
+    </section>
   );
 }

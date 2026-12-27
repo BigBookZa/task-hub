@@ -28,6 +28,7 @@ export default defineConfig({
     { name: "live", testMatch: /live\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "repeat", testMatch: /repeat\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "watch", testMatch: /watch\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: "hours", testMatch: /hours\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "when", testMatch: /when\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: "phone", testMatch: /phone\.spec\.ts/, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
     { name: "phone-more", testMatch: /phone-more\.spec\.ts/, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },

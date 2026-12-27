@@ -297,6 +297,26 @@ test("«Жду ответа» и «Повтор»: поле и кнопка на
   await expect(page.locator(".chip", { hasText: "Жду ответа · Иван" })).toBeVisible();
 });
 
+test("«Сколько займёт?»: своё время и кнопка над клавиатурой, первое касание записывает", async ({ page, request }) => {
+  const { today } = await (await request.get("/api/counts")).json();
+  await request.post("/api/tasks", { data: { title: "Первая", day: today, part: "morning", estimate_min: 10 } });
+  await request.post("/api/tasks", { data: { title: "Разобрать почту", day: today, part: "evening" } });
+  const box = page.locator(".p-sheet");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Оценить время: Разобрать почту" }).tap();
+  await page.getByLabel("Своё время").tap();
+  await keys(page);
+  await page.getByLabel("Своё время").fill("1 ч 20 мин");
+  await expect.poll(async () => Math.abs(await overKeys(page, ".p-sheet")), { message: "шторка на клавиатуре" }).toBe(0);
+  await expect.poll(() => overKeys(page, ".p-sheet .p-go"), { message: "кнопка над клавиатурой" }).toBeLessThanOrEqual(0);
+  expect(await at(page, ".p-sheet"), "верх шторки на экране").toBeGreaterThanOrEqual(0);
+  await inSight(page, "Своё время");
+  await look(page, "est");
+  await box.getByRole("button", { name: "Сохранить" }).tap();
+  await expect(box).toHaveCount(0);
+  await expect(page.locator(".p-row", { hasText: "Разобрать почту" }).locator("small")).toHaveText("1 ч 20 мин");
+});
+
 test("«Слежение», новый адрес: поля и кнопка над клавиатурой, первое касание записывает", async ({ page }) => {
   const box = page.locator(".p-sheet");
   await page.goto("/watch");

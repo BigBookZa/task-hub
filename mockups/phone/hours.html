@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Часы в дне — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+<style>
+  .gh .hrs{margin-left:auto;font-weight:500;font-variant-numeric:tabular-nums}.gh .hrs b{font-weight:600;color:var(--ink)}
+  .gh .hrs.over,.gh .hrs.over b{color:var(--red-text)}
+  .fit{margin:4px 16px;padding:10px 12px 12px;border-radius:var(--r-l);background:var(--amb-soft);font-size:14.5px}
+  .fit .btns{margin-top:9px}
+  .fit .btn{background:var(--surface)}
+  .row small em.ac{font-style:normal;color:var(--acc-text)}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+</style>
+</head>
+<body data-tab="day">
+<header class="bar"><div class="tt"><h1>Мой день</h1><button class="dayb">понедельник, 28 декабря<i data-i="chev"></i></button></div><a class="btn sm pri" href="chat.html?ask=plan">Собрать день</a></header>
+<main>
+  <section class="now" aria-label="Сейчас"><small>Сейчас · П-07, шаг 2 из 5 · 3 ч</small><h2><a href="task.html">Подготовить 20 аккаунтов</a></h2>
+    <div class="btns eq" style="margin-top:10px"><button class="btn teal" data-toast="Готово">Готово</button><a class="btn" href="task.html">Открыть</a></div></section>
+  <section class="fit">Днём не поместится <b>1 ч</b>. Можно сдвинуть: <b>Обновить антидетект до 3.4</b>
+    <div class="btns eq"><button class="btn" data-toast="Перенёс на вечер">На вечер</button><button class="btn" data-toast="Перенёс на завтра">На завтра</button></div></section>
+  <div class="gh">День · 11–18<span class="hrs over"><b>8 ч</b> из 7 ч</span></div>
+  <div class="row"><button class="st blk" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Зарегистрировать 20 аккаунтов</b><small>2 ч 30 мин · <em class="red">ждёт</em> · П-07, шаг 3 из 5</small></a><time>14:00</time></div>
+  <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Экспресс-справка «Регистрация через SIM»</b><small>1 ч 30 мин · Справочник</small></a></div>
+  <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Обновить антидетект до 3.4</b><small>1 ч</small></a></div>
+  <div class="gh">Вечер · 21–23<span class="hrs"><b>50 мин</b> из 2 ч</span></div>
+  <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Оплатить VPS — 1 290 ₽</b><small>10 мин · Оплаты</small></a></div>
+  <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="task.html"><b>Запустить постинг</b><small>40 мин · П-05, шаг 5 из 5</small></a><time>21:30</time></div>
+  <div class="row"><button class="st" aria-label="Отметить готовой"><i></i></button><a class="x" href="#" data-open="est"><b>Разобрать заметки по контенту</b><small><em class="ac">оценить время</em></small></a></div>
+</main>
+<section class="sheet" id="sh-est" aria-label="Сколько займёт"><div class="sht"><div class="x"><h2>Сколько займёт?</h2><small>Разобрать заметки по контенту</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="g3"><button class="btn" data-toast="15 мин">15 мин</button><button class="btn" data-toast="30 мин">30 мин</button><button class="btn" data-toast="1 ч">1 ч</button><button class="btn" data-toast="2 ч">2 ч</button><button class="btn" data-toast="3 ч">3 ч</button><button class="btn" data-toast="4 ч">4 ч</button></div>
+  <div class="f"><label>Своё время</label><input class="inp" placeholder="1 ч 20 мин"></div></div></section>
+</body>
+</html>

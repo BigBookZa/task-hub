@@ -7,7 +7,8 @@
 // сборке она включается (сам разговор — chat.spec.ts); «Готово» у карточек «Переносов» и слова о нём — с 1.9.7, перед
 // сравнением убираются (само действие — live.spec.ts); повтор и «Жду ответа» — с 1.9.8: метка и кнопка в карточке, вкладка
 // «Беклога» и поле в «Новой задаче» помечены data-new и убираются, «Тип задачи» — снова на всю ширину (repeat.spec.ts); «Слежение» в меню — с 1.9.9,
-// тоже data-new (сам раздел — watch.spec.ts). Страница входа здесь не снимается: её смотрит auth.spec.ts.
+// тоже data-new (сам раздел — watch.spec.ts); часы в «Моём дне» — с 1.9.10: столбец времени, суммы в заголовках и полоса «не
+// поместится» помечены data-new, строка снова из четырёх столбцов (hours.spec.ts). Страница входа здесь не снимается: её смотрит auth.spec.ts.
 // Сглаживание углов дрожит само (та же сборка с собой: до 40 точек, на 1–6 из 255), поэтому считаются точки, где цвет
 // отличается заметно (больше 8 из 255), и до 12 таких точек на экран — шум. SAME_SELF=1 — сравнить новую сборку с собой.
 // Положительный контроль: сдвиг текста на долю точки и чуть другой цвет линии сравнение обязано поймать.
@@ -116,6 +117,7 @@ try {
       for (const e of document.querySelectorAll('button[disabled][title$="когда будет подключён"]')) e.disabled = false;
       for (const e of document.querySelectorAll('.scr-carry .cr .h .r .btn')) e.remove();
       for (const e of document.querySelectorAll('[data-new]')) e.remove();
+      for (const e of document.querySelectorAll('.row.hr')) e.classList.remove('hr');
       for (const e of document.querySelectorAll('.nt2')) e.style.display = 'block';
       for (const e of document.querySelectorAll('.scr-carry .cr .h>.ic')) e.className = 'ic';
       for (const e of document.querySelectorAll('.scr-carry .lead')) e.textContent = 'Сюда в 00:00 попадают задачи.';

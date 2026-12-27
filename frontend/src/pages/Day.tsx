@@ -3,16 +3,17 @@
 // переносы — только на сегодня; прошедший день — только просмотр.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api, type Part, type TaskBrief } from "../api";
+import { api, type DayPlan, type Part, type TaskBrief } from "../api";
 import { askHermes, ProposalCard } from "../components/Chat";
 import { Icon } from "../components/Icon";
 import { sigChip } from "./Goals";
 import { Shell } from "../components/Shell";
 import { NewTask } from "../components/NewTask";
+import { byItems, EstPop, PartHours, useFit } from "../components/Hours";
 import { noteOf, RepeatMark } from "../components/Repeat";
 import { Empty, useCheck, useData, useUi } from "../components/ui";
 import { gridDays, monthOf, MonthGrid, MonthHead, shiftMonth, type DayMark } from "../components/Month";
-import { addDays, chainLabel, diffDays, hh, hm, longDay, PART_TITLE, plural, shortDay, statusClass, wdShort } from "../util";
+import { addDays, chainLabel, diffDays, dur, hh, hm, longDay, PART_TITLE, plural, shortDay, statusClass, wdShort } from "../util";
 
 const WD_FULL = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
 const MON_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
@@ -31,10 +32,11 @@ export default function Day() {
   const shown = search.get("d") || undefined;
   const [plan] = useData(() => api.day(shown), [shown]);
   const [calOpen, setCalOpen] = useState(false);
-  const goDay = (d: string) => { setSel(null); setCalOpen(false); setSearch(plan && d === plan.today ? {} : { d }); };
+  const goDay = (d: string) => { setSel(null); setCalOpen(false); setEst(null); setSearch(plan && d === plan.today ? {} : { d }); };
   const [tab, setTab] = useState<Tab>("all");
   const [sel, setSel] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  const [est, setEst] = useState<{ id: number; at: HTMLElement } | null>(null); // «Сколько займёт?» у строки
 
   const items = useMemo(() => {
     const xs = plan?.items || [];
@@ -74,7 +76,7 @@ export default function Day() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (adding || !plan || el.closest("input,textarea,select,[contenteditable],.dlg") || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (adding || !plan || el.closest("input,textarea,select,[contenteditable],.dlg,.epop") || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape" && calOpen) { setCalOpen(false); return; }
       const past = plan.day < plan.today;
       if (e.key === "ArrowLeft") { e.preventDefault(); goDay(addDays(plan.day, -1)); return; }
@@ -101,6 +103,7 @@ export default function Day() {
   const isToday = plan.day === plan.today;
   const past = plan.day < plan.today;
   const ahead = diffDays(plan.day, plan.today);
+  const rated = est && plan.items.find((t) => t.id === est.id);
   const doneSegs = now?.checklist ? Math.round((now.checklist.done / Math.max(now.checklist.total, 1)) * 20) : 0;
 
   return (
@@ -189,6 +192,7 @@ export default function Day() {
                 </div>
               </div>
             )}
+            <Fit plan={plan} />
             <div className="scroll">
               {items.length === 0 ? (
                 <Empty sm icon="day" title={tab === "done" ? "Пока ничего не готово" : tab === "waiting" ? "Никто ничего не ждёт" : "Пусто"} />
@@ -196,8 +200,9 @@ export default function Day() {
                 <div className="list" role="list">
                   {groups.map((g, gi) => (
                     <div key={gi}>
-                      <div className="gh">{g.part ? `${PART_TITLE[g.part]} · ${hh(plan.parts[g.part][0])}–${hh(plan.parts[g.part][1])}` : "Без части дня"}<span className="ln" /></div>
-                      {g.items.map((t) => <Row key={t.id} t={t} sel={t.id === sel} nowId={plan.now_id} today={plan.today} readOnly={past} onCheck={() => complete(t)} />)}
+                      <div className="gh">{g.part ? `${PART_TITLE[g.part]} · ${hh(plan.parts[g.part][0])}–${hh(plan.parts[g.part][1])}` : "Без части дня"}<span className="ln" /><PartHours plan={plan} part={g.part} /></div>
+                      {g.items.map((t) => <Row key={t.id} t={t} sel={t.id === sel} nowId={plan.now_id} today={plan.today} readOnly={past} onCheck={() => complete(t)}
+                        onEst={past || t.state === "done" || byItems(t) ? undefined : (at) => setEst(est?.id === t.id ? null : { id: t.id, at })} />)}
                     </div>
                   ))}
                 </div>
@@ -211,12 +216,25 @@ export default function Day() {
           </div>
         )}
       </div>
+      {est && rated && <EstPop key={est.id} t={rated} at={est.at} onClose={() => setEst(null)} />}
       {adding && <NewTask today={plan.today} day={plan.day} onClose={() => setAdding(false)} open={false} />}
     </Shell>
   );
 }
 
-function Row({ t, sel, nowId, today, readOnly, onCheck }: { t: TaskBrief; sel: boolean; nowId: number | null; today: string; readOnly?: boolean; onCheck: () => void }) {
+/** Что не помещается: одна задача, которую можно сдвинуть. */
+function Fit({ plan }: { plan: DayPlan }) {
+  const f = useFit(plan);
+  return f && (
+    <div className="fit" data-new="hours" data-testid="fit"><span title={f.task?.title}>{f.text}</span>
+      {f.acts.length > 0 && <div className="a">{f.acts.map((a) => <button key={a.label} className="btn sm" disabled={f.busy} onClick={a.go}>{a.label}</button>)}</div>}
+    </div>
+  );
+}
+
+function Row({ t, sel, nowId, today, readOnly, onCheck, onEst }: {
+  t: TaskBrief; sel: boolean; nowId: number | null; today: string; readOnly?: boolean; onCheck: () => void; /** спросить, сколько займёт */ onEst?: (at: HTMLElement) => void;
+}) {
   const nav = useNavigate();
   const right = t.checklist && t.id === nowId && t.state !== "done"
     ? `${t.checklist.done}/${t.checklist.total}`
@@ -224,12 +242,15 @@ function Row({ t, sel, nowId, today, readOnly, onCheck }: { t: TaskBrief; sel: b
     : t.time || (t.until_day ? `до ${shortDay(t.until_day)}` : "");
   const label = chainLabel(t), note = noteOf(t, today);
   return (
-    <div role="listitem" className={"row" + (t.state === "done" ? " x" : "") + (sel ? " sel" : "")} data-task={t.id}
+    <div role="listitem" className={"row hr" + (t.state === "done" ? " x" : "") + (sel ? " sel" : "")} data-task={t.id}
       onClick={(e) => !(e.target as HTMLElement).closest("button") && nav(`/task/${t.id}`)}>
       {readOnly ? <i className={statusClass(t, nowId)} aria-hidden="true" />
         : <button className={statusClass(t, nowId)} onClick={onCheck} aria-label={t.state === "done" ? "Вернуть в работу" : "Отметить готовой"} title={t.state === "done" ? "Вернуть в работу" : "Готово (X)"} />}
       <span className="t">{t.title}{t.goal && <span className="gmark" title={`Ведёт к вехе «${t.goal.milestone}» цели «${t.goal.goal}»`} aria-label={`Ведёт к цели «${t.goal.goal}»`}><Icon n="goals" size={13} /></span>}<RepeatMark t={t} />{isWaiting(t) && <span className="w">ждёт</span>}{note && <span className="am">{note}</span>}</span>
       {label ? <span className="chip">{label}</span> : <span />}
+      {onEst ? <button className={"es num" + (t.mins ? "" : " no")} data-new="hours" aria-haspopup="dialog" onClick={(e) => onEst(e.currentTarget)}
+          aria-label={t.mins ? `Займёт ${dur(t.mins)}, изменить` : `Оценить время: ${t.title}`} title={t.mins ? "Изменить оценку" : "Сколько займёт?"}>{dur(t.mins) || "оценить"}</button>
+        : <span className="es num" data-new="hours" title={byItems(t) ? "Время по пунктам чек-листа" : undefined}>{dur(t.mins)}</span>}
       <span className="tm num">{right}</span>
     </div>
   );

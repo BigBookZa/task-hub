@@ -7,7 +7,7 @@ export type State = "backlog" | "planned" | "done" | "carry" | "archived";
 
 export interface Waiting { id: number; title: string; hard: boolean }
 export interface ChainRef { id: number; name: string; pos: number; total: number; label: string | null }
-export interface ChecklistSummary { done: number; total: number; hermes: number; left_min: number }
+export interface ChecklistSummary { done: number; total: number; hermes: number; left_min: number; /** сумма оценок пунктов */ est_min: number }
 
 export interface TaskBrief {
   id: number; title: string; kind: "task" | "idea"; state: State; day: string | null; until_day: string | null;
@@ -17,6 +17,8 @@ export interface TaskBrief {
   repeat: TaskRepeat | null; /** пропущено раз подряд */ missed: number; /** «Жду ответа» */ wait: { since: string; who: string | null } | null;
   /** Задача ведёт к вехе цели — значок цели в «Моём дне». */
   goal?: { goal_id: number; goal: string; milestone: string; main: boolean } | null;
+  /** Минут на этот день — только в плане дня; null — оценки нет. */
+  mins?: number | null;
 }
 
 export interface Item {
@@ -40,7 +42,16 @@ export interface DayPlan {
   day: string; today: string; items: TaskBrief[]; now_id: number | null;
   counts: Record<"all" | "morning" | "day" | "evening" | "waiting" | "done", number>;
   carry: TaskBrief[]; parts: Record<Part, [string, string]>;
-  goal?: GoalStrip | null; goal_proposals?: Proposal[];
+  goal?: GoalStrip | null; goal_proposals?: Proposal[]; hours: DayHours;
+}
+/** «Часы в дне»: запланировано и доступно, минут; hint — что не помещается и какую задачу можно сдвинуть. */
+export interface DayHours {
+  parts: Record<Part, { avail: number; planned: number; unrated: number }>; none: { planned: number; unrated: number };
+  avail: number; planned: number; unrated: number;
+  hint: {
+    part: Part | null; over: number; left_avail: number; until: string; cut: boolean;
+    task: { id: number; title: string; mins: number } | null; to: Part | null; next_day: string;
+  } | null;
 }
 /** Платёж на день календаря: из любого реестра с «датой с напоминанием». */
 export interface CalPay {

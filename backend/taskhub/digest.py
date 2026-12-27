@@ -96,6 +96,11 @@ def compose(db: Session, kind: str) -> dict:
             if got:
                 lines.append(f"· {PART[part].lower()}: " + "; ".join(_line(i) for i in got[:6])
                              + (f"; ещё {len(got) - 6}" if len(got) > 6 else ""))
+        from .hours import digest_line as hours_line
+
+        over = hours_line(db, plan)
+        if over:
+            lines.append(over)
         if plan["carry"]:
             lines.append(f"{_carried(plan['carry'], d)} — решите в «Переносах»: сегодня, завтра или в беклог.")
         from .registries import digest_line  # здесь: registries сам зовёт services

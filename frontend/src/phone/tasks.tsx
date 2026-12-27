@@ -2,11 +2,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError, type TaskBrief } from "../api";
+import { EstForm } from "../components/Hours";
 import { Icon } from "../components/Icon";
 import { weekStart } from "../components/Month";
 import { noteOf, RepeatForm, RepeatMark, useAnswered, WaitForm } from "../components/Repeat";
 import { nextText, useUi } from "../components/ui";
-import { addDays, diffDays, hm, longDay, range, relDay, shortDay, statusClass, wdFull, wdShort } from "../util";
+import { addDays, diffDays, dur, hm, longDay, range, relDay, shortDay, statusClass, wdFull, wdShort } from "../util";
 import { DaySheet, Sheet } from "./ui";
 
 const WD = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
@@ -58,21 +59,23 @@ export function Check({ t, nowId, readOnly, onCheck }: { t: TaskBrief; nowId?: n
   return <button className={cls} onClick={onCheck} aria-label={`${done ? "Вернуть в работу" : "Отметить готовой"}: ${t.title}`}><i><Icon n="check" /></i></button>;
 }
 
-export function TaskRow({ t, today, nowId, readOnly, part, onCheck, onMore }: {
+export function TaskRow({ t, today, nowId, readOnly, part, onCheck, onMore, onEst }: {
   t: TaskBrief; today: string; nowId?: number | null; readOnly?: boolean; /** подпись вместо времени, когда времени нет («утро») */ part?: string;
-  onCheck?: () => void; onMore?: () => void;
+  onCheck?: () => void; onMore?: () => void; /** «Мой день»: оценки нет — спросить, сколько займёт */ onEst?: () => void;
 }) {
   const done = t.state === "done";
   const right = done ? (t.done_at ? hm(t.done_at) : "") : t.time || part || "";
   const sub = [stepOf(t), t.until_day && !done ? `до ${shortDay(t.until_day)}` : ""].filter(Boolean).join(" · ");
+  const mins = dur(t.mins);
   const wait = isWaiting(t), note = noteOf(t, today);
   return (
     <div className={"p-row" + (done ? " dn" : "")} data-task={t.id}>
       <Check t={t} nowId={nowId} readOnly={readOnly} onCheck={onCheck} />
       <Link className="p-x" to={`/task/${t.id}`}>
         <b>{t.title}{t.goal && <span className="p-flag" title={`Ведёт к цели «${t.goal.goal}»`}><Icon n="goals" size={14} /></span>}<RepeatMark t={t} /></b>
-        {(wait || note || sub) && <small>{wait && <em className="red">ждёт</em>}{wait && (note || sub) ? " · " : ""}{note && <em className="ambt">{note}</em>}{note && sub ? " · " : ""}{sub}</small>}
+        {(mins || wait || note || sub) && <small>{mins}{mins && (wait || note || sub) ? " · " : ""}{wait && <em className="red">ждёт</em>}{wait && (note || sub) ? " · " : ""}{note && <em className="ambt">{note}</em>}{note && sub ? " · " : ""}{sub}</small>}
       </Link>
+      {onEst && <button className="p-es" onClick={onEst} aria-label={`Оценить время: ${t.title}`}>оценить</button>}
       {right && <time>{right}</time>}
       {onMore && <button className="p-ib" onClick={onMore} aria-label={`Перенести и другие действия: ${t.title}`}><Icon n="dots" /></button>}
     </div>
@@ -112,8 +115,13 @@ export function WaitSheet({ t, today, onClose }: { t: TaskBrief; today: string; 
   );
 }
 
+/** «Сколько займёт?» */
+export const EstSheet = ({ t, onClose }: { t: TaskBrief; onClose: () => void }) => (
+  <Sheet title="Сколько займёт?" sub={t.title} onClose={onClose}><div className="p-pad"><EstForm phone t={t} onClose={onClose} /></div></Sheet>
+);
+
 /** Три точки у задачи: готово, открыть, перенести, беклог, архив, удалить. week — перенос по дням недели («Календарь»). */
-export function TaskSheet({ t, today, week, onClose }: { t: TaskBrief; today: string; week?: boolean; onClose: () => void }) {
+export function TaskSheet({ t, today, week, onEst, onClose }: { t: TaskBrief; today: string; week?: boolean; onEst?: () => void; onClose: () => void }) {
   const acts = useTaskActs(today);
   const answered = useAnswered();
   const [date, setDate] = useState(false);
@@ -123,6 +131,7 @@ export function TaskSheet({ t, today, week, onClose }: { t: TaskBrief; today: st
   if (wait) return <WaitSheet t={t} today={today} onClose={onClose} />;
   const more = t.state !== "done" && (
     <>
+      {onEst && <button className="p-li ic" onClick={onEst}><Icon n="day" /><span className="p-x"><b>Сколько займёт</b></span>{t.mins ? <span className="r">{dur(t.mins)}</span> : null}</button>}
       {t.wait && <button className="p-li ic" onClick={() => go(() => answered(t))}><Icon n="check" /><span className="p-x"><b>Ответ получен</b></span></button>}
       <button className="p-li ic" onClick={() => setWait(true)}><Icon n="clock" /><span className="p-x"><b>{t.wait ? "Ждать ещё" : "Жду ответа"}</b></span></button>
       {t.repeat && <button className="p-li ic" onClick={() => go(() => acts.skip(t))}><Icon n="repeat" /><span className="p-x"><b>Пропустить этот раз</b></span></button>}
