@@ -64,5 +64,5 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, deploy/**, DESIGN.md, 
   EXPECT: PC WATCH OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=c3e7b051fcac159c9b571d6bbf98cade915465526404f2174bb3541638a9b168; exit=0; EXPECT=matched; output-sha256=88e36c6ed8381559feed2ac7f0ba3c101db3ea47ec47451dec5a2d1ad7849109; output-bytes=1131; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G11: пользователь принял «Слежение» (его слова и дата)
-  EVIDENCE: pending
+- [x] G11: пользователь принял «Слежение» (его слова и дата)
+  EVIDENCE: «принимаю» — пользователь, 27.12.2026, в ответ на итог 1.9.9 на сервере
