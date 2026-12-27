@@ -56,10 +56,10 @@ OWNS: frontend/**, e2e/**, docs/**, build/**, deploy/**, DESIGN.md, VERSION, GAT
   EXPECT: KIT OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=6c7c0e45691b10192e19d6a7f940221778048997fc8829458e26638abc78f40f; output-bytes=146; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G9: на сервере работает 1.9.6: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, Гермес по MCP видит «Оплаты», ночная копия целая и в ней всё, что было к её времени; страница не берётся из старого кэша
+- [x] G9: на сервере работает 1.9.6: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, Гермес по MCP видит «Оплаты», ночная копия целая и в ней всё, что было к её времени; страница не берётся из старого кэша
   CHECK: node build/server-check.mjs
   EXPECT: SERVER OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=e72d14e4faad15172ba5e88e7f7615fdc6f62486176b5c0269e8b64119160da4; output-bytes=2406; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
 - [ ] G10: пользователь принял «Описать Гермесу» на компьютере (его слова и дата)
   EVIDENCE: pending
