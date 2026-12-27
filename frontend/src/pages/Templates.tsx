@@ -6,6 +6,7 @@ import { askHermes } from "../components/Chat";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { DayInput, Dialog, Empty, useData, useUi } from "../components/ui";
+import { useHold } from "../live";
 import { addDays, dur, longDay, PART_RU, plural, range } from "../util";
 
 export function TplTabs({ on, c }: { on: "tpl" | "types"; c?: { templates: number; types: number } }) {
@@ -176,6 +177,7 @@ function Editor({ tpl }: { tpl: Template }) {
   const [open, setOpen] = useState<number | null>(null);
   useEffect(() => { setSteps(tpl.steps); setName(tpl.name); setDesc(tpl.description); }, [tpl]);
   const dirty = JSON.stringify(steps) !== JSON.stringify(tpl.steps);
+  useHold(dirty);
 
   const saveMeta = (b: { name?: string; description?: string }) => void acts.put(b);
   const saveSteps = async () => { if (await acts.put({ steps }, "Шаги сохранены")) setOpen(null); };

@@ -1,4 +1,7 @@
 """Подключение к SQLite и базовый класс моделей."""
+import re
+import threading
+import time
 from pathlib import Path
 
 from sqlalchemy import create_engine, event
@@ -29,6 +32,40 @@ def make_engine(db_path: str) -> Engine:
         cur.close()
 
     return engine
+
+
+WRITE = re.compile(r'\s*(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(\w+)', re.I)
+
+
+class Revision:
+    """Номер изменений базы. Растёт после каждой записи, откуда бы она ни пришла: страница, Гермес, расписание. По нему
+    открытые экраны узнают, что данные пора перечитать (/api/hermes/stream). Начинается с текущего времени: после
+    перезапуска номер больше прежнего. Таблицы auth_* не в счёт — отметку «был в сети» пишет и простое чтение."""
+
+    def __init__(self, engine: Engine):
+        self.n = time.time_ns() // 1000
+        self._lock = threading.Lock()
+
+        @event.listens_for(engine, "after_cursor_execute")
+        def _wrote(conn, cursor, statement, *_):
+            m = WRITE.match(statement)
+            if m and cursor.rowcount != 0 and not m[1].lower().startswith("auth_"):
+                conn.info["wrote"] = True
+
+        @event.listens_for(engine, "commit")
+        def _commit(conn):  # событие приходит до самой записи, поэтому номер растёт позже — когда соединение вернули
+            if conn.info.pop("wrote", False):
+                conn.info["written"] = True
+
+        @event.listens_for(engine, "rollback")
+        def _rollback(conn):
+            conn.info.pop("wrote", None)
+
+        @event.listens_for(engine, "checkin")
+        def _checkin(_dbapi, record):
+            if record.info.pop("written", False):
+                with self._lock:
+                    self.n += 1
 
 
 def add_missing_columns(engine: Engine) -> list[str]:

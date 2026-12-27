@@ -15,6 +15,8 @@ from urllib.parse import urlsplit
 
 import anyio
 
+from .history import DID
+
 SAFE = {"GET", "HEAD", "OPTIONS"}
 # пути со своим токеном (Bearer): их зовут скрипты и Гермес, не браузер — без cookie и без Origin
 TOKEN_PATHS = ("/mcp", "/api/hermes/events", "/api/ext/records")
@@ -60,8 +62,8 @@ async def _reply(send, status: int, msg: str, extra: dict | None = None) -> None
 
 
 class Guard:
-    def __init__(self, app, hosts: set[str], auth=None):
-        self.app, self.hosts, self.auth = app, hosts, auth
+    def __init__(self, app, hosts: set[str], auth=None, rev=None):
+        self.app, self.hosts, self.auth, self.rev = app, hosts, auth, rev
         self.streams = 0
 
     def needs_login(self, path: str) -> bool:
@@ -129,6 +131,9 @@ class Guard:
             return msg
 
         api = path.startswith("/api/")
+        did: list[str] = []
+        if api and method not in SAFE:
+            DID.set(did)
 
         async def snd(msg):
             nonlocal started
@@ -140,6 +145,10 @@ class Guard:
                 hs += HEADERS
                 if api and not any(k.lower() == b"cache-control" for k, _ in hs):
                     hs.append((b"cache-control", b"no-store"))
+                if api and self.rev and method not in SAFE:  # своя правка: страница её уже учла (frontend/src/live.ts)
+                    hs.append((b"x-th-rev", str(self.rev.n).encode()))
+                    if did:
+                        hs.append((b"x-th-did", did[-1].encode()))
                 msg = {**msg, "headers": hs}
             await send(msg)
 

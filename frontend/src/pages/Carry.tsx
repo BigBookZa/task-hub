@@ -1,9 +1,9 @@
-// «Разобрать переносы»: по каждой задаче — на дату, в беклог, в архив или удалить.
+// «Разобрать переносы»: по каждой задаче — готово, на дату, в беклог, в архив или удалить.
 import { Link } from "react-router-dom";
 import { api, type TaskBrief } from "../api";
 import { Shell } from "../components/Shell";
-import { DateSeg, Empty, useData, useUi } from "../components/ui";
-import { ordinal, PART_RU, plural, wdShort } from "../util";
+import { DateSeg, Empty, useCheck, useData, useUi } from "../components/ui";
+import { ordinal, PART_RU, plural, statusClass, wdShort } from "../util";
 
 export default function Carry() {
   const ui = useUi();
@@ -24,7 +24,7 @@ export default function Carry() {
           <span className="sp" />
           {list.length > 0 && <><button className="btn" onClick={() => all("today")}>Все на сегодня</button><button className="btn" onClick={() => all("backlog")}>Все в беклог</button></>}
         </div>
-        <p className="lead">Сюда в 00:00 попадают задачи, которые были в плане дня и не закрылись. Решите по каждой: перенести на дату, вернуть в беклог, убрать в архив или удалить.</p>
+        <p className="lead">Сюда в 00:00 попадают задачи, которые были в плане дня и не закрылись. Сделали, но не отметили — нажмите «Готово». Остальные перенесите на дату, верните в беклог, уберите в архив или удалите.</p>
         {plan && list.length === 0 ? (
           <div className="scroll" style={{ display: "flex" }}>
             <Empty icon="carry" title="Переносов нет" text="Всё, что было в плане, закрыто вовремя. Незакрытые задачи появятся здесь в 00:00.">
@@ -41,13 +41,17 @@ export default function Carry() {
 
 function Card({ t, today }: { t: TaskBrief; today: string }) {
   const ui = useUi();
+  const check = useCheck();
   const go = async (f: () => Promise<unknown>, msg: string) => {
     try { await f(); ui.toast(msg, { undoLast: true }); } catch (e) { ui.fail(e); }
   };
   return (
     <div className="cr" data-task={t.id}>
-      <div className="h"><i className="ic" /><b><Link to={`/task/${t.id}`}>{t.title}</Link></b>
-        {t.carry_count > 1 && <div className="r"><span className="chip amb">переносится {ordinal(t.carry_count)} раз</span></div>}
+      <div className="h"><button className={statusClass(t)} onClick={() => check(t)} aria-label="Отметить готовой" title="Готово" /><b><Link to={`/task/${t.id}`}>{t.title}</Link></b>
+        <div className="r">
+          {t.carry_count > 1 && <span className="chip amb">переносится {ordinal(t.carry_count)} раз</span>}
+          <button className="btn sm teal" onClick={() => check(t)}>Готово</button>
+        </div>
       </div>
       <div className="m">
         {t.carried_from && <span className="chip">был в плане: {wdShort(t.carried_from).toLowerCase()}{t.part ? " · " + PART_RU[t.part] : ""}</span>}

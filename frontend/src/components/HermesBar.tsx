@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, notify, type HermesJob, type HermesStatus } from "../api";
+import { fromServer } from "../live";
 import { hm, setTitleMark } from "../util";
 import { Icon } from "./Icon";
 import { useUi } from "./ui";
@@ -25,12 +26,13 @@ export function HermesProvider({ children }: { children: ReactNode }) {
     let alive = true;
     let es: EventSource | null = null;
     let poll: number | undefined;
-    const load = () => api.hermesStatus().then((s) => alive && setSt(s)).catch(() => undefined);
+    const got = (s: HermesStatus) => { if (alive) { setSt(s); fromServer(s); } };
+    const load = () => api.hermesStatus().then(got).catch(() => undefined);
     const startPoll = () => { if (!poll) poll = window.setInterval(load, 5000); };
     load();
     if (typeof EventSource !== "undefined") {
       es = new EventSource("/api/hermes/stream");
-      es.onmessage = (e) => { try { if (alive) setSt(JSON.parse(e.data)); } catch { /* пропустить битое */ } };
+      es.onmessage = (e) => { try { got(JSON.parse(e.data)); } catch { /* пропустить битое */ } };
       es.onerror = () => startPoll();
       es.onopen = () => { if (poll) { window.clearInterval(poll); poll = undefined; } };
     } else startPoll();

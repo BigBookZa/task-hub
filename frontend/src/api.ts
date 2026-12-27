@@ -361,22 +361,36 @@ async function req<T>(method: string, url: string, body?: unknown, quiet = false
     needLogin(r.status, data);
     throw new ApiError(r.status, data);
   }
-  if (!quiet) notify();
+  if (!quiet) {
+    own = Math.max(own, Number(r.headers.get("x-th-rev")) || 0);
+    did = r.headers.get("x-th-did");
+    notify();
+  }
   return data as T;
 }
 
 // Подписка на любые изменения: навигация и панель Гермеса обновляют счётчики после каждого запроса.
-const listeners = new Set<() => void>();
-let pending = 0;
-/** Экраны перечитывают данные (после своих правок и когда Гермес закончил дело). */
-export function notify() {
+const listeners = new Set<(soft: boolean) => void>();
+let pending = 0, hard = false;
+let own = 0;
+let did: string | null = null;
+/** Что сделала последняя правка с этой страницы: номер действия в журнале. */
+export const lastDid = () => did;
+/** Номер изменений базы, который экраны уже учли своей правкой. */
+export const ownRev = () => own;
+/** Экраны перечитывают данные: после своих правок и когда Гермес закончил дело. soft — изменилось где-то ещё (live.ts): экран
+ * меняется, только если пришло другое. */
+export function notify(soft = false) {
+  if (!soft) hard = true;
   if (pending) return;
   pending = window.setTimeout(() => {
+    const s = !hard;
     pending = 0;
-    listeners.forEach((f) => f());
+    hard = false;
+    listeners.forEach((f) => f(s));
   }, 30);
 }
-export function onChange(f: () => void) {
+export function onChange(f: (soft: boolean) => void) {
   listeners.add(f);
   return () => void listeners.delete(f);
 }
@@ -420,6 +434,8 @@ export interface HermesJob {
   can_stop: boolean; stop_note: string; groups: string[]; chat_label?: string | null;
 }
 export interface HermesStatus {
+  /** Номер изменений базы, день и версия Task Hub — по ним экран обновляется сам (live.ts). */
+  rev: number; today: string; version: string;
   connected: boolean; now: string; jobs: HermesJob[]; seen_at: string | null;
   last: { summary: string; at: string; group_id: string } | null;
 }

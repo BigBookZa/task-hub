@@ -5,6 +5,7 @@ import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import { api, notify } from "../api";
 import { Icon } from "../components/Icon";
 import { useData } from "../components/ui";
+import { canReload } from "../live";
 import { setTitleMark } from "../util";
 import PhoneBacklog from "./Backlog";
 import PhoneCarry from "./Carry";
@@ -26,7 +27,7 @@ import { HermesStrip, NetStrip } from "./Status";
 import PhoneTask from "./Task";
 import PhoneTelegram from "./Telegram";
 import PhoneTemplates, { PhoneTemplate, PhoneType } from "./Templates";
-import { PhoneCtx, sheetOpen, useScrollMemory } from "./ui";
+import { PhoneCtx, useScrollMemory } from "./ui";
 import { trackKeyboard } from "./usePhone";
 
 export function PhoneApp() {
@@ -61,8 +62,7 @@ export function PhoneApp() {
       if (document.visibilityState !== "visible") return;
       notify();
       void api.meta().then((m) => {
-        const typing = document.activeElement?.matches("input,textarea") || [...document.querySelectorAll("textarea")].some((x) => x.value);
-        if (version && m.version !== version && !typing && !sheetOpen()) window.location.reload();
+        if (version && m.version !== version && canReload()) window.location.reload();
       }).catch(() => undefined);
     };
     document.addEventListener("visibilitychange", on);

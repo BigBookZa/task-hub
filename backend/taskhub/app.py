@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from . import auth as AUTH, clock, services as S
 from .config import Config, load
-from .db import Base, add_missing_columns, make_engine, make_sessionmaker, rebuild_for_autoincrement
+from .db import Base, Revision, add_missing_columns, make_engine, make_sessionmaker, rebuild_for_autoincrement
 from .history import UndoConflict, UndoError, undo_group
 from .models import (ARCHIVED, BACKLOG, CARRY, Article, Change, Chain, ChainTemplate, ChecklistItem, Goal, Proposal, Record, Registry,
                      Task, TaskType)
@@ -41,6 +41,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     if rebuilt:
         log.info("rebuilt with AUTOINCREMENT: %s", ", ".join(rebuilt))
     SM = make_sessionmaker(engine)
+    rev = Revision(engine)
     from .balances import startup as balances_startup
 
     balances_startup(SM)  # «Оплаты» с отметкой; реестр «Балансы» 1.8.0 — в «Оплаты»
@@ -140,13 +141,14 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     app = FastAPI(title="Task Hub", lifespan=lifespan, docs_url="/api/docs" if cfg.dev else None,
                   redoc_url=None, openapi_url="/api/openapi.json" if cfg.dev else None)
     app.state.sessionmaker = SM
+    app.state.rev = rev
     app.state.cfg = cfg
     from .security import Guard, allowed_hosts
 
     auth = AUTH.Auth(SM, cfg)
     app.state.auth = auth
     auth.register(app)
-    app.add_middleware(Guard, hosts=allowed_hosts(cfg.allowed_hosts), auth=auth)
+    app.add_middleware(Guard, hosts=allowed_hosts(cfg.allowed_hosts), auth=auth, rev=rev)
     app.router.routes.append(mcp_route)
 
     @app.exception_handler(S.ServiceError)
@@ -232,7 +234,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     from .hermes_routes import register as register_hermes
 
-    register_hermes(app, SM, cfg)
+    register_hermes(app, SM, cfg, app_version())
 
     # ---------- чат с Гермесом, «Подтвердить», уведомления, дайджесты ----------
 

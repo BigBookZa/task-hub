@@ -567,6 +567,7 @@ main>.p-sug{margin:0 16px 12px}
 .p-cr .h a{flex:1;min-width:0;color:var(--ink);text-decoration:none;font-weight:600;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
 .p-cr .h small{display:block;margin-top:2px;font-size:13.5px;font-weight:400;color:var(--muted)}
 .p-cr .p-ib{margin:-8px -10px 0 0}
+.p-cr .p-st{margin:-12px -4px -12px -13px}
 .p-cr>p{margin:-4px 0 12px;font-size:14.5px}
 .p-idea{display:flex;flex-direction:column;gap:8px}
 .p-id{padding:14px 16px;border-bottom:1px solid var(--line)}

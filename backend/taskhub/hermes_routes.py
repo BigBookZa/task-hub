@@ -23,7 +23,7 @@ log = logging.getLogger("taskhub.hermes")
 SAFE_ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.:-]{0,127}")
 
 
-def register(app: FastAPI, SM, cfg) -> A.Activity:
+def register(app: FastAPI, SM, cfg, version: str = "") -> A.Activity:
     def title_of(db, task_id) -> str | None:
         t = db.get(Task, task_id) if isinstance(task_id, int) else None
         return t.title if t else None
@@ -91,7 +91,10 @@ def register(app: FastAPI, SM, cfg) -> A.Activity:
             return False, "из Telegram не остановить"
         return False, ""
 
+    rev = app.state.rev
+
     def status() -> dict:
+        n = rev.n  # до чтения: изменилось по ходу — номер вырастет ещё раз и придёт отдельно
         jobs = act.snapshot()
         with SM() as db:
             out = []
@@ -107,7 +110,9 @@ def register(app: FastAPI, SM, cfg) -> A.Activity:
                     "groups": groups_of(db, j),
                 })
             last = S.journal(db, actor="hermes", days=30, limit=1)
-        return {"connected": act.online(), "now": A._iso(time.time()), "jobs": out,
+            today = S.today(db).isoformat()
+        return {"rev": n, "today": today, "version": version,
+                "connected": act.online(), "now": A._iso(time.time()), "jobs": out,
                 "seen_at": A._iso(act.seen_at) if act.seen_at else None,
                 "last": {"summary": last[0]["summary"], "at": last[0]["at"], "group_id": last[0]["group_id"]} if last else None}
 
@@ -133,7 +138,7 @@ def register(app: FastAPI, SM, cfg) -> A.Activity:
         async def gen():
             seen, last_sent = None, 0.0
             while not await request.is_disconnected():
-                v = act.tick()
+                v = (act.tick(), rev.n)
                 now = time.monotonic()
                 if v != seen or now - last_sent > 15:
                     data = await run_in_threadpool(status)

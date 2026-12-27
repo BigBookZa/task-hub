@@ -3,13 +3,13 @@
 // переносы — только на сегодня; прошедший день — только просмотр.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api, ApiError, type Part, type TaskBrief } from "../api";
+import { api, type Part, type TaskBrief } from "../api";
 import { askHermes, ProposalCard } from "../components/Chat";
 import { Icon } from "../components/Icon";
 import { sigChip } from "./Goals";
 import { Shell } from "../components/Shell";
 import { NewTask } from "../components/NewTask";
-import { Empty, useData, useUi } from "../components/ui";
+import { Empty, useCheck, useData, useUi } from "../components/ui";
 import { gridDays, monthOf, MonthGrid, MonthHead, shiftMonth, type DayMark } from "../components/Month";
 import { addDays, chainLabel, diffDays, hh, hm, longDay, PART_TITLE, plural, shortDay, statusClass, wdShort } from "../util";
 
@@ -55,21 +55,7 @@ export default function Day() {
 
   const now = plan?.items.find((t) => t.id === plan.now_id) || null;
 
-  const complete = async (t: TaskBrief) => {
-    try {
-      if (t.state === "done") {
-        await api.reopen(t.id);
-        ui.toast(`«${t.title}» снова в работе`, { undoLast: true });
-      } else {
-        const r = await api.complete(t.id);
-        const freed = r.freed?.length ? ` · больше не ждёт: «${r.freed[0].title}»` : "";
-        ui.toast(`Готово: «${t.title}»${freed}`, { undoLast: true });
-      }
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) ui.toast(`Сначала нужно закрыть: ${e.message.replace(/^Ждёт: /, "")}`, { err: true });
-      else ui.fail(e);
-    }
-  };
+  const complete = useCheck();
 
   const move = async (t: TaskBrief, to: "today" | "tomorrow" | "backlog") => {
     try {

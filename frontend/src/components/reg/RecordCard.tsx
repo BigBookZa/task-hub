@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type RecordCard as Card, type Registry, type Reminder, type Repeat } from "../../api";
 import { CHIP, colorOf, dayRu, isRem, leftWords, REMIND, remindRu, REPEAT_RU, show } from "../../reg";
+import { useHold } from "../../live";
 import { BalanceBlock, bmoney, FollowPanel } from "../Balances";
 import { ACTOR_RU, hm, localDay, shortDay } from "../../util";
 import { Icon } from "../Icon";
@@ -44,6 +45,7 @@ function PayBlock({ reg, card, today }: { reg: Registry; card: Card; today: stri
   }, [card]);
   const dirty = (money_f && sum !== draftOf(money_f, card.data[String(money_f.id)], {})) || date !== draftOf(rem_f, cur, {})
     || rep !== r.repeat || remind !== r.remind || task !== r.task;
+  useHold(!!dirty);
   const save = async () => {
     const values: Record<string, unknown> = { [rem_f.id]: { date: String(date).trim() || null, repeat: rep, remind, task } };
     if (money_f) values[money_f.id] = String(sum).trim();
@@ -96,6 +98,7 @@ function Values({ reg, card, today, editing, withPay, onDone }: {
   const [d, setD] = useState<Record<number, Draft>>(init);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => setD(init()), [card, editing]);
+  useHold(editing);
   const save = async () => {
     const values: Record<string, unknown> = {};
     for (const f of reg.fields) {

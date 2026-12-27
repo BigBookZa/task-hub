@@ -66,7 +66,6 @@ export function Wait() {
 
 const stack: number[] = [];
 let seq = 0;
-export const sheetOpen = () => stack.length > 0;
 
 interface Watcher { onclose: (() => void) | null; destroy: () => void }
 

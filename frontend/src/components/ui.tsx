@@ -1,6 +1,6 @@
 // Общие кусочки интерфейса: пустое состояние, окно, сообщения с «Отменить», откат с конфликтом, выбор даты.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { api, ApiError, onChange, trackGets, type Conflict } from "../api";
+import { api, ApiError, lastDid, onChange, trackGets, type Conflict, type TaskBrief } from "../api";
 import { addDays, wdShort } from "../util";
 import { Icon } from "./Icon";
 
@@ -74,13 +74,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
     }
   }, [push]);
 
-  const undoLast = useCallback(async () => {
-    const [g] = await api.journal({ actor: "me" });
-    if (g && !g.undone_by) await undo(g.group_id);
-  }, [undo]);
-
   const ctx: Ctx = {
-    toast: (text, o) => push({ text, err: o?.err, undo: o?.undoLast ? () => void undoLast() : undefined }),
+    toast: (text, o) => {
+      const g = o?.undoLast ? lastDid() : null; // своё действие, а не последнее: рядом могли сделать что-то на телефоне
+      push({ text, err: o?.err, undo: g ? () => void undo(g) : undefined });
+    },
     fail: (e) => push({ text: e instanceof Error ? e.message : String(e), err: true }),
     undo,
   };
@@ -135,25 +133,50 @@ export function useData<T>(load: () => Promise<T>, deps: unknown[] = [], opts?: 
   ref.current = load;
   const fresh = !!opts?.fresh;
   const seq = useRef(0);
-  const run = useCallback((first: boolean) => {
+  const cur = useRef<T | undefined>(undefined); // что на экране
+  const run = useCallback((first: boolean, soft = false) => {
+    const put = (d: T) => { cur.current = d; setData(d); setErr(undefined); };
     const f = ref.current;
     const n = ++seq.current;
     const [p, urls] = trackGets(f);
     const key = urls.length ? urls.join(" ") + "|" + String(f) : "";
-    if (first && key && !fresh && last.has(key)) { setData(last.get(key) as T); setErr(undefined); }
+    if (first && key && !fresh && last.has(key)) put(last.get(key) as T);
     // ответ запуска, который уже сменился новым (другие параметры, перечитка), на экран не попадает: иначе пустой
     // ответ раннего запуска затирал данные позднего
     p.then((d) => {
       if (key) remember(key, d);
-      if (n === seq.current) { setData(d); setErr(undefined); }
+      if (n !== seq.current) return;
+      // изменилось где-то ещё, но не то, что здесь: экран и начатые на нём правки остаются как есть
+      if (soft && cur.current !== undefined && JSON.stringify(d) === JSON.stringify(cur.current)) { setErr(undefined); return; }
+      put(d);
     }, (e) => { if (n === seq.current) setErr(e); });
   }, [fresh]);
   const reload = useCallback(() => run(false), [run]);
   // до отрисовки: прошлые данные встают раньше, чем экран успеет показаться пустым
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => run(true), deps);
-  useEffect(() => onChange(reload), [reload]);
+  useEffect(() => onChange((soft) => run(false, soft)), [run]);
   return [data, reload, err];
+}
+
+/** Кружок задачи: готово или вернуть в работу — с сообщением и «Отменить». Ждёт другую задачу — говорит какую. */
+export function useCheck() {
+  const ui = useUi();
+  return async (t: TaskBrief) => {
+    try {
+      if (t.state === "done") {
+        await api.reopen(t.id);
+        ui.toast(`«${t.title}» снова в работе`, { undoLast: true });
+      } else {
+        const r = await api.complete(t.id);
+        const freed = r.freed?.length ? ` · больше не ждёт: «${r.freed[0].title}»` : "";
+        ui.toast(`Готово: «${t.title}»${freed}`, { undoLast: true });
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) ui.toast(`Сначала нужно закрыть: ${e.message.replace(/^Ждёт: /, "")}`, { err: true });
+      else ui.fail(e);
+    }
+  };
 }
 
 // ---------- выбор даты ----------

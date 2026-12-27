@@ -3,12 +3,12 @@
 // «Отменить». Прошлые дни — только просмотр. Клавиши: ← → неделя, T сегодня, C задача на выбранный день.
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api, ApiError, type CalPay, type Calendar, type TaskBrief } from "../api";
+import { api, type CalPay, type Calendar, type TaskBrief } from "../api";
 import { Icon } from "../components/Icon";
 import { gridDays, monthOf, MONTHS_NOM, MonthGrid, MonthHead, shiftMonth, weekStart, type DayMark } from "../components/Month";
 import { NewTask } from "../components/NewTask";
 import { Shell } from "../components/Shell";
-import { useData, useUi } from "../components/ui";
+import { useCheck, useData, useUi } from "../components/ui";
 import { addDays, chainLabel, diffDays, hm, longDay, parseDay, plural, shortDay, statusClass, wdShort } from "../util";
 
 const WD_FULL = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
@@ -76,20 +76,7 @@ export default function Planned() {
     }
   };
 
-  const complete = async (t: TaskBrief) => {
-    try {
-      if (t.state === "done") {
-        await api.reopen(t.id);
-        ui.toast(`«${t.title}» снова в работе`, { undoLast: true });
-      } else {
-        await api.complete(t.id);
-        ui.toast(`Готово: «${t.title}»`, { undoLast: true });
-      }
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) ui.toast(`Сначала нужно закрыть: ${e.message.replace(/^Ждёт: /, "")}`, { err: true });
-      else ui.fail(e);
-    }
-  };
+  const complete = useCheck();
 
   // клавиши: ← → неделя, T сегодня, C задача на выбранный день
   useEffect(() => {

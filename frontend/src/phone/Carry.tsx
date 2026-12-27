@@ -1,4 +1,5 @@
-// «Переносы» на телефоне (макет mockups/phone/carry.html): по каждой задаче — сегодня, завтра, в беклог; остальное за точками.
+// «Переносы» на телефоне (макет mockups/phone/carry.html): по каждой задаче — кружок «готово», сегодня, завтра, в беклог;
+// остальное за точками.
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type TaskBrief } from "../api";
@@ -6,7 +7,7 @@ import { askHermes } from "../components/Chat";
 import { Icon } from "../components/Icon";
 import { useData, useUi } from "../components/ui";
 import { addDays, ordinal, PART_RU, plural, wdShort } from "../util";
-import { stepOf, useTaskActs } from "./tasks";
+import { Check, stepOf, useTaskActs } from "./tasks";
 import { Bar, Blank, DaySheet, Sheet, Wait } from "./ui";
 
 export default function PhoneCarry() {
@@ -39,6 +40,7 @@ export default function PhoneCarry() {
               return (
                 <section key={t.id} className="p-cr" data-task={t.id} aria-label={t.title}>
                   <div className="h">
+                    <Check t={t} onCheck={() => void acts.check(t)} />
                     <Link to={`/task/${t.id}`}>{t.title}<small>{[was, stepOf(t)].filter(Boolean).join(" · ")}</small></Link>
                     <button className="p-ib" onClick={() => setAct(t)} aria-label={`Ещё действия: ${t.title}`}><Icon n="dots" /></button>
                   </div>
@@ -56,6 +58,7 @@ export default function PhoneCarry() {
       </main>
       {act && (
         <Sheet title={act.title} onClose={() => setAct(null)}>
+          <button className="p-li ic" onClick={() => run(() => acts.check(act))}><Icon n="check" /><span className="p-x"><b>Готово</b></span></button>
           <button className="p-li ic" onClick={() => { setDate(act); setAct(null); }}><Icon n="planned" /><span className="p-x"><b>Другая дата</b></span></button>
           <button className="p-li ic" onClick={() => run(() => askHermes(act.id, "Разбей эту задачу на шаги чек-листа").catch(ui.fail))}><Icon n="list" /><span className="p-x"><b>Разбить на шаги с Гермесом</b></span></button>
           <button className="p-li ic" onClick={() => run(() => acts.archive(act))}><Icon n="archive" /><span className="p-x"><b>В архив</b></span></button>

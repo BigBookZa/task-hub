@@ -6,6 +6,7 @@ import { ArticlePicker } from "../components/kb";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { Dialog, Empty, useData, useUi } from "../components/ui";
+import { useHold } from "../live";
 import { dur, localDay, shortDay } from "../util";
 import { HintView } from "./Task";
 import { AskDialog, NameDialog, TplTabs } from "./Templates";
@@ -94,6 +95,7 @@ function Editor({ t }: { t: TaskType }) {
   const [pickArt, setPickArt] = useState(false);
   useEffect(() => { setF({ name: t.name, default_title: t.default_title, estimate_min: t.estimate_min, part: t.part }); setCl(t.checklist); }, [t]);
   const clDirty = JSON.stringify(cl) !== JSON.stringify(t.checklist);
+  useHold(clDirty || hint !== null);
   const blur = (k: keyof typeof f) => () => { if (f[k] !== t[k]) save({ [k]: f[k] } as Partial<TaskType>); };
   const upd = (i: number, p: Partial<TypeChecklistItem>) => setCl((xs) => xs.map((x, k) => (k === i ? { ...x, ...p } : x)));
 

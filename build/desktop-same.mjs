@@ -4,7 +4,8 @@
 // браузер. Исключения: дни соседних месяцев в календаре — в 1.9.0 они нарочно темнее (замазываются перед сравнением);
 // полоска цели «по плану» — до 1.9.2 общее правило .ok рисовало вместо неё кружок с галочкой, прежней сборке подставляется
 // исправленное правило (саму полоску меряет goals.spec.ts); «Описать Гермесу» у шаблонов и типов — до 1.9.6 серая, в прежней
-// сборке она включается (сам разговор — chat.spec.ts). Страница входа здесь не снимается: её смотрит auth.spec.ts.
+// сборке она включается (сам разговор — chat.spec.ts); «Готово» у карточек «Переносов» и слова о нём — с 1.9.7, перед
+// сравнением убираются (само действие — live.spec.ts). Страница входа здесь не снимается: её смотрит auth.spec.ts.
 // Сглаживание углов дрожит само (та же сборка с собой: до 40 точек, на 1–6 из 255), поэтому считаются точки, где цвет
 // отличается заметно (больше 8 из 255), и до 12 таких точек на экран — шум. SAME_SELF=1 — сравнить новую сборку с собой.
 // Положительный контроль: сдвиг текста на долю точки и чуть другой цвет линии сравнение обязано поймать.
@@ -111,6 +112,9 @@ try {
     await p.evaluate((h) => {
       for (const e of document.querySelectorAll('.mon .c.out .n')) e.style.visibility = 'hidden';
       for (const e of document.querySelectorAll('button[disabled][title$="когда будет подключён"]')) e.disabled = false;
+      for (const e of document.querySelectorAll('.scr-carry .cr .h .r .btn')) e.remove();
+      for (const e of document.querySelectorAll('.scr-carry .cr .h>.ic')) e.className = 'ic';
+      for (const e of document.querySelectorAll('.scr-carry .lead')) e.textContent = 'Сюда в 00:00 попадают задачи.';
       // «2 мин назад» и время в строке состояния зависят от секунды снимка
       for (const e of document.querySelectorAll('.hsb .hs-what')) e.textContent = e.textContent.replace(/ · (только что|\d+ мин назад|\d\d:\d\d)$/, '');
       if (h === 'text') document.querySelector('h1').style.letterSpacing = '.4px';

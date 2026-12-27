@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
@@ -14,6 +15,11 @@ from sqlalchemy import Date, DateTime, event, insert, inspect, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from .models import TRACKED, Change, ChecklistItem, Comment, Link, Task, utcnow
+
+
+# Действия пользователя за один запрос: номер последнего уходит в заголовке ответа (security.Guard), и «Отменить» в
+# сообщении отменяет именно его, а не то, что тем временем сделали на другом экране.
+DID: ContextVar[list | None] = ContextVar("taskhub_did", default=None)
 
 
 @dataclass
@@ -67,6 +73,9 @@ def action(db: Session, actor: str, source: str, summary: str, tool: str | None 
     try:
         yield act
         db.flush()
+        did = DID.get()
+        if did is not None and act.count and act.actor == "me":
+            did.append(act.group_id)
     finally:
         db.info["action"] = None
 
