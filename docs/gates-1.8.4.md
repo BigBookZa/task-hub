@@ -56,5 +56,5 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, VERSION, GATES.md, .gi
   EXPECT: SERVER OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=0d321a64a55e064710f256e1cbc110e01a7cb4e2fdfbd7bc89235c0a1ac59a68; output-bytes=1417; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G9: пользователь попробовал на https://task.example.com:4443 и принял (слова пользователя и дата)
-  EVIDENCE: pending
+- [x] G9: пользователь попробовал на https://task.example.com:4443 и принял (слова пользователя и дата)
+  EVIDENCE: «Примаю все» — пользователь, 27.12.2026, в ответ на перечень непринятых версий 1.8.4–1.8.6, 1.9.6–1.9.8, 1.9.10 и 1.9.11

@@ -10,8 +10,7 @@
 - **Q7 да:** ставить на сервер, когда проверки пройдены; копия базы перед установкой; Гермес один раз перечитывает список
   инструментов, бот не перезапускается.
 
-Открыто «пользователь принял»: G10 в docs/gates-1.9.10.md, docs/gates-1.9.8.md, docs/gates-1.9.7.md и docs/gates-1.9.6.md, G9 в
-docs/gates-1.8.4.md, docs/gates-1.8.5.md, docs/gates-1.8.6.md.
+Прежние реестры закрыты: пользователь принял все версии 27.12.2026.
 
 OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, mockups/**, DESIGN.md, VERSION, GATES.md
 
@@ -60,5 +59,5 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, mockups/**, DESIGN.md,
   EXPECT: SERVER OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=b7a451f6a3c1c1a0238610ed886ea5a2d4e7c6440cf76a1d4fe59096c47bd685; output-bytes=2873; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G10: пользователь принял «Цепочки» (его слова и дата)
-  EVIDENCE: pending
+- [x] G10: пользователь принял «Цепочки» (его слова и дата)
+  EVIDENCE: «Примаю все» — пользователь, 27.12.2026, в ответ на перечень непринятых версий 1.8.4–1.8.6, 1.9.6–1.9.8, 1.9.10 и 1.9.11

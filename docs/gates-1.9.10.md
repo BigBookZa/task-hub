@@ -62,5 +62,5 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, mockups/**, DESIGN.md,
   EXPECT: SERVER OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=35ad163841f5377eac95d756fef91eae83bee02569fdd7bb52e9a8f0d4c4163e; output-bytes=2873; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G10: пользователь принял «Часы в дне» (его слова и дата)
-  EVIDENCE: pending
+- [x] G10: пользователь принял «Часы в дне» (его слова и дата)
+  EVIDENCE: «Примаю все» — пользователь, 27.12.2026, в ответ на перечень непринятых версий 1.8.4–1.8.6, 1.9.6–1.9.8, 1.9.10 и 1.9.11

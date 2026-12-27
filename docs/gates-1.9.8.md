@@ -58,5 +58,5 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, deploy/**, DESIGN.md, 
   EXPECT: SERVER OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=cf994600dc4df28afefe938b6c2d39d07e24ff18cdc4b87c18f44187898826d7; output-bytes=2406; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G10: пользователь принял повтор и «Жду ответа» (его слова и дата)
-  EVIDENCE: pending
+- [x] G10: пользователь принял повтор и «Жду ответа» (его слова и дата)
+  EVIDENCE: «Примаю все» — пользователь, 27.12.2026, в ответ на перечень непринятых версий 1.8.4–1.8.6, 1.9.6–1.9.8, 1.9.10 и 1.9.11

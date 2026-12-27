@@ -55,5 +55,5 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, deploy/**, installer/�
   EXPECT: PC BACKUP OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=c180716de59e80eec51b2c41457b6847fdcfa48e341f52ea96c5248cf7d66b9c; exit=0; EXPECT=matched; output-sha256=6f68a1ebb1e3d4580282a516c104564798cf870f7b85111df198cb9ce3e012c4; output-bytes=1511; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G9: пользователь принял 1.8.6 (слова пользователя и дата)
-  EVIDENCE: pending
+- [x] G9: пользователь принял 1.8.6 (слова пользователя и дата)
+  EVIDENCE: «Примаю все» — пользователь, 27.12.2026, в ответ на перечень непринятых версий 1.8.4–1.8.6, 1.9.6–1.9.8, 1.9.10 и 1.9.11
