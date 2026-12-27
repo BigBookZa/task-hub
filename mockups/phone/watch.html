@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Слежение — Task Hub на телефоне</title>
+<link rel="stylesheet" href="phone.css">
+<script src="phone.js"></script>
+<style>
+  .dt{width:10px;height:10px;border-radius:50%;background:var(--teal);flex:0 0 auto}.dt.red{background:var(--red)}.dt.amb{background:var(--amb)}
+  .li.w::after{left:38px}
+  [data-scr]{display:none}
+  html[data-s="list"] [data-scr="list"],html[data-s="card"] [data-scr="card"]{display:block}
+  html[data-s="list"] header[data-scr="list"],html[data-s="card"] header[data-scr="card"]{display:flex}
+</style>
+<script>document.documentElement.dataset.s = new URLSearchParams(location.search).get('s') || 'list';</script>
+</head>
+<body data-tab="more">
+<header class="bar sub" data-scr="list"><a class="ib" href="more.html" aria-label="Назад"><i data-i="left"></i></a><div class="tt"><h1>Слежение</h1><small>1 не отвечает из 6</small></div><button class="btn sm" data-open="add"><i data-i="plus"></i>Адрес</button></header>
+<header class="bar sub" data-scr="card"><a class="ib" href="watch.html" aria-label="Назад к слежению"><i data-i="left"></i></a><div class="tt"><small>Слежение</small></div></header>
+<main>
+  <div data-scr="list">
+    <div class="gh">Сайты и порты</div>
+    <a class="li w" href="watch.html?s=card"><i class="dt red"></i><span class="x"><b>Сайт магазина</b><small class="red">не отвечает 12 минут</small></span><i data-i="right" class="go"></i></a>
+    <a class="li w" href="watch.html?s=card"><i class="dt amb"></i><span class="x"><b>Лендинг</b><small>сертификат кончится через 6 дней</small></span><i data-i="right" class="go"></i></a>
+    <a class="li w" href="watch.html?s=card"><i class="dt"></i><span class="x"><b>Task Hub</b><small>работает</small></span><i data-i="right" class="go"></i></a>
+    <a class="li w" href="watch.html?s=card"><i class="dt"></i><span class="x"><b>VPN</b><small>работает</small></span><i data-i="right" class="go"></i></a>
+    <div class="gh">Сервер, где стоит Task Hub</div>
+    <a class="li w" href="watch.html?s=card"><i class="dt"></i><span class="x"><b>Место на диске</b><small>свободно 9,8 из 45 ГБ</small></span><span class="r">77 %</span></a>
+    <a class="li w" href="watch.html?s=card"><i class="dt"></i><span class="x"><b>Программы на сервере</b><small>все запущены</small></span><span class="r">7 из 7</span></a>
+    <div class="pad" style="padding-top:16px"><button class="btn wide" data-toast="Проверил всё">Проверить всё</button></div>
+  </div>
+  <div data-scr="card">
+    <div class="hd"><h2>Сайт магазина</h2><p style="margin-top:2px">shop.example.ru</p></div>
+    <section class="sec" style="padding-top:4px"><span class="chip red">не отвечает 12 минут</span>
+      <div class="kv" style="margin-top:10px"><span>Началось</span><span class="num">сегодня, 15:18</span></div><div class="kv"><span>Ответ</span><span>ошибка 502</span></div><div class="kv"><span>Проверено</span><span>минуту назад</span></div></section>
+    <section class="sec full"><div class="sh"><h3>Задача</h3></div><a class="li" href="task.html"><span class="x"><b>Сайт магазина не отвечает</b><small>закроется сама, когда заработает</small></span><i data-i="right" class="go"></i></a></section>
+    <section class="sec"><div class="sh"><h3>Что было</h3></div><div class="hist"><time>27.12</time><span class="x">не отвечает<small>с 15:18, ошибка 502</small></span></div><div class="hist"><time>21.12</time><span class="x">не отвечал 9 минут<small>в 04:02, заработал сам</small></span></div></section>
+  </div>
+</main>
+<div class="foot" data-scr="card"><button class="btn pri grow" data-toast="Проверил: не отвечает">Проверить сейчас</button><button class="btn" data-toast="Пауза на час">Пауза</button></div>
+<section class="sheet" id="sh-add" aria-label="Новый адрес"><div class="sht"><div class="x"><h2>Новый адрес</h2><small>проверим сразу после сохранения</small></div><button class="ib" data-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+  <div class="pad"><div class="f" style="margin-top:0"><label>Название</label><input class="inp" placeholder="Например: Сайт магазина"></div><div class="f"><label>Адрес сайта или сервера с портом</label><input class="inp" inputmode="url" placeholder="shop.example.ru"></div>
+  <div class="kv" style="border:0;margin-top:8px"><span style="flex:1;color:var(--ink);font-size:15.5px">Ставить задачу, если не отвечает</span><button class="tog on" style="flex:none" role="switch" aria-checked="true" aria-label="Ставить задачу"></button></div>
+  <button class="btn pri wide" style="margin-top:10px" data-toast="Сохранил, отвечает">Сохранить и проверить</button></div></section>
+</body>
+</html>

@@ -38,6 +38,7 @@ export default function PhoneMore() {
         <h2 className="p-gh">Реестры</h2>
         {(c?.registries || []).map((r) => <div key={r.id}>{it(`/r/${r.id}`, r.icon, r.name, low && r.id === bal?.registry_id ? <span className="chip red">{low} ниже порога</span> : r.count)}</div>)}
         <Link className="p-li ic" to="/registries/new"><Icon n="plus" /><span className="p-x"><b className="muted">Новый реестр</b></span></Link>
+        {it("/watch", "pulse", "Слежение", c?.watch_bad ? <span className="chip red">{c.watch_bad} не в порядке</span> : undefined)}
         <h2 className="p-gh">Знания</h2>
         {it("/kb", "kb", "Справочник", c?.kb_pending ? <span className="chip acc">{c.kb_pending} {plural(c.kb_pending, "правка", "правки", "правок")}</span> : c?.kb)}
         {it("/journal", "journal", "Журнал Гермеса")}

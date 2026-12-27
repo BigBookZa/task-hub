@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Слежение внутри «Оплат» — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .vtabs{display:flex;gap:4px;padding:0 24px 12px}
+  .vtabs a{display:inline-flex;gap:6px;padding:5px 12px;border-radius:999px;font-size:13px;color:var(--ink-2)}
+  .vtabs a.on{background:var(--ink);color:var(--surface)}
+  .w-list{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line)}
+  .svc{display:grid;grid-template-columns:34px minmax(0,1fr) 96px 150px 150px 92px;gap:12px;align-items:center;padding:11px 20px;border-bottom:1px solid var(--line)}
+  .svc.hd{font-size:12px;color:var(--muted)}
+  .svc.sel{background:var(--acc-soft)}
+  .lg{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--sunk);border:1px solid var(--line);color:var(--ink-2)}
+  .svc .n{min-width:0}.svc .n b{display:block;font-weight:600}.svc .n small{color:var(--muted);font-size:12px}
+  .svc .r{text-align:right}
+  .side{padding:0 18px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--teal);flex:0 0 auto}.dot.red{background:var(--red)}
+  .li2{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .li2:last-of-type{border-bottom:0}
+  .li2 span{flex:1;min-width:0}.li2 small{display:block;color:var(--muted);font-size:12px}
+  .meta{color:var(--muted);font-size:13px;line-height:1.5}
+</style>
+</head>
+<body data-page="payments" data-nav="payments">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Оплаты</h1><span class="sub">4 записи</span><span class="sp"></span><button class="btn">Поля</button><button class="btn pri">+ Запись</button></div>
+    <div class="vtabs"><a class="on">Все 4</a><a>Балансы 1</a><a>Работа 5</a></div>
+    <div class="w-list">
+      <div class="svc hd"><span></span><span>Сервис</span><span class="r">Сумма</span><span>Следующий платёж</span><span>Работает ли</span><span></span></div>
+      <div class="svc sel"><span class="lg">SH</span><span class="n"><b>serv.host</b><small>Сервер + VPN</small></span><span class="r num">1 100 ₽</span><span class="num">20.01.27</span><span class="chip teal" style="justify-self:start">всё работает, 4</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+      <div class="svc"><span class="lg">МГ</span><span class="n"><b>Сайт магазина</b><small>хостинг и домен</small></span><span class="r num">390 ₽</span><span class="num">14.01.27</span><span class="chip red" style="justify-self:start">не отвечает 12 мин</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+      <div class="svc"><span class="lg">AI</span><span class="n"><b>AITUNNEL</b><small>баланс 183,27 ₽</small></span><span class="r">—</span><span>—</span><span class="muted">не следим</span><span class="r"><button class="btn sm">Проверить</button></span></div>
+      <div class="svc"><span class="lg">CG</span><span class="n"><b>ChatGPT (Apple)</b><small>ChatGPT (Codex)</small></span><span class="r num">1 200 ₽</span><span class="num">22.01.27</span><span class="muted">не следим</span><span class="r"><button class="btn sm">Оплачено</button></span></div>
+    </div>
+  </main>
+  <aside class="aside">
+    <div class="ah"><div><b>serv.host</b><span>1 100 ₽ в месяц · 20.01.2027</span></div><button class="btn sm r">Изменить</button></div>
+    <div class="side">
+      <section class="panel"><div class="ph"><b>Работает ли</b><span class="r"><button class="btn sm">+ Адрес</button></span></div><div class="pb" style="padding-top:4px">
+        <div class="li2"><i class="dot"></i><span>Task Hub<small>task.example.com:4443</small></span><em class="muted" style="font-style:normal">1 мин назад</em></div>
+        <div class="li2"><i class="dot"></i><span>VPN<small>203.0.113.10, порт 443</small></span><em class="muted" style="font-style:normal">1 мин назад</em></div>
+        <div class="li2"><i class="dot"></i><span>Место на диске<small>занято 77 %, свободно 9,8 ГБ</small></span><em class="muted" style="font-style:normal">1 мин назад</em></div>
+        <div class="li2"><i class="dot"></i><span>Программы на сервере<small>7 из 7 запущены</small></span><em class="muted" style="font-style:normal">1 мин назад</em></div>
+      </div></section>
+      <section class="panel"><div class="ph"><b>История оплат</b></div><div class="pb"><p class="meta">Пока пусто. Нажмёте «Оплачено», и запись появится здесь.</p></div></section>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

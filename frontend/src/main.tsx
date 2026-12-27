@@ -11,6 +11,7 @@ import Day from "./pages/Day";
 import GoalForm from "./pages/GoalForm";
 import Goals from "./pages/Goals";
 import Journal from "./pages/Journal";
+import Watch from "./pages/Watch";
 import Kb from "./pages/Kb";
 import Planned from "./pages/Planned";
 import KbCompare from "./pages/KbCompare";
@@ -33,10 +34,11 @@ import "./styles/goals.css";
 import "./styles/kb.css";
 import "./styles/auth.css";
 import "./styles/planned.css";
+import "./styles/watch.css";
 import "./styles/phone.css";
 
 const TITLES: [RegExp, string][] = [[/^\/goals\/new/, "Новая цель"], [/^\/goals/, "Цели"], [/^\/task/, "Задача"], [/^\/planned/, "Запланированные"], [/^\/carry/, "Переносы"], [/^\/backlog/, "Беклог и идеи"], [/^\/chains/, "Цепочки"],
-  [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/kb\/new/, "Новая статья"], [/^\/kb\/\d+\/edit/, "Правка статьи"], [/^\/kb\/\d+\/compare/, "Сравнение версий"], [/^\/kb/, "Справочник"], [/^\/registries/, "Новый реестр"], [/^\/r\//, "Реестр"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"], [/^\/more/, "Ещё"], [/^\/hermes/, "Гермес"]];
+  [/^\/(templates|types)/, "Шаблоны"], [/^\/journal/, "Журнал Гермеса"], [/^\/watch/, "Слежение"], [/^\/kb\/new/, "Новая статья"], [/^\/kb\/\d+\/edit/, "Правка статьи"], [/^\/kb\/\d+\/compare/, "Сравнение версий"], [/^\/kb/, "Справочник"], [/^\/registries/, "Новый реестр"], [/^\/r\//, "Реестр"], [/^\/settings\/telegram/, "Гермес в Telegram"], [/^\/settings/, "Настройки"], [/^\/more/, "Ещё"], [/^\/hermes/, "Гермес"]];
 const title = () => {
   if (document.querySelector(".auth")) return; // форма входа держит свой заголовок
   const t = TITLES.find(([r]) => r.test(location.pathname))?.[1] || "Мой день";
@@ -112,6 +114,8 @@ function App() {
         <Route path="/kb/:id/edit" element={<KbEdit />} />
         <Route path="/kb/:id/compare" element={<KbCompare />} />
         <Route path="/journal" element={<Journal />} />
+        <Route path="/watch" element={<Watch />} />
+        <Route path="/watch/:id" element={<Watch />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/settings/telegram" element={<Telegram />} />
         <Route path="/settings/:sec" element={<FromSec />} />

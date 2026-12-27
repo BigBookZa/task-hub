@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { measure } from "./measure";
 
 const SIZES = [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }];
-const PAGES = ["/", "/planned", "/carry", "/backlog", "/chains", "/templates", "/types", "/journal", "/settings", "/settings/telegram", "TASK",
+const PAGES = ["/", "/planned", "/carry", "/backlog", "/chains", "/templates", "/types", "/watch", "/journal", "/settings", "/settings/telegram", "TASK",
   "/registries/new", "REG:Аккаунты", "REG:Аккаунты/board", "REG:Аккаунты/fields", "REG:Прокси", "REG:Прокси/board", "REG:Оплаты",
   "/goals", "/goals/new", "GOAL:0", "GOAL:1", "GOAL:2", "GOAL:3", "GOAL:3/edit", "GOAL:0/edit", "GOAL:1/edit", "GOAL:0/m/FIRST", "GOAL:0/m/new",
   "/kb", "/kb?tab=quick", "/kb?tab=comments", "/kb/new", "/kb/new?kind=quick", "KB:SIM", "KB:SIM/edit", "KB:SIM/compare", "KB:Прогрев/edit"];

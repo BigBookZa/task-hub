@@ -169,6 +169,7 @@ test("окно: метки, крестик, выбор кнопкой важне
   const on = (i: number) => dlg.locator(".seg").nth(i).locator("button.on");
   await expect(dlg).toContainText("Можно сразу «завтра в 15:30, 20 мин»");
   await expect(on(0)).toHaveText("Сегодня");
+  await page.evaluate(() => document.fonts.ready); // до загрузки шрифта окно на 3 точки выше
   const before = (await dlg.boundingBox())!;
   await shot(page, "new-empty");
 

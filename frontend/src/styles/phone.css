@@ -654,6 +654,8 @@ html:has(.p-app.chat){overflow:hidden;overscroll-behavior:none;background:var(--
   .p-typing .p-sheet{scroll-padding-bottom:72px}
   .p-typing .p-sheet .p-go{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 12px var(--surface)}
   .p-typing .p-sheet .p-btns.p-go{background:var(--surface)}
+  /* кнопка лежит поверх полей: приглушена цветом, а не прозрачностью, иначе сквозь неё видна строка под ней */
+  .p-typing .p-sheet .btn.pri.p-go:disabled{opacity:1;background:color-mix(in srgb,var(--btn-pri) 45%,var(--surface));border-color:transparent;color:var(--btn-pri-ink)}
 }
 .p-sheet::-webkit-scrollbar{display:none}
 .p-grab{position:sticky;top:0;z-index:2;background:var(--surface);touch-action:none}

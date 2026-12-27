@@ -297,6 +297,28 @@ test("«Жду ответа» и «Повтор»: поле и кнопка на
   await expect(page.locator(".chip", { hasText: "Жду ответа · Иван" })).toBeVisible();
 });
 
+test("«Слежение», новый адрес: поля и кнопка над клавиатурой, первое касание записывает", async ({ page }) => {
+  const box = page.locator(".p-sheet");
+  await page.goto("/watch");
+  await page.getByRole("button", { name: "Адрес", exact: true }).tap();
+  await keys(page); // поле уже в работе: пока клавиатура выезжает, шторка переезжает, и касание попало бы мимо неё
+  for (const label of ["Название", "Адрес сайта"]) {
+    await page.getByLabel(label, { exact: true }).tap();
+    await keys(page);
+    await expect.poll(async () => Math.abs(await overKeys(page, ".p-sheet")), { message: `${label}: шторка на клавиатуре` }).toBe(0);
+    await expect.poll(() => overKeys(page, ".p-sheet .p-go"), { message: `${label}: кнопка над клавиатурой` }).toBeLessThanOrEqual(0);
+    expect(await at(page, ".p-sheet"), `${label}: верх шторки на экране`).toBeGreaterThanOrEqual(0);
+    await inSight(page, label);
+    // пока форма не заполнена, кнопка приглушена, но не прозрачна: сквозь неё не видно строку под ней
+    expect(await page.locator(".p-sheet .p-go").evaluate((e) => [(e as HTMLButtonElement).disabled, getComputedStyle(e).opacity])).toEqual([true, "1"]);
+    await look(page, `watch-${label.slice(0, 5)}`);
+  }
+  await page.getByLabel("Название", { exact: true }).fill("Внутренний");
+  await page.getByLabel("Адрес сайта").fill("https://10.0.0.5");
+  await box.getByRole("button", { name: "Сохранить и проверить" }).tap();
+  await expect(box.getByRole("alert")).toContainText("внутреннюю сеть");
+});
+
 test("форма на всю страницу: поле над клавиатурой, кнопки внизу уступают место и возвращаются", async ({ page }) => {
   await page.goto("/goals/new");
   const foot = page.locator(".p-foot");

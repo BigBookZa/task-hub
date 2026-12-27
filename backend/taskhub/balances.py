@@ -344,18 +344,30 @@ def check_url(url: str) -> str:
     if p.username or p.password or not p.hostname:
         raise BalanceError("Адрес проверки — без логина и пароля, с именем сервера")
     try:
-        infos = _resolve(p.hostname, p.port or (443 if p.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
-    except OSError:
-        raise BalanceError(f"Имя «{p.hostname}» не находится") from None
+        public_ips(p.hostname, p.port or (443 if p.scheme == "https" else 80))
+    except BalanceError as e:
+        raise BalanceError(e.message[0].upper() + e.message[1:]) from None
+    return url
+
+
+def public_ips(host: str, port: int) -> list[str]:
+    """Во что разрешается имя; внутренние адреса — отказ."""
+    local_ok = allow_local()
+    try:
+        infos = _resolve(host, port, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError):
+        raise BalanceError(f"имя «{host}» не находится") from None
+    out = []
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
         if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
             ip = ip.ipv4_mapped
+        out.append(str(ip))
         if local_ok and ip.is_loopback:
             continue
         if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
-            raise BalanceError("Адрес проверки ведёт во внутреннюю сеть — так нельзя")
-    return url
+            raise BalanceError("адрес ведёт во внутреннюю сеть — так нельзя")
+    return out
 
 
 def _dig(j, path: str):

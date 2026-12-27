@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Слежение за серверами и сайтами — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+<style>
+  .w-list{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line)}
+  .wg{padding:14px 24px 6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+  .wr{display:grid;grid-template-columns:12px minmax(0,1fr) 168px 150px 104px;gap:14px;align-items:center;width:100%;padding:11px 24px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+  .wr:hover{background:var(--sunk)}
+  .wr.sel{background:var(--acc-soft)}
+  .wr .n{min-width:0}
+  .wr .n b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wr .n small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wr .at{text-align:right;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--teal)}
+  .dot.red{background:var(--red)}.dot.amb{background:var(--amb)}
+  .up{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:18px}
+  .up i{border-radius:2px;background:var(--teal);opacity:.45}
+  .up i.f{background:var(--red);opacity:1}
+  .use{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
+  .use span{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+  .use span i{display:block;height:100%;background:var(--teal)}
+  .use b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+  .side{padding:0 18px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+  .big{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}
+  .meta{color:var(--muted);font-size:13px;line-height:1.5}
+  .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .ev{display:grid;grid-template-columns:92px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .ev:last-child{border-bottom:0}
+  .ev time{color:var(--muted);font-variant-numeric:tabular-nums}
+  .trow{display:flex;align-items:center;gap:10px;font-size:13.5px}
+  .trow span:first-child{flex:1}
+  [data-c]{display:none;flex-direction:column;flex:1;min-height:0}
+  body[data-card="card"] [data-c="card"],body[data-card="new"] [data-c="new"]{display:flex}
+</style>
+</head>
+<body data-page="watch">
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="top"><h1>Слежение</h1><span class="sub">6 проверок · 1 не отвечает</span><span class="sp"></span><button class="btn">Проверить всё</button><button class="btn pri" id="add">+ Адрес</button></div>
+    <div class="w-list">
+      <div class="wg">Сайты и порты</div>
+      <button class="wr sel"><i class="dot red"></i><span class="n"><b>Сайт магазина</b><small>shop.example.ru</small></span><span class="up" data-up="22,23"></span><span class="chip red" style="justify-self:start">не отвечает 12 мин</span><span class="at">1 мин назад</span></button>
+      <button class="wr"><i class="dot"></i><span class="n"><b>Task Hub</b><small>task.example.com:4443 · сертификат до 23.03.2027</small></span><span class="up" data-up=""></span><span class="chip teal" style="justify-self:start">работает</span><span class="at">1 мин назад</span></button>
+      <button class="wr"><i class="dot"></i><span class="n"><b>VPN</b><small>203.0.113.10, порт 443</small></span><span class="up" data-up="6"></span><span class="chip teal" style="justify-self:start">работает</span><span class="at">1 мин назад</span></button>
+      <button class="wr"><i class="dot amb"></i><span class="n"><b>Лендинг</b><small>promo.example.ru · сертификат до 02.01.2027</small></span><span class="up" data-up=""></span><span class="chip amb" style="justify-self:start">сертификат, 6 дней</span><span class="at">1 мин назад</span></button>
+      <div class="wg">Сервер, где стоит Task Hub</div>
+      <button class="wr"><i class="dot"></i><span class="n"><b>Место на диске</b><small>свободно 9,8 из 45 ГБ · предупредить от 90 %</small></span><span class="use"><span><i style="width:77%"></i></span><b>77 %</b></span><span class="chip teal" style="justify-self:start">в норме</span><span class="at">1 мин назад</span></button>
+      <button class="wr"><i class="dot"></i><span class="n"><b>Программы на сервере</b><small>Гермес, боты, панель, VPN: 7 из 7 запущены</small></span><span class="up" data-up=""></span><span class="chip teal" style="justify-self:start">работают</span><span class="at">1 мин назад</span></button>
+    </div>
+  </main>
+  <aside class="aside">
+    <div data-c="card">
+      <div class="ah"><div><b>Сайт магазина</b><span>shop.example.ru</span></div><button class="btn sm r">Изменить</button></div>
+      <div class="side">
+        <section class="panel"><div class="pb" style="display:flex;flex-direction:column;gap:10px">
+          <div class="big"><i class="dot red"></i>Не отвечает 12 минут</div>
+          <p class="meta">С 15:18. Последний ответ: ошибка 502. Проверили трижды подряд, потом поставили задачу и написали вам.</p>
+          <div class="btns"><button class="btn pri sm">Проверить сейчас</button><button class="btn sm">Пауза на час</button></div>
+        </div></section>
+        <section class="panel"><div class="ph"><b>Задача</b></div><div class="pb"><div class="trow"><span>Сайт магазина не отвечает<br><small class="muted">сегодня · закроется сама, когда сайт заработает</small></span><button class="btn sm">Открыть</button></div></div></section>
+        <section class="panel"><div class="ph"><b>Что было</b></div><div class="pb" style="padding-top:4px;padding-bottom:4px">
+          <div class="ev"><time>27.12, 15:18</time><span>не отвечает: ошибка 502</span></div>
+          <div class="ev"><time>21.12, 04:02</time><span>не отвечал 9 минут, заработал сам</span></div>
+          <div class="ev"><time>14.12, 11:30</time><span>начали следить</span></div>
+        </div></section>
+      </div>
+    </div>
+    <div data-c="new">
+      <div class="ah"><div><b>Новый адрес</b><span>проверим сразу после сохранения</span></div></div>
+      <div class="side">
+        <div class="field"><label>Название</label><input class="inp" value="Сайт магазина"></div>
+        <div class="field"><label>Что проверять</label><div class="seg" style="align-self:flex-start"><button class="on">Сайт</button><button>Порт сервера</button></div></div>
+        <div class="field"><label>Адрес</label><input class="inp" value="https://shop.example.ru"></div>
+        <div class="field"><label>На странице должно быть слово</label><input class="inp" placeholder="Необязательно, например: Каталог"></div>
+        <div class="trow"><span>Напоминать о сертификате за 14 дней</span><i class="tog on"></i></div>
+        <div class="trow"><span>Ставить задачу, если не отвечает</span><i class="tog on"></i></div>
+        <div class="trow"><span>Писать и в тихие часы</span><i class="tog"></i></div>
+        <div class="btns"><button class="btn pri">Сохранить и проверить</button><button class="btn">Отмена</button></div>
+      </div>
+    </div>
+  </aside>
+</div>
+<script>
+  document.body.dataset.card = new URLSearchParams(location.search).get('c') || 'card';
+  document.getElementById('add').onclick = () => { document.body.dataset.card = 'new'; };
+  document.querySelectorAll('.up').forEach((u) => { const bad = (u.dataset.up || '').split(',').filter(Boolean).map(Number); for (let k = 0; k < 24; k++) { const i = document.createElement('i'); if (bad.includes(k)) i.className = 'f'; u.append(i); } u.title = 'Последние 24 часа'; });
+  addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    const kb = [...document.querySelectorAll('.nav .it')].find((a) => a.textContent.startsWith('Справочник'));
+    kb.previousElementSibling.insertAdjacentHTML('beforebegin', '<a class="it on" href="watch.html"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Слежение<span style="color:var(--red-text)">1</span></a>');
+  }));
+</script>
+</body>
+</html>

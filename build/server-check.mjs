@@ -52,6 +52,7 @@ echo "backup=$(curl -s -m 10 -H "Authorization: Bearer $ADMIN" http://127.0.0.1:
 COPY=$(taskhub-ctl backup-latest 2>/dev/null | cut -d' ' -f1)
 echo "copy_mode=$(stat -c '%U %a' /var/lib/taskhub/backups "/var/lib/taskhub/backups/$COPY" 2>/dev/null | tr '\n' ',')"
 echo "copy_test=$(/usr/bin/python3 -I -c 'import datetime as d,hashlib,json,sqlite3,sys,zipfile; T=("task","kb_article","record"); z=zipfile.ZipFile(sys.argv[1]); m=json.loads(z.read("manifest.json")); at=d.datetime.fromisoformat(m["exported_at"]).astimezone(d.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"); c=sqlite3.connect("file:"+sys.argv[2]+"?mode=ro",uri=True); print(z.testzip() is None and hashlib.sha256(z.read("taskhub.sqlite3")).hexdigest()==m["sha256"], ",".join(str(m["counts"][t]) for t in T), m["version"], ",".join(str(c.execute("select count(*) from "+t+" where created_at<=?",(at,)).fetchone()[0]) for t in T), sep="|")' "/var/lib/taskhub/backups/$COPY" "$DB" 2>/dev/null)"
+echo "watch=$(/usr/bin/python3 -c 'import sqlite3,sys,json,datetime as d; c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True); now=d.datetime.now(d.timezone.utc).replace(tzinfo=None); print(json.dumps([[k,n,t or "",s,round((now-d.datetime.fromisoformat(a)).total_seconds()/60) if a else None,str(cu or "")[:10],len((json.loads(o or "{}") or {}).get("units") or [])] for k,n,t,s,a,cu,o in c.execute("select kind,name,target,state,checked_at,cert_until,opts from watch where enabled=1")],ensure_ascii=False))' "$DB")"
 unset ADMIN MCPT HK
 `;
 
@@ -93,6 +94,15 @@ ok(!!bAt && bLate === "False" && bErr === "-", `ночная копия: пос�
 const [cOk, cCounts, cVer, cDue] = (v.copy_test || "").split("|"), due = (cDue || "").split(",").map(Number);
 ok(cOk === "True" && due.length === 3 && cCounts.split(",").every((n, i) => Number(n) >= due[i]), `копия целая: задач, статей, записей в ней ${cCounts}, из нынешних к её времени было ${cDue || "—"}, версия ${cVer}`);
 ok(v.copy_mode === "taskhub 700,taskhub 600,", `папку и копию читает только служба: ${v.copy_mode}`);
+// «Слежение» (1.9.9): всё, что пользователь выбрал в Q2, проверяется, и последняя проверка свежая
+let watch = [];
+try { watch = JSON.parse(v.watch || "[]"); } catch { /* ниже — FAIL */ }
+const NEED = [["сайт Task Hub", (w) => w[0] === "site" && w[2].includes("task.example.com:4443") && !!w[5]], ["VPN 443", (w) => w[0] === "port" && w[2].endsWith(":443")],
+  ["VPN 8443", (w) => w[0] === "port" && w[2].endsWith(":8443")], ["диск", (w) => w[0] === "disk"], ["четыре программы", (w) => w[0] === "units" && w[6] >= 4]];
+for (const [what, is] of NEED) {
+  const w = watch.find(is);
+  ok(!!w && w[3] === "ok" && w[4] !== null && w[4] <= 7, `слежение: ${what} — ${w ? `${w[3]}, проверено ${w[4]} мин назад${w[5] ? ", сертификат до " + w[5] : ""}` : "нет"}`);
+}
 if (failed) {
   console.log(`не прошло: ${failed}`);
   process.exit(1);

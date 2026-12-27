@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Слежение: эскизы — Task Hub</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  html,body{height:auto;overflow:auto}
+  body{display:block;padding:24px;background:var(--bg)}
+  h1{font-size:22px;margin-bottom:4px}
+  .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(560px,1fr));gap:22px;margin-top:20px}
+  .p{display:grid;grid-template-columns:repeat(3,minmax(0,300px));gap:22px;margin-top:26px}
+  figure{margin:0}
+  figcaption{margin-bottom:8px;font-size:14px;color:var(--ink-2)}
+  figcaption b{color:var(--ink)}
+  img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px}
+</style>
+</head>
+<body>
+<h1>Слежение за серверами и сайтами</h1>
+<p class="muted">Щёлкните по картинке, чтобы открыть живой экран. Сайт магазина и лендинг придуманы для примера.</p>
+<div class="g">
+  <figure><figcaption><b>А.</b> Свой раздел «Слежение»</figcaption><a href="watch.html?c=card&state=data"><img src="watch-shots/a-card.png" alt="Раздел «Слежение» со списком проверок и карточкой сайта"></a></figure>
+  <figure><figcaption><b>Б.</b> Внутри «Оплат», в карточке сервиса</figcaption><a href="watch-b.html?state=data"><img src="watch-shots/b.png" alt="«Оплаты» с колонкой «Работает ли»"></a></figure>
+  <figure><figcaption>Новый адрес</figcaption><a href="watch.html?c=new&state=data"><img src="watch-shots/a-new.png" alt="Форма нового адреса"></a></figure>
+</div>
+<div class="p">
+  <figure><figcaption>Телефон: список</figcaption><a href="phone/watch.html?s=list"><img src="watch-shots/ph-list.png" alt="Список проверок на телефоне"></a></figure>
+  <figure><figcaption>Телефон: карточка</figcaption><a href="phone/watch.html?s=card"><img src="watch-shots/ph-card.png" alt="Карточка сайта на телефоне"></a></figure>
+  <figure><figcaption>Телефон: новый адрес</figcaption><a href="phone/watch.html?s=list"><img src="watch-shots/ph-new.png" alt="Новый адрес на телефоне"></a></figure>
+</div>
+</body>
+</html>

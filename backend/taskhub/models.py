@@ -234,7 +234,7 @@ class Notice(Base):
 
     __tablename__ = "notice"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # unblocked | reminder | digest_morning | digest_evening | payment | balance | test
+    # unblocked | reminder | digest_morning | digest_evening | payment | balance | watch | test
     kind: Mapped[str] = mapped_column(String(20))
     task_id: Mapped[int | None] = mapped_column(ForeignKey("task.id", ondelete="CASCADE"), nullable=True, index=True)
     text: Mapped[str] = mapped_column(Text)
@@ -431,6 +431,46 @@ class ArticleComment(Base):
     task_title: Mapped[str | None] = mapped_column(String(300), nullable=True)
     comment_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+# ---------- слежение (1.9.9) ----------
+
+class Watch(Base):
+    """За чем следим: сайт, порт, место на диске, программы сервера. Нет в TRACKED: состояние меняется каждые 5 минут."""
+
+    __tablename__ = "watch"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10))  # site | port | disk | units
+    name: Mapped[str] = mapped_column(String(80))
+    target: Mapped[str] = mapped_column(String(500))
+    opts: Mapped[dict] = mapped_column(JSON, default=dict)  # word, cert, task, night, warn, units
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    paused_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    state: Mapped[str | None] = mapped_column(String(10), nullable=True)  # ok | bad
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    fails: Mapped[int] = mapped_column(Integer, default=0)
+    first_fail: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    fail_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    since: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    value: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # диск: pct, free, total; программы: on, total, down
+    task_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cert_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    cert_warned: Mapped[bool] = mapped_column(Boolean, default=False)
+    cert_task_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class WatchEvent(Base):
+    """Что было: поломка с начала до конца, предупреждение о сертификате, начало слежения."""
+
+    __tablename__ = "watch_event"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    watch_id: Mapped[int] = mapped_column(Integer, index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # down | cert | start
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    text: Mapped[str] = mapped_column(String(300), default="")
 
 
 use_autoincrement()

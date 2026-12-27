@@ -45,6 +45,11 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     from .balances import startup as balances_startup
 
     balances_startup(SM)  # «Оплаты» с отметкой; реестр «Балансы» 1.8.0 — в «Оплаты»
+    from . import watch as W
+
+    if cfg.dev and not W.units_available():
+        W._demo_units = dict(W.DEMO_UNITS)  # на компьютере разработчика systemd нет
+    W.startup(SM, cfg.db_path)
 
     from .mcp_server import build_mcp
 
@@ -102,6 +107,12 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         except Exception:  # чужой сервис не должен ронять планировщик
             log.exception("balances tick")
 
+    def watch_tick() -> None:
+        try:
+            W.tick(SM)
+        except Exception:
+            log.exception("watch tick")
+
     def schedule() -> None:
         sch = scheduler_box.get("s")
         if sch is None:
@@ -127,6 +138,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                                        coalesce=True, next_run_time=datetime.now())
             scheduler_box["s"].add_job(balance_tick, "interval", hours=1, id="balances", max_instances=1,
                                        coalesce=True, next_run_time=datetime.now() + timedelta(minutes=1))
+            scheduler_box["s"].add_job(watch_tick, "interval", minutes=W.EVERY_MIN, id="watch", max_instances=1,
+                                       coalesce=True, next_run_time=datetime.now() + timedelta(seconds=40))
             scheduler_box["s"].add_job(backup_tick, "interval", minutes=10, id="backup", max_instances=1,
                                        coalesce=True, next_run_time=datetime.now())
             scheduler_box["s"].start()
@@ -210,6 +223,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             "archive": c(Task.state == ARCHIVED),
             "carry": c(Task.state == CARRY),
             "answers": len(S.waiting_answer(db)),
+            "watch_bad": W.bad_count(db),
             "chains": db.scalar(select(func.count()).select_from(Chain).where(Chain.archived.is_(False))) or 0,
             "templates": db.scalar(select(func.count()).select_from(ChainTemplate)) or 0,
             "types": db.scalar(select(func.count()).select_from(TaskType)) or 0,
@@ -263,6 +277,10 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     from .balance_routes import register as register_balances
 
     register_balances(app, SM)
+
+    from .watch_routes import register as register_watch
+
+    register_watch(app, SM, dev=cfg.dev)
 
     from .backup import register as register_backup, tick as backup_due
 
@@ -691,6 +709,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             wipe(db)
             if body.get("demo"):
                 seed_demo(db)
+            W.ensure_own(db)
             db.commit()
             return {"ok": True}
 

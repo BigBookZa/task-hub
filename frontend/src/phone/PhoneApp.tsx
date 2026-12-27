@@ -27,6 +27,7 @@ import { HermesStrip, NetStrip } from "./Status";
 import PhoneTask from "./Task";
 import PhoneTelegram from "./Telegram";
 import PhoneTemplates, { PhoneTemplate, PhoneType } from "./Templates";
+import PhoneWatch, { PhoneWatchCard } from "./Watch";
 import { PhoneCtx, useScrollMemory } from "./ui";
 import { trackKeyboard } from "./usePhone";
 
@@ -78,7 +79,7 @@ export function PhoneApp() {
   // «сегодня» — при показе: на мобильной связи «+» нажимают раньше, чем оно придёт, и задача уходила без даты
   const newDay = !adding || !today ? null : "day" in adding ? adding.day : adding.at && adding.at > today ? adding.at : today;
 
-  const own = /^\/((task|hermes|goals|kb|settings|chains|templates|types|registries)\/|r\/\d+\/(fields|import))/.test(loc.pathname); // карточка, форма, чат объекта, раздел настроек — без меню внизу
+  const own = /^\/((task|hermes|goals|kb|settings|chains|templates|types|registries|watch)\/|r\/\d+\/(fields|import))/.test(loc.pathname); // карточка, форма, чат объекта, раздел настроек — без меню внизу
   const chat = /^\/hermes(\/|$)/.test(loc.pathname); // прокручивается только лента, экран стоит
   return (
     <PhoneCtx.Provider value={{ add }}>
@@ -115,6 +116,8 @@ export function PhoneApp() {
           <Route path="/kb/:id" element={<PhoneArticle />} />
           <Route path="/kb/:id/edit" element={<PhoneKbEdit />} />
           <Route path="/kb/:id/compare" element={<PhoneCompare />} />
+          <Route path="/watch" element={<PhoneWatch />} />
+          <Route path="/watch/:id" element={<PhoneWatchCard />} />
           <Route path="/journal" element={<PhoneJournal />} />
           <Route path="/settings" element={<PhoneSettings />} />
           <Route path="/settings/telegram" element={<PhoneTelegram />} />

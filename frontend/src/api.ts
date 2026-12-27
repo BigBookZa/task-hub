@@ -56,9 +56,23 @@ export interface Calendar {
 }
 
 export interface Counts {
-  today: string; day_open: number; planned_ahead: number; backlog: number; ideas: number; archive: number; carry: number; /** «Жду ответа» */ answers: number; chains: number; templates: number;
+  today: string; day_open: number; planned_ahead: number; backlog: number; ideas: number; archive: number; carry: number; /** «Жду ответа» */ answers: number; /** «Слежение»: сколько не в порядке */ watch_bad: number; chains: number; templates: number;
   types: number; hermes_today: { today: number; undone_today: number }; proposals: number;
   registries: { id: number; name: string; icon: string; count: number }[]; goals?: number; kb?: number; kb_pending?: number;
+}
+
+// ---------- слежение ----------
+export type WatchKind = "site" | "port" | "disk" | "units";
+export interface WatchItem {
+  id: number; kind: WatchKind; name: string; target: string | null; short: string | null;
+  state: "ok" | "new" | "trying" | "bad" | "cert" | "paused" | "off"; error: string | null; since: string | null;
+  checked_at: string | null; paused_until: string | null; enabled: boolean; word: string | null; cert: boolean; task: boolean; night: boolean;
+  warn: number; units: { u: string; n: string }[]; cert_until: string | null; cert_days: number | null;
+  value: { pct?: number; free?: number; total?: number; on?: number; down?: string[] } | null; /** 24 часа: 1 — работало, 0 — сбой, null — не следили */ hours: (0 | 1 | null)[];
+}
+export interface WatchCard extends WatchItem {
+  tasks: { id: number; title: string; done: boolean }[];
+  events: { id: number; kind: "down" | "cert" | "start"; at: string; ended_at: string | null; text: string; took: string | null }[];
 }
 
 // ---------- справочник ----------
@@ -464,6 +478,15 @@ export interface BalanceBody {
 
 export const api = {
   balances: () => get<BalanceOverview>("/api/balances"),
+  watch: () => get<{ items: WatchItem[]; every: number; bad: number }>("/api/watch"),
+  watchCard: (id: number) => get<WatchCard>(`/api/watch/${id}`),
+  watchUnits: () => get<{ items: { u: string; n: string; on: boolean }[] }>("/api/watch/units"),
+  watchCreate: (b: Record<string, unknown>) => req<WatchCard>("POST", "/api/watch", b),
+  watchPatch: (id: number, b: Record<string, unknown>) => req<WatchCard>("PATCH", `/api/watch/${id}`, b),
+  watchDelete: (id: number) => req<{ ok: true }>("DELETE", `/api/watch/${id}`),
+  watchCheck: (id: number) => req<WatchCard>("POST", `/api/watch/${id}/check`),
+  watchCheckAll: () => req<{ items: WatchItem[]; bad: number }>("POST", "/api/watch/check"),
+  watchPause: (id: number, hours: number) => req<WatchCard>("POST", `/api/watch/${id}/pause`, { hours }),
   balanceCreate: (b: BalanceBody) => req<BalanceService>("POST", "/api/balances", b),
   balancePatch: (id: number, b: BalanceBody) => req<BalanceService>("PATCH", `/api/balances/${id}`, b),
   balanceFollow: (recId: number, b: BalanceBody) => req<BalanceService>("POST", `/api/records/${recId}/balance`, b),

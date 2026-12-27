@@ -40,6 +40,7 @@ function Nav() {
         </NavLink>
       ))}
       <NavLink to="/registries/new" className={({ isActive }) => "it add" + (isActive ? " on" : "")}><Icon n="plus" />Реестр</NavLink>
+      <NavLink to="/watch" data-new className={({ isActive }) => "it" + (isActive ? " on" : "")}><Icon n="pulse" />Слежение{c?.watch_bad ? <span className="num red" title="Не в порядке">{c.watch_bad}</span> : null}</NavLink>
       <div className="nh">Знания</div>
       <NavLink to="/kb" className={({ isActive }) => "it" + (isActive || location.pathname.startsWith("/kb/") ? " on" : "")}>
         <Icon n="kb" />Справочник
