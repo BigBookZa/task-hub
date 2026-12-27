@@ -14,10 +14,10 @@ docs/gates-1.8.5.md, docs/gates-1.8.6.md.
 
 OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, deploy/**, DESIGN.md, VERSION, GATES.md
 
-- [ ] G1: сценарии в браузере проходят целиком, среди них новые (watch): адрес с проверкой сразу, поломка — задача и число в меню, восстановление закрывает задачу, диск, программы, пауза, удаление — на компьютере и телефоне
+- [x] G1: сценарии в браузере проходят целиком, среди них новые (watch): адрес с проверкой сразу, поломка — задача и число в меню, восстановление закрывает задачу, диск, программы, пауза, удаление — на компьютере и телефоне
   CHECK: node build/run.mjs e2e-all
   EXPECT: E2E ALL OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=d33aea7aecc096bd47297d3fb6421246bed6014e5c21cf91dbd171cf9f3380a5; exit=0; EXPECT=matched; output-sha256=88d30cd7e288e89875c3214f54988ca81e7f4933e1fe58425a5e47a89c32c1c8; output-bytes=1363; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
 - [x] G2: клавиатура iPhone и палец на телефоне — прежнее на месте, у шторки «Новый адрес» поля и кнопка над клавиатурой
   CHECK: node build/run.mjs phone-keys
@@ -54,10 +54,10 @@ OWNS: backend/**, frontend/**, e2e/**, docs/**, build/**, deploy/**, DESIGN.md, 
   EXPECT: KIT OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=7317f5802696f8d794c6e1e6dc959cc795f5d2448750756ff58b39c117926cf1; exit=0; EXPECT=matched; output-sha256=45d1262c649bb5d6e7c34d85a72cdde864d8aa35cf588fcc8ee5d7874e59bf80; output-bytes=146; shell=C:\WINDOWS\system32\cmd.exe; cwd=E:\SP\MyCR; path=53e349aacc5d/53 entries
 
-- [ ] G9: на сервере работает 1.9.9: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, ночная копия целая; «Слежение» проверяет всё из Q2 и последняя проверка свежая
+- [x] G9: на сервере работает 1.9.9: служба активна, вход обязателен, данных не меньше, чем до обновления, https на 4443, ночная копия целая; «Слежение» проверяет всё из Q2 и последняя проверка свежая
   CHECK: node build/server-check.mjs
   EXPECT: SERVER OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=fbc054d7bd011c409bfa37f0733e3b9d739f42930eaf65ff6fa9a76bf86a1dd0; exit=0; EXPECT=matched; output-sha256=1cdd19cbdc2b31f5c9027932cf31b8de51a52a740dbf9927df317329b396b02a; output-bytes=2870; shell=C:\WINDOWS\system32\cmd.exe; cwd=e:\SP\MyCR; path=53e349aacc5d/53 entries
 
 - [x] G10: сторож на этом ПК: тревога после третьей неудачи и одна, о возвращении — одна, VPN и отсутствие интернета тревоги не дают; задание Windows работает
   CHECK: node build/pc-watch-check.mjs
