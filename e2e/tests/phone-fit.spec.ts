@@ -361,6 +361,9 @@ test("свои экраны: цепочки — с данными", async ({ pag
     ["цепочка: в архиве", steps(`/chains/${id("П-05")}`)],
     ["цепочка: ещё", steps(c, "Ещё действия")],
     ["цепочка: название", steps(c, "Ещё действия", "Переименовать")],
+    ["цепочка: сдвиг", async () => { await steps(c, "Сдвинуть")(); await page.locator(".p-sheet .shp li").first().waitFor(); }],
+    ["цепочка: сдвиг на дату", steps(`/chains/${id("П-07")}`, "Сдвинуть", "Дата")],
+    ["цепочка: шаблон", async () => { await steps(c, "Ещё действия", "Сделать шаблон")(); await page.locator(".p-sheet .shp li").first().waitFor(); }],
     ["цепочка: задача", async () => { await steps(c, "Ещё действия")(); await tap("Добавить задачу в цепочку"); await page.locator(".p-sheet .p-li").nth(3).waitFor(); }],
     ["нет цепочки", steps("/chains/999999")],
   ], "demo");

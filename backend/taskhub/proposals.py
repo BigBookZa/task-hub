@@ -42,7 +42,7 @@ def _label(tool: str, args: dict) -> str:
             "set_repeat": "Настроить повтор", "skip_repeat": "Пропустить этот раз",
             "wait_answer": f"Жду ответа до {args.get('until', '')}".strip(), "answer_received": "Ответ получен",
             "move_to_backlog": "Вернуть в беклог", "archive_task": "Убрать в архив", "check_item": "Отметить пункт",
-            "link_tasks": "Связать задачи", "resolve_carry": "Разобрать перенос", "create_record": "Добавить запись",
+            "link_tasks": "Связать задачи", "shift_chain": "Сдвинуть цепочку", "resolve_carry": "Разобрать перенос", "create_record": "Добавить запись",
             "update_record": "Изменить запись", "delete_record": "Удалить запись", "mark_paid": "Оплачено",
             "add_field": "Добавить поле", "delete_milestone": "Удалить веху", "update_goal": "Изменить цель",
             "update_article": "Правка статьи", "link_article": "Привязать статью",

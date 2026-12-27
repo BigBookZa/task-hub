@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, type ChainInfo, type Step } from "../api";
+import { canShift, ShiftDialog, TplDialog } from "../components/ChainMove";
 import { Shell } from "../components/Shell";
 import { Dialog, Empty, useData, useUi } from "../components/ui";
 import { dur, localDay, range, shortDay } from "../util";
@@ -130,6 +131,7 @@ function Detail({ id }: { id: number }) {
   const archive = useArchive();
   const [c] = useData(() => api.chain(id), [id]);
   const [today] = useData(api.counts);
+  const [open, setOpen] = useState<"shift" | "tpl" | null>(null);
   if (!c) return <div className="det" />;
   const steps = c.steps || [];
   const sum = chainSums(steps);
@@ -137,10 +139,13 @@ function Detail({ id }: { id: number }) {
     <div className="det">
       <h2>{chainTitle(c)}</h2>
       <div className="meta">
+        {(c.milestones || []).map((m) => <Link key={m.id} className="chip acc" data-new="chain" to={`/goals/${m.goal_id}`}>веха «{m.name}» · {shortDay(m.day)}</Link>)}
         {c.template && <Link className="chip" to={`/templates/${c.template.id}`}>шаблон «{c.template.name}»</Link>}
         <span className="chip">{startedOn(c)}</span>
         {c.params?.N ? <span className="chip">N = {String(c.params.N)}</span> : null}
         <span className="sp" />
+        {today && canShift(c) && <button className="btn sm" data-new="chain" onClick={() => setOpen("shift")}>Сдвинуть</button>}
+        {steps.length > 0 && <button className="btn sm" data-new="chain" onClick={() => setOpen("tpl")}>Сделать шаблон</button>}
         <button className="btn sm" onClick={() => void archive(c)}>{c.archived ? "Вернуть из архива" : "В архив"}</button>
       </div>
       {steps.length === 0 ? <Empty sm icon="list" title="В цепочке нет задач" text="Задачи могли удалить. Откатить удаление можно в журнале." /> : (
@@ -164,6 +169,8 @@ function Detail({ id }: { id: number }) {
         <div className="tile"><small>Осталось по оценке</small><b className="num">{sum.left ? dur(sum.left) : "—"}</b></div>
         <div className="tile"><small>Переносов</small><b className="num">{c.carry_total}</b></div>
       </div>
+      {open === "shift" && today && <ShiftDialog c={c} today={today.today} onClose={() => setOpen(null)} />}
+      {open === "tpl" && <TplDialog c={c} onClose={() => setOpen(null)} />}
     </div>
   );
 }

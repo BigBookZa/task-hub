@@ -9,6 +9,7 @@ import { gridDays, monthOf, MONTHS_NOM, MonthGrid, MonthHead, shiftMonth, weekSt
 import { NewTask } from "../components/NewTask";
 import { noteOf, RepeatMark } from "../components/Repeat";
 import { Shell } from "../components/Shell";
+import { useMoved } from "../components/ChainMove";
 import { useCheck, useData, useUi } from "../components/ui";
 import { addDays, chainLabel, diffDays, hm, longDay, parseDay, plural, shortDay, statusClass, wdShort } from "../util";
 
@@ -34,6 +35,7 @@ export async function load(gridA: string, gridB: string, wkA: string, wkB: strin
 
 export default function Planned() {
   const ui = useUi();
+  const moved = useMoved();
   const nav = useNavigate();
   const [search, setSearch] = useSearchParams();
   const [counts] = useData(api.counts);
@@ -70,8 +72,7 @@ export default function Planned() {
     const t = Object.values(cal?.days || {}).flatMap((d) => d.items).find((x) => x.id === id);
     if (!t || t.day === to) return;
     try {
-      await api.plan(id, to);
-      ui.toast(`«${t.title}» — на ${wdShort(to).toLowerCase()}`, { undoLast: true });
+      moved(await api.plan(id, to), `«${t.title}» — на ${wdShort(to).toLowerCase()}`);
     } catch (e) {
       ui.fail(e);
     }

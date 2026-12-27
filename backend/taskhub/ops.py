@@ -71,6 +71,14 @@ def plan_task(db, w, task_id: int, day, part=None, time=None) -> dict:
     return brief(db, S.plan_task(db, w, task_id, day, part, time))
 
 
+def shift_chain(db, w, chain_id: int, days=None, to=None, from_task=None) -> dict:
+    from . import chains as CH
+
+    p = CH.shift(db, w, chain_id, from_task, days, to)
+    return {"chain": p["chain"], "days": p["days"], "moved": [{"id": s["id"], "title": s["title"], "day": s["new_day"], "until_day": s["new_until"]}
+                                                              for s in p["steps"] if s["moves"]], "late_milestones": p["late"]}
+
+
 def move_to_backlog(db, w, task_id: int) -> dict:
     return brief(db, S.move_to_backlog(db, w, task_id))
 
@@ -393,7 +401,7 @@ def comment_article(db, w, article_id: int, text: str, task_id=None) -> dict:
 
 
 OPS: dict[str, Callable[..., dict]] = {f.__name__: f for f in (
-    create_task, update_task, complete_task, reopen_task, set_repeat, skip_repeat, wait_answer, answer_received, plan_task, move_to_backlog, archive_task, resolve_carry,
+    create_task, update_task, complete_task, reopen_task, set_repeat, skip_repeat, wait_answer, answer_received, plan_task, shift_chain, move_to_backlog, archive_task, resolve_carry,
     add_checklist_item, check_item, add_done_note, add_comment, link_tasks, run_template, create_type, create_template,
     create_record, update_record, delete_record, mark_paid, create_registry, add_field,
     create_goal, update_goal, set_goal_value, create_milestone, update_milestone, delete_milestone,

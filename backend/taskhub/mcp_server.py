@@ -254,6 +254,13 @@ def build_mcp(SM, cfg, activity=lambda: None):
     def plan_task(task_id: int, day: str, part: str | None = None, time: str | None = None) -> dict:
         return run("plan_task", lambda db, w: O.plan_task(db, w, task_id, day, part, time), write=True)
 
+    @mcp.tool(description="Сдвинуть цепочку: незакрытые шаги переезжают на days дней (можно меньше нуля) или так, чтобы первый "
+                          "из них встал на день to; промежутки сохраняются, сделанные шаги стоят. from_task — с какого шага, без "
+                          "него — с первого незакрытого. Перенесли один шаг цепочки — спросите, сдвинуть ли остальные. "
+                          "late_milestones — вехи, к которым цепочка теперь не успевает: скажите о них.")
+    def shift_chain(chain_id: int, days: int | None = None, to: str | None = None, from_task: int | None = None) -> dict:
+        return run("shift_chain", lambda db, w: O.shift_chain(db, w, chain_id, days, to, from_task), write=True)
+
     @mcp.tool(description="Вернуть задачу в беклог (без даты).")
     def move_to_backlog(task_id: int) -> dict:
         return run("move_to_backlog", lambda db, w: O.move_to_backlog(db, w, task_id), write=True)
@@ -469,7 +476,7 @@ def build_mcp(SM, cfg, activity=lambda: None):
                           "(create_task, update_task, complete_task, plan_task, move_to_backlog, archive_task, "
                           "set_repeat, skip_repeat, wait_answer, answer_received, "
                           "resolve_carry, add_checklist_item, check_item, add_done_note, add_comment, link_tasks, "
-                          "run_template, reopen_task; шаблоны: create_type {name, default_title?, hint?, checklist?: "
+                          "run_template, shift_chain, reopen_task; шаблоны: create_type {name, default_title?, hint?, checklist?: "
                           "[{text, estimate_min?, hermes_can?}], estimate_min?, part?}, create_template {name, "
                           "description?, steps: [{title, type? (название или id), day (от запуска, первый 0), days?, "
                           "part?, short?, wait? (false — можно начать раньше прошлого)}]}; "

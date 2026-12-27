@@ -3,12 +3,13 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError, type ChainInfo, type FilterCond, type Step } from "../api";
+import { canShift, PRESETS, ShiftNotes, ShiftPreview, total, useShift, useTplFrom } from "../components/ChainMove";
 import { Icon } from "../components/Icon";
 import { useData, useUi } from "../components/ui";
 import { byTemplate, chainSums, chainTitle, startedOn, stepLate, useArchive, useFreeTasks, useNewChain } from "../pages/Chains";
 import { diffDays, dur, PART_RU, plural, range, relDay, shortDay, when } from "../util";
 import { RecBody } from "./records";
-import { Bar, Blank, Lost, Sheet, Tabs, TextSheet, Wait } from "./ui";
+import { Bar, Blank, DaySheet, Lost, Toggle, Sheet, Tabs, TextSheet, Wait } from "./ui";
 
 // ---------- список ----------
 
@@ -133,7 +134,53 @@ function StepRow({ s, today }: { s: Step; today: string }) {
   );
 }
 
-type Which = "more" | "name" | "add" | null;
+/** «Сдвинуть цепочку»: с первого незакрытого шага. Дата — своей шторкой поверх. */
+function ShiftSheet({ c, today, onClose }: { c: ChainInfo; today: string; onClose: () => void }) {
+  const s = useShift(c, today, onClose);
+  const [cal, setCal] = useState(false);
+  const other = !PRESETS.some(([n]) => n === s.days);
+  return (
+    <>
+      <Sheet title="Сдвинуть цепочку" sub={s.first && `начиная с шага ${s.first.pos}`} onClose={onClose}>
+        <div className="p-pad">
+          <div className="seg" role="group" aria-label="На сколько">
+            {PRESETS.map(([n, l]) => <button key={n} className={s.days === n ? "on" : ""} aria-pressed={s.days === n} onClick={() => s.setDays(n)}>{l}</button>)}
+            {!s.running && <button className={other ? "on" : ""} aria-pressed={other} onClick={() => setCal(true)}>{other ? shortDay(s.date) : "Дата"}</button>}
+          </div>
+          {s.plan && <><ShiftPreview plan={s.plan} /><ShiftNotes plan={s.plan} /></>}
+        </div>
+        <div className="p-pad p-stick"><button className="btn pri wide p-go" disabled={!s.ready} onClick={() => void s.save()}>{s.button}</button></div>
+      </Sheet>
+      {cal && <DaySheet label="На какой день" today={today} sel={s.date} min={today} onPick={s.setDate} onClose={() => setCal(false)} />}
+    </>
+  );
+}
+
+function TplSheet({ c, onClose }: { c: ChainInfo; onClose: () => void }) {
+  const f = useTplFrom(c, onClose);
+  return (
+    <Sheet title="Шаблон из цепочки" sub={`${c.name}, ${c.total} ${plural(c.total, "шаг", "шага", "шагов")}`} onClose={onClose}>
+      <div className="p-pad">
+        <label className="field">Название<input className="inp" value={f.name} autoComplete="off" enterKeyHint="done" onChange={(e) => f.setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /></label>
+        {f.d && <>
+          <div className="field"><span>Дни шагов</span>
+            <div className="seg" role="group" aria-label="Дни шагов">
+              <button className={f.kind === "fact" ? "on" : ""} aria-pressed={f.kind === "fact"} onClick={() => f.setDays("fact")}>{`${f.d.done ? "Как вышло" : "Как выходит"}, ${total(f.d.fact_days)}`}</button>
+              <button className={f.kind === "plan" ? "on" : ""} aria-pressed={f.kind === "plan"} onClick={() => f.setDays("plan")}>{`По плану, ${total(f.d.plan_days)}`}</button>
+            </div></div>
+          <ol className="shp" aria-label="Шаги шаблона">
+            {f.steps.map((s) => <li key={s.pos}><em className="num">{s.pos}</em><span className="t">{s.name}</span><span className="d num">{s.when} день · {s.brings}</span></li>)}
+          </ol>
+          {f.d.n && <Toggle label={`Число ${f.d.n.value} спрашивать при запуске`} on={f.useN} onFlip={() => f.setN(!f.useN)} />}
+          {f.notes.map((x) => <p key={x} className="shn">{x}</p>)}
+        </>}
+      </div>
+      <div className="p-pad p-stick"><button className="btn pri wide p-go" disabled={!f.ready} onClick={() => void f.save()}>Создать шаблон</button></div>
+    </Sheet>
+  );
+}
+
+type Which = "more" | "name" | "add" | "shift" | "tpl" | null;
 
 function Card({ c, today }: { c: ChainInfo; today: string }) {
   const ui = useUi();
@@ -158,7 +205,7 @@ function Card({ c, today }: { c: ChainInfo; today: string }) {
       <main>
         <div className="p-hd"><h1>{chainTitle(c)}</h1>
           <div className="p-chips">
-            {(c.milestones || []).map((m) => <Link key={m.id} className="chip" to={`/goals/${m.goal_id}/m/${m.id}`}>веха «{m.name}»</Link>)}
+            {(c.milestones || []).map((m) => <Link key={m.id} className="chip" to={`/goals/${m.goal_id}/m/${m.id}`}>веха «{m.name}» · {shortDay(m.day)}</Link>)}
             <span className="chip">{startedOn(c)}</span>
             {c.params?.N ? <span className="chip">N = {String(c.params.N)}</span> : null}
           </div></div>
@@ -178,18 +225,23 @@ function Card({ c, today }: { c: ChainInfo; today: string }) {
         {(c.records || []).map((r) => <Linked key={r.registry_id} r={r} chain={c.id} today={today} />)}
       </main>
       <div className="p-foot">
-        {next && !c.archived ? <Link className="btn pri grow" to={`/task/${next.id}`}>{cur ? "Открыть текущий шаг" : "Открыть следующий шаг"}</Link>
+        {next && !c.archived ? <Link className="btn pri grow" to={`/task/${next.id}`} aria-label={cur ? "Открыть текущий шаг" : "Открыть следующий шаг"}>{cur ? "Текущий шаг" : "Следующий шаг"}</Link>
           : <button className="btn grow" onClick={() => void archive(c)}>{box}</button>}
+        {canShift(c) && <button className="btn" aria-haspopup="dialog" onClick={() => setOpen("shift")}>Сдвинуть</button>}
         <Link className="btn h" to="/hermes/pipeline" aria-label="Гермес: чат про цепочки и шаблоны"><i className="av">Г</i></Link>
       </div>
       {open === "more" && (
         <Sheet title={chainTitle(c)} onClose={shut}>
+          {canShift(c) && li("planned", "Сдвинуть", () => setOpen("shift"))}
+          {steps.length > 0 && li("templates", "Сделать шаблон", () => setOpen("tpl"))}
           {li("plus", "Добавить задачу в цепочку", () => setOpen("add"))}
           {li("pencil", "Переименовать", () => setOpen("name"))}
           {li("box", box, () => { shut(); void archive(c); })}
         </Sheet>
       )}
       {open === "name" && <TextSheet title="Название цепочки" value={c.name} rows={1} placeholder="Например: П-08" empty={false} onSave={rename} onClose={shut} />}
+      {open === "shift" && <ShiftSheet c={c} today={today} onClose={shut} />}
+      {open === "tpl" && <TplSheet c={c} onClose={shut} />}
       {open === "add" && <AddTask c={c} today={today} onClose={shut} />}
     </>
   );

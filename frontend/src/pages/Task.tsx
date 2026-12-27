@@ -12,6 +12,7 @@ import { DateSeg, Dialog, Empty, nextText, useData, useOutside, useUi } from "..
 import { missedText } from "../repeat";
 import { ACTOR_RU, dur, hm, localDay, PART_RU, range, relDay, shortDay, SOURCE_RU, when } from "../util";
 import { partOf, readEst, readTime, type Parts } from "../when";
+import { useMoved } from "../components/ChainMove";
 
 export default function Task() {
   const id = Number(useParams().id);
@@ -76,6 +77,7 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
   const moreRef = useOutside(more, () => setMore(false));
   useEffect(() => setTitle(t.title), [t.title]);
 
+  const moved = useMoved();
   const act = async (f: () => Promise<unknown>, msg?: string) => {
     try {
       const said = await f();
@@ -138,7 +140,7 @@ function Card({ t, today }: { t: TaskFull; today: string }) {
                 <button className="btn" onClick={() => setMoving((v) => !v)} aria-expanded={!!moving}>{t.day ? "Перенести" : "Запланировать"}</button>
                 {moving && (
                   <div className="pop when" style={{ top: 40, left: 0 }}>
-                    <DateSeg today={today} value={t.day} onPick={(d) => { setMoving(false); act(() => api.plan(t.id, d), "Перенесено"); }} />
+                    <DateSeg today={today} value={t.day} onPick={async (d) => { setMoving(false); try { moved(await api.plan(t.id, d), "Перенесено"); } catch (e) { ui.fail(e); } }} />
                     <div className="seg" style={{ alignSelf: "flex-start" }}>
                       {(["morning", "day", "evening"] as Part[]).map((p) => (
                         <button key={p} className={t.part === p ? "on" : ""} onClick={() => act(() => api.patchTask(t.id, { part: p }))}>{PART_RU[p]}</button>

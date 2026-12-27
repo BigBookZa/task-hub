@@ -39,9 +39,10 @@ export function Dialog({ title, onClose, children, foot, width }: {
 
 // ---------- сообщения и откат ----------
 
-interface Toast { id: number; text: string; err?: boolean; undo?: () => void }
+interface Extra { label: string; /** group — действие, о котором сообщение */ run: (group: string | null) => void }
+interface Toast { id: number; text: string; err?: boolean; undo?: () => void; extra?: { label: string; run: () => void } }
 interface Ctx {
-  toast: (text: string, o?: { err?: boolean; undoLast?: boolean }) => void;
+  toast: (text: string, o?: { err?: boolean; undoLast?: boolean; /** вторая кнопка: что ещё предложить */ extra?: Extra }) => void;
   fail: (e: unknown) => void;
   undo: (group: string) => Promise<boolean>;
 }
@@ -57,7 +58,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const push = useCallback((t: Omit<Toast, "id">) => {
     const id = ++seq.current;
     setItems((xs) => [...xs.slice(-2), { ...t, id }]);
-    window.setTimeout(() => drop(id), t.err ? 6000 : 7000);
+    window.setTimeout(() => drop(id), t.extra ? 12000 : t.err ? 6000 : 7000);
   }, []);
 
   const undo = useCallback(async (group: string, force = false): Promise<boolean> => {
@@ -77,7 +78,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const ctx: Ctx = {
     toast: (text, o) => {
       const g = o?.undoLast ? lastDid() : null; // своё действие, а не последнее: рядом могли сделать что-то на телефоне
-      push({ text, err: o?.err, undo: g ? () => void undo(g) : undefined });
+      const x = o?.extra;
+      push({ text, err: o?.err, undo: g ? () => void undo(g) : undefined, extra: x && { label: x.label, run: () => x.run(g) } });
     },
     fail: (e) => push({ text: e instanceof Error ? e.message : String(e), err: true }),
     undo,
@@ -88,8 +90,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="toasts" aria-live="polite">
         {items.map((t) => (
-          <div key={t.id} className={"toast" + (t.err ? " err" : "")}>
+          <div key={t.id} className={"toast" + (t.err ? " err" : "") + (t.extra ? " two" : "")}>
             <span>{t.text}</span>
+            {t.extra && <button onClick={() => { drop(t.id); t.extra!.run(); }}>{t.extra.label}</button>}
             {t.undo && <button onClick={() => { drop(t.id); t.undo!(); }}>Отменить</button>}
           </div>
         ))}

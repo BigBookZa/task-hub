@@ -7,13 +7,13 @@ import mimetypes
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from fastapi import BackgroundTasks, Body, Depends, FastAPI, Request
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import auth as AUTH, clock, services as S
+from . import auth as AUTH, chains as CH, clock, services as S
 from .config import Config, load
 from .db import Base, Revision, add_missing_columns, make_engine, make_sessionmaker, rebuild_for_autoincrement
 from .history import UndoConflict, UndoError, undo_group
@@ -472,7 +472,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.post("/api/tasks/{task_id}/plan")
     def task_plan(task_id: int, body: dict = Body(...), db: Session = Db):
-        return full(db, S.plan_task(db, ME, task_id, body.get("day"), body.get("part"), body.get("time")))
+        was = S.get_task(db, task_id).day
+        t = S.plan_task(db, ME, task_id, body.get("day"), body.get("part"), body.get("time"))
+        return {**full(db, t), "rest": CH.rest(db, t, was)}  # шаг цепочки: сколько ещё сдвинуть вслед за ним
 
     @app.post("/api/tasks/{task_id}/backlog")
     def task_backlog(task_id: int, db: Session = Db):
@@ -648,6 +650,28 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         ch = S.archive_chain(db, ME, chain_id, bool(body.get("archived", True)))
         db.commit()
         return S.chain_dict(db, ch)
+
+    @app.get("/api/chains/{chain_id}/shift")
+    def chain_shift_plan(chain_id: int, days: int | None = None, to: date | None = None, after: int | None = None,
+                         from_task: int | None = Query(None, alias="from"), db: Session = Db):
+        return CH.shift_plan(db, chain_id, from_task, days, to, after)
+
+    @app.post("/api/chains/{chain_id}/shift")
+    def chain_shift(chain_id: int, body: dict = Body(...), db: Session = Db):
+        out = CH.shift(db, ME, chain_id, body.get("from"), body.get("days"), body.get("to"), body.get("after"), body.get("join"))
+        db.commit()
+        return out
+
+    @app.get("/api/chains/{chain_id}/template")
+    def chain_template_draft(chain_id: int, db: Session = Db):
+        return CH.draft(db, chain_id)
+
+    @app.post("/api/chains/{chain_id}/template")
+    def chain_template(chain_id: int, body: dict = Body(...), db: Session = Db):
+        t = CH.make_template(db, ME, chain_id, body.get("name", ""), body.get("days", "plan"), body.get("titles"), bool(body.get("n")))
+        db.commit()
+        db.refresh(t)
+        return S.template_dict(db, t)
 
     # ---------- журнал ----------
 

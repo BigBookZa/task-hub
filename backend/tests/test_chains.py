@@ -48,7 +48,8 @@ def test_run_template_to_milestone(client, today):
     assert links() == [("template", "П-07"), ("chain", "П-08")]
     act = last_group(client)
     assert act["summary"] == "Запустил шаблон «Партия» как П-08" and "к вехе «20 живых»" in act["detail"]
-    assert chain(client, ch["id"])["milestones"] == [{"id": m["id"], "name": "20 живых", "goal_id": g["id"], "goal": "Машина"}]
+    assert chain(client, ch["id"])["milestones"] == [{"id": m["id"], "name": "20 живых", "goal_id": g["id"], "goal": "Машина",
+                                                          "day": m["day"], "done": False}]
     assert undo(client, act["group_id"]).status_code == 200
     assert links() == [("template", "П-07"), ("template", "П-08")]
     assert client.get(f"/api/chains/{ch['id']}").status_code == 404

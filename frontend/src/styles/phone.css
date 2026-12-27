@@ -683,6 +683,19 @@ html:has(.p-app.chat){overflow:hidden;overscroll-behavior:none;background:var(--
 .is-phone .toast{width:100%;max-width:406px;min-height:48px;gap:8px;padding:2px 4px 2px 14px;border-radius:var(--r-l);font-size:15px;line-height:1.35;pointer-events:auto;animation:p-toast .18s ease-out}
 .is-phone .toast span{flex:1;min-width:0;padding:8px 10px 8px 0;overflow-wrap:anywhere}
 .is-phone .toast button{min-height:44px;padding:0 12px;font-size:15px}
+.is-phone .toast.two{flex-wrap:wrap;gap:0;padding:4px 4px 0 14px}
+.is-phone .toast.two span{flex:1 0 100%;padding-bottom:0}
+.is-phone .toast.two button:first-of-type{margin:0 auto 0 -12px}
+.is-phone .shp{border:0;margin-top:10px;font-size:15px}
+.is-phone .shp li{grid-template-columns:18px minmax(0,1fr);gap:1px 8px;padding:9px 0}
+.is-phone .shp .d{grid-column:2;font-size:14px;white-space:normal}
+.is-phone .shp.mv li{grid-template-columns:18px minmax(0,1fr) auto}
+.is-phone .shp.mv .d{display:block;grid-column:3;max-width:112px;font-size:15px;text-align:right}
+.is-phone .shp.mv .d span,.is-phone .shp.mv .d b{white-space:nowrap}
+.is-phone .shw{margin-top:10px;font-size:14.5px}
+.is-phone .shn{margin-top:10px;font-size:14px}
+.is-phone .p-pad>.seg{display:flex}
+.p-pad:has(+.p-stick){padding-bottom:14px}
 .p-typing .toasts{bottom:calc(var(--kb) + 12px)}
 .p-lock .toasts{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
 @keyframes p-toast{from{opacity:0;transform:translateY(16px)}}

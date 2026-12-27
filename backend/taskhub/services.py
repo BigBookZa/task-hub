@@ -631,7 +631,7 @@ def complete_task(db: Session, who: Who, task_id: int, force: bool = False) -> t
         raise Blocked(f"Ждёт: «{waits[0].title}»", waiting=[w.id for w in waits])
     again = t.repeat is not None and t.state != ARCHIVED
     with _act(db, who, "tasks.complete", f"Отметил «{t.title}» готовой"):
-        t.state, t.done_at = DONE, utcnow()
+        t.state, t.done_at = DONE, utcnow() + clock.shift()  # сдвиг бывает только в проверках
         if t.day is None or (t.day > today(db) and (again or t.wait_since)):
             t.day, t.until_day = today(db), None  # сделана раньше срока — в итогах того дня, когда сделана
         if t.type is not None and not t.hint:

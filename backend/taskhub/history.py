@@ -62,13 +62,16 @@ def _task_id(obj) -> int | None:
 
 @contextmanager
 def action(db: Session, actor: str, source: str, summary: str, tool: str | None = None, undo_of: str | None = None,
-           detail: str | None = None):
-    """Группа изменений с подписью. Вложенный вызов работает внутри внешней группы."""
+           detail: str | None = None, group: str | None = None):
+    """Группа изменений с подписью. Вложенный вызов работает внутри внешней группы. group — продолжить прежнее действие:
+    откат вернёт и его, и это (chains.shift)."""
     outer = db.info.get("action")
     if outer is not None:
         yield outer
         return
     act = Action(actor=actor, source=source, summary=summary, tool=tool, undo_of=undo_of, detail=detail)
+    if group:
+        act.group_id = group
     db.info["action"] = act
     try:
         yield act

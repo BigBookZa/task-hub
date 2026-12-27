@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, type TaskBrief } from "../api";
 import { noteOf, RepeatMark } from "../components/Repeat";
 import { Shell } from "../components/Shell";
+import { useMoved } from "../components/ChainMove";
 import { DateSeg, Empty, useCheck, useData, useUi } from "../components/ui";
 import { ordinal, PART_RU, plural, statusClass, wdShort } from "../util";
 
@@ -43,6 +44,7 @@ export default function Carry() {
 function Card({ t, today }: { t: TaskBrief; today: string }) {
   const ui = useUi();
   const check = useCheck();
+  const moved = useMoved();
   const go = async (f: () => Promise<unknown>, msg: string) => {
     try { await f(); ui.toast(msg, { undoLast: true }); } catch (e) { ui.fail(e); }
   };
@@ -63,7 +65,7 @@ function Card({ t, today }: { t: TaskBrief; today: string }) {
       </div>
       <div className="a">
         <span className="muted" style={{ fontSize: 12.5 }}>Перенести на</span>
-        <DateSeg today={today} onPick={(d) => go(() => api.plan(t.id, d), `«${t.title}» запланирована`)} />
+        <DateSeg today={today} onPick={async (d) => { try { moved(await api.plan(t.id, d), `«${t.title}» запланирована`); } catch (e) { ui.fail(e); } }} />
         <span className="vsep" />
         <button className={"btn sm" + (t.carry_count >= 3 ? " pri" : "")} onClick={() => go(() => api.backlog(t.id), `«${t.title}» в беклоге`)}>В беклог</button>
         <button className="btn sm" onClick={() => go(() => api.archive(t.id), `«${t.title}» в архиве`)}>В архив</button>

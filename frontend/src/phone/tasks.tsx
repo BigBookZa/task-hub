@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError, type TaskBrief } from "../api";
+import { useMoved } from "../components/ChainMove";
 import { EstForm } from "../components/Hours";
 import { Icon } from "../components/Icon";
 import { weekStart } from "../components/Month";
@@ -24,6 +25,7 @@ export const stepOf = (t: TaskBrief) => (t.chain ? `${t.chain.name}, шаг ${t.
 /** Действия с задачей: те же, что на компьютере, — с сообщением и «Отменить». true — получилось. */
 export function useTaskActs(today: string) {
   const ui = useUi();
+  const moved = useMoved();
   const run = async (f: () => Promise<string | void>, msg = ""): Promise<boolean> => {
     try {
       const said = await f();
@@ -43,7 +45,9 @@ export function useTaskActs(today: string) {
           const r = await api.complete(t.id);
           return `Готово: «${t.title}»${r.freed?.length ? ` · больше не ждёт: «${r.freed[0].title}»` : ""}${nextText(r)}`;
         })),
-    plan: (t: TaskBrief, d: string) => run(async () => { await api.plan(t.id, d); }, `«${t.title}» — на ${relDay(d, today)}`),
+    plan: async (t: TaskBrief, d: string) => {
+      try { moved(await api.plan(t.id, d), `«${t.title}» — на ${relDay(d, today)}`); return true; } catch (e) { ui.fail(e); return false; }
+    },
     backlog: (t: TaskBrief) => run(async () => { await api.backlog(t.id); }, `«${t.title}» в беклоге`),
     skip: (t: TaskBrief) => run(async () => `Пропущено. Следующий раз — ${longDay((await api.skip(t.id)).day!)}`),
     archive: (t: TaskBrief) => run(async () => { await api.archive(t.id); }, `«${t.title}» в архиве`),

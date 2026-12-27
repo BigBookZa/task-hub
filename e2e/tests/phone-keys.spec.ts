@@ -317,6 +317,28 @@ test("«Сколько займёт?»: своё время и кнопка на
   await expect(page.locator(".p-row", { hasText: "Разобрать почту" }).locator("small")).toHaveText("1 ч 20 мин");
 });
 
+test("шаблон из цепочки: название и кнопка над клавиатурой, первое касание создаёт", async ({ page, request }) => {
+  const { today } = await (await request.get("/api/counts")).json();
+  const ids: number[] = [];
+  for (const title of ["Проверить прокси", "Подготовить 20 аккаунтов", "Зарегистрировать 20 аккаунтов", "Прогрев 5 дней", "Запустить постинг"]) ids.push((await (await request.post("/api/tasks", { data: { title, day: today } })).json()).id);
+  const c = await (await request.post("/api/chains", { data: { name: "П-07", task_ids: ids } })).json();
+  const box = page.locator(".p-sheet");
+  await page.goto(`/chains/${c.id}`);
+  await page.getByRole("button", { name: "Ещё действия" }).tap();
+  await box.getByRole("button", { name: "Сделать шаблон" }).tap();
+  await page.getByLabel("Название", { exact: true }).tap();
+  await keys(page);
+  await page.getByLabel("Название", { exact: true }).fill("Из цепочки");
+  await expect.poll(async () => Math.abs(await overKeys(page, ".p-sheet")), { message: "шторка на клавиатуре" }).toBe(0);
+  await expect.poll(() => overKeys(page, ".p-sheet .p-go"), { message: "кнопка над клавиатурой" }).toBeLessThanOrEqual(0);
+  expect(await at(page, ".p-sheet"), "верх шторки на экране").toBeGreaterThanOrEqual(0);
+  await inSight(page, "Название");
+  await look(page, "tpl");
+  await box.getByRole("button", { name: "Создать шаблон" }).tap();
+  await expect(page).toHaveURL(/\/templates\/\d+$/);
+  await expect(page.locator("body")).toContainText("Из цепочки");
+});
+
 test("«Слежение», новый адрес: поля и кнопка над клавиатурой, первое касание записывает", async ({ page }) => {
   const box = page.locator(".p-sheet");
   await page.goto("/watch");
@@ -505,7 +527,9 @@ test("цепочки и шаблоны: поля шторок над клави�
   await expect(page.locator("[data-step]")).toHaveCount(2);
   await gone();
 
-  await page.goto("/templates/1");
+  // номера не повторяются и после сброса: берём по порядку, а не «1» и «4»
+  const ids = async (url: string) => ((await (await request.get(url)).json()) as { id: number }[]).map((x) => x.id).sort((a, b) => a - b);
+  await page.goto(`/templates/${(await ids("/api/templates"))[0]}`);
   await page.locator(".p-steps .t").nth(3).tap();
   await types(page, "Название", "Отправить на прогрев, все {N} аккаунтов, по расписанию из справочника");
   await types(page, "День от запуска", "2");
@@ -526,7 +550,7 @@ test("цепочки и шаблоны: поля шторок над клави�
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Партия П-08");
   await gone();
 
-  await page.goto("/types/4");
+  await page.goto(`/types/${(await ids("/api/types"))[3]}`);
   await page.getByRole("button", { name: "Добавить" }).tap();
   await types(page, "Текст", "Сверить лимиты");
   await types(page, "Оценка", "10 мин");

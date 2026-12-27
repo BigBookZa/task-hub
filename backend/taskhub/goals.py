@@ -697,7 +697,7 @@ def chain_milestones(db: Session, chain_id: int) -> list[dict]:
     """Вехи действующих целей, к которым ведёт цепочка."""
     goals = {g.id: g.name for g in active_goals(db)}
     ms = db.scalars(select(Milestone).where(Milestone.goal_id.in_(goals)).order_by(Milestone.day, Milestone.id))
-    return [{"id": m.id, "name": m.name, "goal_id": m.goal_id, "goal": goals[m.goal_id]} for m in ms
+    return [{"id": m.id, "name": m.name, "goal_id": m.goal_id, "goal": goals[m.goal_id], "day": m.day.isoformat(), "done": m.done} for m in ms
             if any(x.get("type") == "chain" and x.get("id") == chain_id for x in m.links or [])]
 
 

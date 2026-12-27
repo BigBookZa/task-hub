@@ -9,6 +9,7 @@ import { Icon } from "../components/Icon";
 import { sigChip } from "./Goals";
 import { Shell } from "../components/Shell";
 import { NewTask } from "../components/NewTask";
+import { useMoved } from "../components/ChainMove";
 import { byItems, EstPop, PartHours, useFit } from "../components/Hours";
 import { noteOf, RepeatMark } from "../components/Repeat";
 import { Empty, useCheck, useData, useUi } from "../components/ui";
@@ -59,14 +60,14 @@ export default function Day() {
   const now = plan?.items.find((t) => t.id === plan.now_id) || null;
 
   const complete = useCheck();
+  const moved = useMoved();
 
   const move = async (t: TaskBrief, to: "today" | "tomorrow" | "backlog") => {
     try {
-      if (to === "backlog") await api.backlog(t.id);
-      else await api.plan(t.id, to === "today" ? plan!.today : addDays(t.state === "carry" ? plan!.today : plan!.day, 1));
+      if (to === "backlog") { await api.backlog(t.id); ui.toast(`«${t.title}» в беклоге`, { undoLast: true }); return; }
+      const r = await api.plan(t.id, to === "today" ? plan!.today : addDays(t.state === "carry" ? plan!.today : plan!.day, 1));
       const later = addDays(plan!.day, 1);
-      ui.toast(to === "backlog" ? `«${t.title}» в беклоге` : `«${t.title}» — ${to === "today" ? "на сегодня"
-        : t.state === "carry" || later === addDays(plan!.today, 1) ? "на завтра" : "на " + wdShort(later).toLowerCase()}`, { undoLast: true });
+      moved(r, `«${t.title}» — ${to === "today" ? "на сегодня" : t.state === "carry" || later === addDays(plan!.today, 1) ? "на завтра" : "на " + wdShort(later).toLowerCase()}`);
     } catch (e) {
       ui.fail(e);
     }

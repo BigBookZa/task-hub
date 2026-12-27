@@ -211,7 +211,7 @@ async function e2eAll() {
   const jobs = [
     { p: "no-scroll" }, { p: "chat", config: "playwright.chat.config.ts" }, { p: "registries" }, { p: "goals" },
     { p: "auth", config: "playwright.auth.config.ts", env: { TH_AUTH_DB: join(dir, "auth.sqlite3") } },
-    { p: "kb" }, { p: "balances" }, { p: "planned" }, { p: "e2e" }, { p: "hbar" }, { p: "when" }, { p: "repeat" }, { p: "watch" }, { p: "hours" }, { p: "live" }, { p: "phone" }, { p: "phone-more" },
+    { p: "kb" }, { p: "balances" }, { p: "planned" }, { p: "e2e" }, { p: "hbar" }, { p: "when" }, { p: "repeat" }, { p: "watch" }, { p: "hours" }, { p: "chainmove" }, { p: "live" }, { p: "phone" }, { p: "phone-more" },
     { p: "phone-regs" },
     { p: "phone-chat", config: "playwright.chat.config.ts" }, { p: "phone-keys", config: "playwright.chat.config.ts" },
     { p: "phone-safari", config: "playwright.chat.config.ts" }, { p: "nav" }];

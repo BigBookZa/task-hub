@@ -1,9 +1,10 @@
 // «Часы в дне» (1.9.10, макеты mockups/hours.html и mockups/phone/hours.html): сколько дел в части дня и сколько на них
 // времени, что не помещается, «Сколько займёт?». Считает служба (backend/taskhub/hours.py), здесь только слова и вид.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api, type DayPlan, type Part, type TaskBrief } from "../api";
+import { api, type DayPlan, type Part, type TaskBrief, type TaskFull } from "../api";
 import { dur, plural, relDay } from "../util";
 import { readEst } from "../when";
+import { useMoved } from "./ChainMove";
 import { useUi } from "./ui";
 
 /** «0 ч» вместо пустоты, когда оценок ещё нет. */
@@ -30,14 +31,15 @@ const AT: Record<Part, string> = { morning: "Утром", day: "Днём", eveni
 /** Что не помещается и куда можно сдвинуть одну задачу. Само ничего не переносится. */
 export function useFit(plan: DayPlan) {
   const ui = useUi();
+  const moved = useMoved();
   const [busy, setBusy] = useState(false);
   const h = plan.hours.hint;
   if (!h) return null;
   const t = h.task, to = h.to, isToday = plan.day === plan.today;
-  const move = async (f: () => Promise<unknown>, where: string) => {
+  const move = async (f: () => Promise<TaskFull>, where: string) => {
     if (busy) return;
     setBusy(true);
-    try { await f(); ui.toast(`«${t!.title}» — ${where}`, { undoLast: true }); } catch (e) { ui.fail(e); } finally { setBusy(false); }
+    try { moved(await f(), `«${t!.title}» — ${where}`); } catch (e) { ui.fail(e); } finally { setBusy(false); }
   };
   const next = relDay(h.next_day, plan.today);
   const acts: { label: string; go: () => void }[] = [];

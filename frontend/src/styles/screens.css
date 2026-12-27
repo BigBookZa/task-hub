@@ -198,6 +198,27 @@
 .stbar i{height:6px;border-radius:var(--r-xs);background:var(--line-2)}
 .stbar i.f{background:var(--teal)}.stbar i.c{background:var(--amb)}.stbar i.b{background:var(--red)}
 .scr-chains .det{overflow:auto;padding:18px 24px 24px}
+/* сдвиг цепочки и шаблон из неё */
+.shr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px}
+.shr>label,.shr>span:first-child{width:92px;color:var(--muted);font-size:13px}
+.shr>.inp{flex:1;min-width:0}
+.shd{width:116px}.shd .inp{width:100%}
+.shp{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r);font-size:13.5px}
+.shp li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 12px}
+.shp li+li{border-top:1px solid var(--line)}
+.shp em{font-style:normal;color:var(--muted)}
+.shp .t{overflow-wrap:anywhere}
+.shp .d{color:var(--muted);white-space:nowrap}.shp .d i{font-style:normal}.shp .d b{font-weight:600;color:var(--ink)}
+.shp .q .t{color:var(--muted)}
+.shp.mv .d{display:grid;grid-template-columns:92px 16px 92px;gap:6px}.shp.mv .d em{grid-column:3}
+.shw{padding:9px 12px;border-radius:var(--r);background:var(--amb-soft);color:var(--amb-text);font-size:13.5px}
+.shw.red{background:var(--red-soft);color:var(--red-text)}
+.shn{margin:0;font-size:13px;color:var(--muted)}
+.shk{display:flex;align-items:center;gap:9px;font-size:13.5px}.shk input{width:16px;height:16px;accent-color:var(--teal)}
+.tfs>div{display:grid;grid-template-columns:18px minmax(0,1fr) 64px 178px;gap:10px;align-items:center;padding:5px 0;font-size:13.5px}
+.tfs>div+div{border-top:1px solid var(--line)}
+.tfs .hd{padding:0 0 5px;font-size:12px;color:var(--muted)}
+.tfs em{font-style:normal;color:var(--muted)}.tfs .inp{width:100%;padding:6px 9px}
 .scr-chains .det h2{font-size:22px;font-weight:700;letter-spacing:-.01em}
 .scr-chains .det .meta{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 16px;align-items:center}
 .pipe{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}

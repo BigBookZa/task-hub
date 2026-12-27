@@ -36,6 +36,8 @@ export interface TaskFull extends TaskBrief {
   hint: Hint | null; own_hint: string | null; items: Item[];
   comments: { id: number; author: string; text: string; at: string }[];
   blocked_by: Rel[]; blocks: Rel[]; chain_steps: Step[]; history_count: number; freed?: { id: number; title: string }[]; next?: { id: number; day: string } | null;
+  /** Шаг цепочки перенесли: сколько шагов после него можно сдвинуть на столько же дней (ответ на перенос). */
+  rest?: { chain_id: number; chain: string; days: number; count: number } | null;
   articles?: ArticleRef[];
 }
 export interface DayPlan {
@@ -281,8 +283,21 @@ export interface ChainInfo {
   archived: boolean; created_at: string; done: number; total: number; current: string | null; carry_total: number;
   steps?: Step[];
   /** Вехи действующих целей, к которым ведёт цепочка, и записи реестров, привязанные к ней. */
-  milestones?: { id: number; name: string; goal_id: number; goal: string }[];
+  milestones?: { id: number; name: string; goal_id: number; goal: string; day: string; done: boolean }[];
   records?: { registry_id: number; registry: string; field_id: number; count: number }[];
+}
+/** Сдвиг цепочки: что и куда переедет. late — вехи, к которым она не успевает, error — почему так нельзя. */
+export interface ShiftPlan {
+  chain: { id: number; name: string }; days: number; count: number; from: number; min_days: number; error: string | null;
+  late: { id: number; name: string; day: string; over: number }[];
+  steps: { id: number; pos: number; title: string; state: State; moves: boolean; day: string | null; until_day: string | null; new_day: string | null; new_until: string | null }[];
+}
+interface StepDays { day_offset: number; duration_days: number }
+/** Шаблон из цепочки, ещё не созданный: дни «как вышло» и «как планировали», что идёт с собой. */
+export interface ChainDraft {
+  chain: { id: number; name: string }; done: boolean; prefer: "fact" | "plan"; fact_days: number; plan_days: number;
+  n: { value: string; /** с этим числом цепочку запускали */ sure: boolean } | null;
+  steps: { pos: number; title: string; title_n: string; fact: StepDays; plan: StepDays; items: number; subitems: boolean; hint: boolean; article: string | null; type: string | null; new_type: boolean }[];
 }
 /** Невыполненная веха — выбор при запуске шаблона; templates — какие шаблоны она ждёт. */
 export interface OpenMilestone { id: number; name: string; day: string; goal_id: number; goal: string; templates: number[] }
@@ -585,6 +600,10 @@ export const api = {
   createChain: (name: string, task_ids: number[]) => req<ChainInfo>("POST", "/api/chains", { name, task_ids }),
   renameChain: (id: number, name: string) => req<ChainInfo>("PATCH", `/api/chains/${id}`, { name }),
   addToChain: (id: number, task_id: number) => req<ChainInfo>("POST", `/api/chains/${id}/add`, { task_id }),
+  shiftPlan: (id: number, from: number, days: number) => get<ShiftPlan>(`/api/chains/${id}/shift` + qs({ from, days })),
+  shiftChain: (id: number, b: { from?: number; after?: number; days: number; /** действие, к которому присоединить */ join?: string | null }) => req<ShiftPlan>("POST", `/api/chains/${id}/shift`, b),
+  chainDraft: (id: number) => get<ChainDraft>(`/api/chains/${id}/template`),
+  chainTemplate: (id: number, b: { name: string; days: "fact" | "plan"; titles: string[]; n: boolean }) => req<Template>("POST", `/api/chains/${id}/template`, b),
   archiveChain: (id: number, archived: boolean) => req<ChainInfo>("POST", `/api/chains/${id}/archive`, { archived }),
   journal: (p: { actor?: string; source?: string; task_id?: number; days?: number }) => get<Group[]>("/api/journal" + qs(p)),
   undo: (group: string, force = false) => req<{ group_id: string }>("POST", `/api/journal/${group}/undo`, { force }),

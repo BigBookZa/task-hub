@@ -309,6 +309,7 @@ TASKHUB_WORDS = {
     "add_comment": "Пишет комментарий к {task}",
     "link_tasks": "Связывает задачи {task} и {task2}",
     "run_template": "Запускает шаблон цепочки {name}",
+    "shift_chain": "Сдвигает цепочку",
     "undo": "Откатывает действие",
     "propose_changes": "Готовит предложение на подтверждение {title}",
     "list_proposals": "Смотрит, что ждёт подтверждения",
